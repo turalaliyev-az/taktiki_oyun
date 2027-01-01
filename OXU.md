@@ -1,0 +1,205 @@
+# Taktiki Oyun (iş adı)
+
+Orijinal taktiki döyüş oyunu. Əsas qayda: **zərər, səs, təpmə və rabitə fiziki modeldən hesablanır, əl ilə yazılmış "can xalı" yoxdur.**
+
+Başlatmaq: `./oyna.sh`   Sınaqlar: `./sina.sh cedvel nisangah silah oyuncu rol plan`   Şəkilli sınaqlar: `./sina.sh deste qol esger olum muhit`   Seriya atəşinin yayılması: `./sina.sh seri_M4A1 seri_AKM`   Davranış izi: `./sina.sh beyin_1_on`   Xəritə və poza xülasəsi: `./sina.sh xerite poza`   Uzun döyüş, donma və ilişmə yoxlaması: `./sina.sh hussuz donma_1 donma_2 donma_3`   Hava və gecə: aşağıdakı bölmə
+
+`sina.sh` hamısı keçəndə 0, biri keçməyəndə 1 qaytarır.
+
+Versiya: 0.4 (vaxt və hava, gecə döyüşü, yeni tüstü və partlayışlar, qrafika keyfiyyəti; oyun kodu tam C++-dadır)
+
+## Vaxt və hava
+
+Plan otağında seçilir: gündüz, səhər dumanı, qürub, yağış, gecə. Seçim yalnız görüntü deyil, düşmənin görmə və eşitmə məsafəsini də dəyişir.
+
+| Hava | Oyuna təsiri |
+|---|---|
+| Səhər dumanı | görünüş təxminən 900 m-də itir, uzaqdan atəş çətinləşir |
+| Yağış | addım və atəş yarı məsafədən eşidilir, yer və divarlar islanır, damcılar dam altına düşmür, şimşək çaxır |
+| Gecə | düşmən lampa, fənər və raket işığından kənarda bizi zəif görür |
+
+Bazanın 18 lampası güllə və ya yaxın partlayışla sönür. Tüstü pərdəsi görünüşü hesablamada da bağlayır: düşmən arxasını görmür. Yanacaqlı yük maşını yaxın partlayışdan alışır.
+
+## Gecə döyüşü
+
+| Düymə | Vasitə | Necə işləyir |
+|---|---|---|
+| K | gecə görmə cihazı | gecə əməliyyatında başdan taxılıdır, zəif işığı gücləndirir, tüstünün arxasını göstərmir |
+| J | istilik kamerası | insan və alov ağ görünür, adi tüstünün arxasını göstərir, dronda da işləyir |
+| U | infraqırmızı blok | sönük, lazer, lazer və işıqlandırıcı. Yalnız gecə cihazı ilə görünür |
+
+Dörd düşməndə (iki qüllə atıcısı, kənar gəzintidən iki nəfər) gecə cihazı var. Onlar qaranlıqda uzağı görür və sizin infraqırmızı lazerinizi də görür. Döyüş başlayanda düşmən işıqlandırıcı raket atır: raketin altında gecə gündüz kimi olur.
+
+## Qrafika
+
+Plan otağında və ya fasilədə (Esc, sonra 1, 2, 3) aşağı, orta, yüksək seçilir. Seçim yadda qalır.
+Tüstü və partlayış şəkilləri `cpp/alet/tustu_bisir.cpp` maye simulyatorunda hazırlanır. Onları yenidən hesablamaq üçün: `./tustu.sh`.
+
+Sınaqlar (`N`: 0 gündüz, 1 səhər, 2 qürub, 3 yağış, 4 gecə):
+
+- `./sina.sh gece tekrar reb`: gecə vasitələrinin məntiqi, havalar arasında yenidən başlama, REB-in söndürülməsi və qələbə
+- `./sina.sh h1n4 donma_21_hava=4`: verilmiş havada döyüş və uzun oyun
+- `./sina.sh hava_N effekt_N gece_sekil`: şəkillər və FPS
+- `./sina.sh ilk_N`: hər effekt ilk dəfə görünəndə ən uzun kadr
+
+## Kod və qurma
+
+Oyunun bütün məntiqi və sınaqları C++20-dədir (`cpp/src`) və Godot 4.8-ə GDExtension kitabxanası kimi qoşulur: `oyun/bin/libtaktiki.so`.
+
+- Qurmaq: `./qur.sh` (lazımdır: cmake, ninja, g++ 13 və ya yenisi). Sıfırdan bir-iki dəqiqə, sonrakı dəyişikliklər bir neçə saniyə çəkir.
+- `./oyna.sh` və `./sina.sh` kod dəyişibsə özü qurur. Godot redaktorundan başladanda əvvəlcə `./qur.sh` işlədin.
+- `cpp/godot-cpp` Godot-un rəsmi C++ bağlamasıdır, dəyişdirilmir.
+- `oyun/seyder/*.gdshader` GPU dilindədir. `xam/skript/*.py` model və tekstura hazırlayan köməkçi alətlərdir, oyuna daxil deyil.
+- `kohne_gdscript` əvvəlki GDScript versiyasıdır, oyun ondan istifadə etmir.
+
+Oyun yarım saniyədən çox donsa, jurnala `DONMA: ...` sətri yazılır: `~/.local/share/godot/app_userdata/Taktiki Oyun/logs/godot.log`.
+Oyun gedəndə hər 10 saniyədən bir `HAL ...` sətri də yazılır: FPS, ən uzun kadr, hava, düşmən sayı, yer, video yaddaş. Sınaqlar bu qovluğa yazmır.
+
+Yeni sinif əlavə edəndə onu `cpp/src/qeydiyyat.cpp`-də qeydiyyatdan keçirin. Azərbaycan hərfli mətnlər `"..."_s` ilə yazılmalıdır, yoxsa hərflər pozulur.
+
+## 10 tələbin vəziyyəti
+
+| # | Tələb | Vəziyyət |
+|---|---|---|
+| 1 | Plan, kəşfiyyat, müzakirə | Var: 3 kəşfiyyat mənbəyi, 1-5 nəfərlik dəstə (3D görünüş, 6 rol), 4 sızma nöqtəsi, görünüş xəttindən hesablanan risk |
+| 2 | Topçu: koordinat, lazer, dron, peyk | Var: 155 mm, uçuş ~25 s, səpələnmə və düzəliş. Peyk yalnız plan mərhələsində şəkil verir |
+| 3 | Dəniz, desant, təyyarə, vertolyot | **Yoxdur.** Yalnız sahildən başlama nöqtəsi var |
+| 4 | Snayper | Var: 1200 m-ə qədər sıfırlama, külək, mil şkalası, atəş kartı |
+| 5 | Real fizika | Var: aşağıdakı cədvəl |
+| 6 | Fərdi və komanda, səsli əlaqə | Qismən: tək və ya kompüter idarəli dəstə ilə. **Onlayn və səsli əlaqə yoxdur** |
+| 7 | Divar və dəmir deşmə | Var: 12 material, rikoşet, dağılan divarlar |
+| 8 | Təpmə və anatomiya | Var: impulsdan iki mərhələli təpmə (qaz, sonra sürgü), orqan və arteriyalar, qan itkisi, zireh, reqdoll |
+| 9 | Səslər | Var: 114 real yazı faylı (atəş yaxın/orta/uzaq, dəymə, addım, partlayış), 340 m/s gecikmə, maneə arxasında boğulma, otaq əks-sədası. Su, rikoşet, gilz, radio və dron hələ sintezdir |
+| 10 | REB və radio kəşfiyyat | Var: maneə stansiyası, pelenq, düşmənin bizi pelenqləməsi |
+
+## İdarə
+
+| Düymə | İş |
+|---|---|
+| WASD, Shift, C, Z, Q/E | hərəkət, qaçış, çöməlmə, uzanma, əyilmə |
+| Sağ düymə | nişan: saxlayın, və ya bir dəfə basın və nişanda qalsın |
+| Təkər | nişanda sıfırlama, başqa vaxt silah dəyişmə |
+| R / X / B | daraq dəyiş / güllə növü (adi, zirehdeşən) / avto-tək |
+| 1 / 2 / F / G / 3 | tüfəng / tapança / yerdən silah və daraq götür / qumbara / tüstü qumbarası |
+| K / J / U | gecə görmə cihazı / istilik kamerası / infraqırmızı lazer və işıq |
+| 4 / H / L / T / V / N | partlayıcı yük / yaranı sar / lazer / topçu / dron / pelenq |
+| 5-9 | arxamca / dur / ora get / basdır / atəş icazəsi |
+| F saxlamaq | REB aparatının yanında stansiyanı söndürür (güllə və ya yüklə dağıtmaq da olar) |
+| M, F1, F11, Esc | xəritə, kömək, tam ekran, fasilə (fasilədə 1/2/3 qrafika) |
+
+## Silahlar
+
+M4A1, AKM, M110, AWM, Mosin, P38. Lülədəki patron ayrıca sayılır, yarımçıq daraq atılmır, boş silahda sürgü çəkilir.
+
+## Dəstə rolları
+
+| Rol | Silah | Oyundakı təsiri |
+|---|---|---|
+| Hücumçu | M4A1 | yaxın döyüş |
+| Nişançı | M110 | 300-600 m-dən qoruma |
+| Snayper | AWM | uzaq qüllələr |
+| Tibbçi | M4A1 | yaralının yanına gedir, qanaxmanı saxlayır |
+| Rabitəçi | M4A1 | 15 m yaxında maneəni 10 dB zəiflədir |
+| İstehkamçı | AKM | 3 əlavə partlayıcı yük |
+
+## Əsgərlərin davranışı
+
+Hər iki tərəf eyni qayda ilə döyüşür: diksinir, bədəninə yaxın örtük seçir, ora qaçır, gizlənir, kənardan və ya üstdən qısa müddətə çıxıb atır, geri çəkilir, yerini dəyişir.
+Dəstə növbə ilə irəliləyir: biri atır, digəri qaçır. Qumbaradan qaçırlar, yaxındakı yoldaşına səslə xəbər verirlər, tibbçi yaralını sarıyır, sıxışdırılan düşmən təslim ola bilər.
+Qələbə üçün iki şərt var: döyüşən düşmən qalmamalı və REB stansiyası susdurulmalıdır. Yalnız REB qalanda onun istiqaməti kompasda və xəritədə göstərilir.
+Komandir həlak olanda dərhal, huşunu itirəndə isə 4 saniyədən sonra idarə döyüşə yararlı yoldaşa keçir. Yoldaş qalmayıbsa, əməliyyat hesabatla bitir.
+
+## Fizikanın real rəqəmlərlə müqayisəsi
+
+| Ölçü | Oyun | İstinad |
+|---|---|---|
+| .338 Scenar sürəti, 900 m | 512 m/s | 513 m/s (Lapua kataloqu, 2011) |
+| .338 Scenar düşməsi, 1200 m | 13.72 m | 13.72 m (Lapua kataloqu, 2011) |
+| M80 polad deşmə, 620 m | 2.9 mm | 3.45 mm (NATO lövhəsi) |
+| M4 seriyasının yayılması, ayaq üstə | 14.6 mrad | 14.7 mil (ABŞ ordusu, M16, ADA002556) |
+| M4 seriyasının yayılması, uzanaraq | 10.6 mrad | 10.2 mil (eyni mənbə) |
+| 155 mm maksimal məsafə | 14.6 km | 14.6 km (əmsal bu rəqəmə uyğunlaşdırılıb) |
+
+Kataloqda məsafə sütunları oxunaqlı çıxarılmamışdı, 0-1500 m bölgüsü sürət və düşmənin birgə uyğunluğundan müəyyən edilib.
+Seriya yayılmasında qundağın yay tezliyi və qolu bu iki rəqəmə uyğunlaşdırılıb. Mənbədən yalnız xülasə oxunub: seriyanın 3 güllə olması bizim fərziyyəmizdir. AKM üçün ölçülmüş rəqəm tapılmayıb (oyunda ayaq üstə 21-23 mrad).
+Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə ilə yoxlanmayıb.
+
+## Fayllar (`cpp/src`)
+
+`balistika` uçuş, `maneler` deşmə, `gulle_sistemi` güllələr, `beden` anatomiya, `govde` skelet, `topcu` artilleriya və partlayış,
+`reb` radio, `esger` süni intellekt, `oyuncu` idarə, `xerite` ərazi, `plan` müzakirə otağı, `deste_ekran` dəstə bölməsi, `silah_model` silahlar, `tutus` və `skelet` əllər və bədən, `muhit` ot və ağaclar, `esas` oyunun axını,
+`hava` vaxt, hava və lampalar, `gece` gecə vasitələri, `tustu` tüstü və alov, `ekran_fx` göz və kamera effektləri, `ayar` qrafika keyfiyyəti,
+`umumi` ortaq alətlər (coroutine, vektor köməkçiləri), `sinaq` və `sinaq_foto` avtomatik sınaqlar, `cedvel_sinagi` fizika cədvəlinin yoxlanması, `qeydiyyat` siniflərin Godot-a tanıdılması.
+
+## Növbəti mərhələlər
+
+1. Onlayn 2-5 nəfər və məsafəyə, maneəyə tabe olan səsli radio
+2. Dəniz: gəmi, desant qayığı, gəmi topu
+3. Vertolyot və təyyarə dəstəyi
+4. İnsan səsi ilə əmrlər və qışqırıqlar, üz mimikası, daha çox xəritə və silah
+
+## Xarici materialların mənbəyi
+
+- Əsgər modelləri və hərəkət yazıları: Microsoft Rocketbox (MIT lisenziyası)
+- Teksturalar, bitkilər, daşlar, əşyalar, səma: Poly Haven (CC0). Səhər, qürub, yağış və gecə göyləri: `kloppenheim_06_puresky`, `belfast_sunset_puresky`, `overcast_soil_puresky`, `kloppenheim_02_puresky`
+- Əlavə hərəkətlər: [Universal Animation Library](https://opengameart.org/content/universal-animation-library) və [2](https://opengameart.org/content/universal-animation-library-2), Quaternius (CC0)
+- Atəş səsləri: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (CC0)
+- Addım və dəymə səsləri: [addımlar](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), [metal və taxta](https://opengameart.org/content/100-cc0-metal-and-wood-sfx), [sınma və düşmə](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) (CC0)
+- M4A1, AKM, M110, AWM, yük maşını: bu layihədə Blender skriptləri ilə qurulub (`xam/skript`)
+
+## Unreal Engine
+
+`./unreal_qur.sh` Epic-in saytından yüklənmiş Linux arxivini tapır, boş yeri yoxlayır, qoşulmuş diskdəki `UnrealEngine` qovluğuna açır (sistem diski boş qalsın deyə) və redaktoru başladır. Arxivi https://www.unrealengine.com/linux səhifəsindən Epic hesabı ilə yükləmək lazımdır. Arxiv qoşulmuş başqa diskdə də ola bilər; açılma bir neçə prosesdə gedir və sonda fayl sayı yoxlanır. Unreal quraşdırılıbsa, skript yalnız redaktoru sınaq layihəsi ilə açır.
+
+### Unreal versiyası (`unreal/`)
+
+`unreal` qovluğu `/media/tural/D/UnrealLayihe`-yə keçiddir: layihə, keş, şəkillər və hazır paket yalnız D diskindədir. Bütün məntiq C++-dadır (`unreal/Taktiki/Source/Taktiki`).
+
+**Oyunu başlatmaq:** `./unreal/basla.sh`. Bu, hazır paketdir (`unreal/paket/Linux`), Unreal redaktoru lazım deyil. Kod dəyişəndən sonra paket `unreal/paketle.sh` ilə yenilənir (3-4 dəqiqə). Jurnal: `unreal/paket/Linux/Taktiki/Saved/Logs/Taktiki.log`.
+
+**Dosta vermək üçün:** `unreal/buraxilis/Linux` qovluğunu bütöv köçürün (1.1 GB) və orada `Taktiki.sh`-i işə salın. Bu variant jurnal yazmır, `unreal/paketle.sh Shipping` ilə yenilənir. Hazırda yalnız Linux üçündür.
+
+İlk açılışda qrafika özü qurulur: tam ekran, "Yüksək" keyfiyyət, daxili ayırdetmə 77%. RTX 4050 noutbukda hazır paketin 1920×1080-də ölçülən orta kadr sürəti (35 saniyəlik döyüş, ən uzun kadr 31 ms):
+
+| Yer | Yüksək | Ən yüksək |
+|---|---|---|
+| Karvan | 92 FPS | 64 FPS |
+| Şimşək | 97 FPS | 69 FPS |
+| Qala (yağış) | 105 FPS | 68 FPS |
+| Kənd, 12 nəfərlik komanda döyüşü | 106 FPS | 73 FPS |
+
+Altı əməliyyat, üç xəritə (Baza, Kənd, Körpü):
+
+| Əməliyyat | Yer, vaxt | Vəzifə |
+|---|---|---|
+| Sükut | Baza, gecə | tək, səssiz: maneə stansiyasını sıradan çıxar, geri çəkil |
+| Girov | Kənd, gecə | dəstə ilə girovu tap və çıxar |
+| Karvan | Körpü, dumanlı səhər | yük karvanını dayandır, sənədi götür |
+| Ovçu | Körpü, gündüz | uzaqdan komandiri vur |
+| Qala | Kənd, yağış | dörd dalğanı dəf et |
+| Şimşək | Baza, qürub | bazaya hücum, anbarları partlat |
+
+Onlayn oyun (əsas menyu → Onlayn oyun):
+
+- **Birgə əməliyyat** (2-4 oyunçu): altı əməliyyatın hamısı, həlak olan 20 saniyədən sonra qayıdır.
+- **Komanda döyüşü** (2-12 oyunçu): üç meydan, 40 xal və ya 12 dəqiqə. Boş yerləri kompüter döyüşçüləri doldurur.
+- Eyni şəbəkədə otaq siyahıda özü görünür. Başqa yerdən qoşulmaq üçün otaq açanın routerində UDP 7777 portu açılmalı və ünvan əl ilə yazılmalıdır.
+- Hər iki kompüterdə oyunun eyni yığımı olmalıdır.
+- Firewall işləyirsə: `sudo ufw allow 7777/udp` və `sudo ufw allow 47777/udp`.
+
+| Skript | Nə edir |
+|---|---|
+| `unreal/basla.sh` | Hazır oyunu (paketi) başladır |
+| `unreal/oyna.sh` | Oyunu Unreal mühərriki ilə, son yığılmış kodla başladır (paketləmədən yoxlamaq üçün) |
+| `unreal/yig.sh` | C++ kodunu yığır |
+| `unreal/paketle.sh [Shipping]` | Mühərriksiz açılan müstəqil oyun hazırlayır: `unreal/paket/Linux`, `Shipping` ilə `unreal/buraxilis/Linux` |
+| `unreal/fps.sh <saniyə> "<ssenari> <keyfiyyət 0-3> <daxili %>" ...` | Paketin kadr sürətini pəncərəsiz ölçür |
+| `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,silah,esger,beden,ses,plan,xerite` |
+| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez plan menyu vitrin`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
+| `unreal/ardicil.sh "<mərhələlər\|yox>" "<sınaq> <saniyə> [açarlar]" ...` | Bir neçə yoxlama arxa planda ardıcıl. Yekun: `unreal/log/ardicil.log`. Dayandırmaq: `systemctl --user stop sinaq` |
+| `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. Yekun: `unreal/log/paralel.log` |
+| `unreal/cut_arxa.sh <saniyə> <ssenari> <1\|2>` | Şəbəkə yoxlaması: iki proqram, biri otaq açır, o biri qoşulur. Nəticə: `unreal/cut_bax.sh`. `PAKET=1` ilə hazır paket yoxlanır |
+
+Yoxlamalar pəncərəsiz işləyir, ekrana heç nə çıxmır. Görmək üçün `sina.sh`-ə `-Pencere`, kadr sürətini təmiz ölçmək üçün `-Sekilsiz` əlavə edin.
+
+Düymələr: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), C çömbəlmək, Z uzanmaq, Q/E əyilmək, Boşluq tullanmaq, sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, V məsafəölçən, K gecə görmə, U lazer, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.

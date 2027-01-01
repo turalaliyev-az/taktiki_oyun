@@ -1,0 +1,21 @@
+# Alətlər və mühərrik (README.md-də haradan alınacağı yazılıb)
+/alet/
+/muherrik/
+# Yığım nəticələri
+/build/
+/cpp/build/
+/oyun/.godot/
+/oyun/bin/*.so
+# Yüklənmiş xam materiallar. Hazır variantları oyun/ içindədir
+/xam/kenney/
+/xam/anim/
+/xam/ual/
+/xam/ph/
+/xam/esger/
+/xam/ff/
+/xam/rb.json
+/xam/*.txt
+*.log
+# Şəxsi ayarlar
+/.vscode/
+.claude/
