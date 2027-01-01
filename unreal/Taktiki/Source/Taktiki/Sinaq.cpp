@@ -38,6 +38,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Qosun.h"
+#include "Texnika.h"
 #include "TaktikiOyun.h"
 #include "UnrealClient.h"
 
@@ -1214,6 +1216,10 @@ void ASinaq::Doyus(float Dt) {
 	const double Uzaq = FVector::Dist2D(Yer, O->GetActorLocation()) / METR;
 	// atəş hədəfi: düşmən, sonra maşın
 	FVector Nis = FVector::ZeroVector;
+	const AEsger *Nisanli = nullptr; // dəstənin nişanladığı ən yaxın düşmən
+	for (const auto &X : G->Kesf)
+		if (const AEsger *C = Cast<AEsger>(X.Key.Get()); C && C->Doyuscu() && C->Teref != O->Teref)
+			if (!Nisanli || FVector::Dist2D(C->GetActorLocation(), O->GetActorLocation()) < FVector::Dist2D(Nisanli->GetActorLocation(), O->GetActorLocation())) Nisanli = C;
 	double M = 1e9;
 	for (ACanli *K : ACanli::Hami(GetWorld())) {
 		const AEsger *E = Cast<AEsger>(K);
@@ -1246,6 +1252,7 @@ void ASinaq::Doyus(float Dt) {
 	else if ((NisT += Dt) > 6 && Uzaq > 4) NisT = 0, KecT = 3;
 	SonD = Dy;
 	if ((KecT -= Dt) > 0) Nis = FVector::ZeroVector;
+	if (G->TutQ > ATaktikiOyun::TUT_XEBER + 1 && !bTutS) bTutS = true, Sekil(FString::Printf(TEXT("doyus_%s_qalan"), G->S->Kod)); // ekranda "ətrafda qalan düşmən"
 	if (bOlmez && !O->Patronda() && !O->Ehtiyat() && !O->Doldurur()) {
 		UE_LOG(LogTaktiki, Display, TEXT("BOT patronu bitdi: T %.0f, mərhələ %d"), T, G->Merhele);
 		O->KlientSursat();
@@ -1289,11 +1296,23 @@ void ASinaq::Doyus(float Dt) {
 			O->Bax(R.Yaw, FMath::DegreesToRadians(FMath::Min(R.Pitch, -12.0)));
 			O->YukQoy();
 			if (O->Qoyulan() > 0) YukT = 0;
+		} else if (AQosun *Qs = AQosun::Al(this); Qs && Vz && Vz->Nov == EHedef::TUT && G->TutQ > ATaktikiOyun::TUT_XEBER && !Nisanli && (DestekT -= Dt) < 0) { // yalnız texnika qalıb: dəstək çağır
+			DestekT = 20;
+			for (const ATexnika *X : ATexnika::Hami(GetWorld()))
+				if (X->Teref == 1 && X->Sagdir() && FVector::Dist2D(X->GetActorLocation(), Yer) < (Vz->R + 40) * METR) {
+					for (int32 I = 0; I < AQosun::D_SAY && Qs->Say(Qs->Secilen) <= 0; I++) Qs->Novbeti();
+					UE_LOG(LogTaktiki, Display, TEXT("BOT dəstək çağırır: %s, %s, alındı %d"), AQosun::DestekAd(Qs->Secilen), *X->Ad, Qs->Cagir(O, X->GetActorLocation()));
+					Qs->Novbeti();
+					break;
+				}
 		} else if (Vz && (Vz->Nov == EHedef::MUDAFIE || (Vz->Nov == EHedef::KARVAN && !bDayanib) || Vz->Nov == EHedef::OLDUR) && Uzaq < (Vz->Nov == EHedef::MUDAFIE ? 9 : 1e9)) {
 			O->Bax(Vz->Nov == EHedef::MUDAFIE ? O->GetActorRotation().Yaw + Dt * 50 : (Yer - O->Goz()).Rotation().Yaw, FMath::DegreesToRadians(FMath::Clamp((Yer - O->Goz()).Rotation().Pitch, -12.0, 5.0)));
 		} else if (Vz || G->Rejim == ATaktikiOyun::KOMANDA) {
 			FVector Ht = Yer;
 			const bool bAxtar = !Vz || Vz->Nov == EHedef::TEMIZLE;
+			if (Vz && Vz->Nov == EHedef::TUT && G->TutQ > ATaktikiOyun::TUT_XEBER) { // dəstənin dediyi düşmənə get
+				if (Nisanli) Ht = Nisanli->Ayaq();
+			}
 			if (Vz && Vz->Nov == EHedef::XILAS && G->Girov) Ht = G->Girov->Ayaq();
 			if (bAxtar) {
 				double Enk = 1e9;
@@ -1366,6 +1385,14 @@ void ASinaq::Doyus(float Dt) {
 			for (ACanli *K : ACanli::Hami(GetWorld()))
 				if (const AEsger *E = Cast<AEsger>(K); E && E->Teref != O->Teref && E->Doyuscu()) L += FString::Printf(TEXT("  (%.0f, %.0f, h %.1f) hal %d sabit %d görür %d sürət %.1f"), E->Ayaq().X / METR, E->Ayaq().Y / METR, E->Ayaq().Z / METR, int32(E->Hal()), E->Sabitdir(), E->Gorur(), E->GetVelocity().Size2D() / METR);
 			UE_LOG(LogTaktiki, Display, TEXT("qalanlar:%s"), *L);
+			for (ACanli *K : ACanli::Hami(GetWorld())) // lap yaxındadır, amma bot onu görmür: arada nə var
+				if (const AEsger *E = Cast<AEsger>(K); E && E->Teref != O->Teref && E->Doyuscu() && FVector::Dist(E->Merkez(), O->Goz()) < 30 * METR)
+					for (const FVector &Hr : { E->Merkez(), E->Goz() }) {
+						FHitResult H;
+						const bool b = GetWorld()->LineTraceSingleByChannel(H, O->Goz(), Hr, KANAL_BAXIS);
+						const UStaticMeshComponent *C = Cast<UStaticMeshComponent>(H.GetComponent());
+						UE_LOG(LogTaktiki, Display, TEXT("YAXIN %s: göz %s hədəf %s, %s %s %s yer %s, duruş %d/%d, içində %d"), *E->GetName(), *O->Goz().ToCompactString(), *Hr.ToCompactString(), b ? TEXT("bağlı") : TEXT("açıq"), *GetNameSafe(H.GetActor()), C ? *GetNameSafe(C->GetStaticMesh()) : *GetNameSafe(H.GetComponent()), *H.ImpactPoint.ToCompactString(), O->Durus, E->Durus, H.bStartPenetrating);
+					}
 		}
 		if (bSeb) {
 			FString L;

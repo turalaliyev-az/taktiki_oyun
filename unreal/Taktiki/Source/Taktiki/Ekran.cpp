@@ -184,6 +184,12 @@ void ATaktikiHud::Hedefler(const ATaktikiOyun *G) {
 				for (const ACanli *C : ACanli::Hami(GetWorld()))
 					if (const AEsger *E = Cast<AEsger>(C); E && E->Teref == 1 && E->Doyuscu()) Dunyada(E->Merkez() + FVector(0, 0, 110), Qirmizi, TEXT(""));
 			if (Hd.Nov == EHedef::TEMIZLE) continue;
+		} else if (Hd.Nov == EHedef::TUT && G->TutQ > 3) { // yer niyə hələ bizim deyil
+			Yaz(FString::Printf(TEXT("ətrafda qalan düşmən: %d"), X.Say), 72, Y, 15, Kehreba);
+			Y += 24;
+			if (G->TutQ > ATaktikiOyun::TUT_XEBER)
+				for (const ATexnika *T : ATexnika::Hami(GetWorld()))
+					if (T->Teref == 1 && T->Sagdir() && FVector::Dist2D(T->GetActorLocation(), G->HedefYeri(I)) < (Hd.R + 40) * METR) Dunyada(T->GetActorLocation() + FVector(0, 0, 320), Qirmizi, T->Ad);
 		} else if (Hd.Nov == EHedef::KARVAN && !G->Masinlar.Num()) {
 			Yaz(FString::Printf(TEXT("karvan gələnə qədər: %.0f s"), FMath::Max(G->KarvanT, 0.0)), 72, Y, 15, Kehreba);
 			Y += 24;

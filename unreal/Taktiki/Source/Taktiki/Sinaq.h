@@ -37,7 +37,8 @@ private:
 	TArray<FString> VtAd;
 	bool bOlmez = false;
 	double YukT = -1;
-	double TixT = 0, IlT = 0, NisT = 0, KecT = 0;
+	double TixT = 0, IlT = 0, NisT = 0, KecT = 0, DestekT = 0;
+	bool bTutS = false;
 	int32 SonD = 0;
 	static inline int32 Seans = 0; ///< proqram açılandan neçənci oyundur
 	bool bKecdi = false;

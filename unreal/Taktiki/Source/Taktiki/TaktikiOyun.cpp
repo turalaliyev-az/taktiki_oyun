@@ -760,6 +760,36 @@ void ATaktikiOyun::DusHerkes(AMasin *M) {
 	}
 }
 
+/// Yer tutulub, amma ətrafda düşmən qalıb: dəstə yerlərini deyir və nişanlayır, piyada isə gizlənmir, hücuma keçir
+void ATaktikiOyun::QalanlariDe(const FVector &P, double R, double Dt) {
+	if ((TutXeberT -= Dt) > 0) return;
+	TutXeberT = 6;
+	const double T = GetWorld()->GetTimeSeconds();
+	const FVector Oy = Oyuncu() ? Oyuncu()->GetActorLocation() : P;
+	FVector Yx = P;
+	double M = 1e9;
+	int32 N = 0;
+	auto Bax = [&](const FVector &X) {
+		N++;
+		if (const double Q = FVector::Dist2D(X, Oy); Q < M) M = Q, Yx = X;
+	};
+	for (ACanli *K : ACanli::Hami(GetWorld())) {
+		AEsger *E = Cast<AEsger>(K);
+		if (!E || E->Teref != 1 || E->bIcerde || !E->Doyuscu() || FVector::Dist2D(P, E->GetActorLocation()) > (R + 30) * METR) continue;
+		Bax(E->GetActorLocation());
+		Kesf.Add(E, { E->Merkez(), T });
+		E->HucumaKec(P);
+	}
+	for (ATexnika *X : ATexnika::Hami(GetWorld())) {
+		if (X->Teref != 1 || !X->Sagdir() || FVector::Dist2D(P, X->GetActorLocation()) > (R + 40) * METR) continue;
+		Bax(X->GetActorLocation());
+		X->bElan = X->bBelli = true;
+	}
+	if (!N || N == TutSay) return;
+	TutSay = N;
+	static const TCHAR *Tr[8] = { TEXT("şərqdə"), TEXT("cənub-şərqdə"), TEXT("cənubda"), TEXT("cənub-qərbdə"), TEXT("qərbdə"), TEXT("şimal-qərbdə"), TEXT("şimalda"), TEXT("şimal-şərqdə") };
+	Mesaj(this, FString::Printf(TEXT("Yer hələ təmiz deyil, qalan düşmən: %d. Ən yaxını %s, %d m"), N, Tr[int32(FMath::Fmod((Yx - Oy).Rotation().Yaw + 720 + 22.5, 360.0) / 45) % 8], FMath::Max(FMath::RoundToInt32(M / METR / 10) * 10, 10)));
+}
 void ATaktikiOyun::HedefYenile(double Dt) {
 	// həyəcan
 	if (!bHeyecan)
@@ -886,6 +916,9 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 					X.Say = Dn;
 					TutT = bBiz && !Dn ? TutT + Dt : 0;
 					b = TutT > 6;
+					if (!Dn) TutQ = 0;
+					else if (bBiz) TutQ += Dt;
+					if (TutQ > TUT_XEBER) QalanlariDe(P, H.R, Dt);
 					break;
 				}
 				case EHedef::CIX: {

@@ -115,6 +115,8 @@ public:
 	struct FKesf { FVector P; double T; };
 	static constexpr double KESF_T = 14;
 	TMap<TWeakObjectPtr<ACanli>, FKesf> Kesf;
+	static constexpr double TUT_XEBER = 25;
+	double TutQ = 0; ///< yer bizdədir, amma ətrafda düşmən qalıb: neçə saniyədir. TUT_XEBER-dən sonra dəstə qalanların yerini deyir
 	UFUNCTION(NetMulticast, Unreliable) void KesfM(uint8 Teref, const TArray<ACanli *> &L);
 	// topçu: 155 mm-lik batareyanın altı mərmisi
 	int32 TopcuSay = 0;
@@ -154,7 +156,9 @@ private:
 	UPROPERTY() TObjectPtr<class ACameraActor> MenyuKam;
 	TWeakObjectPtr<AStansiya> St;
 	int32 Nomre = 0, SonDus = 0;
-	double TakviyeT = -1, XalT = 0, TutT = 0;
+	double TakviyeT = -1, XalT = 0, TutT = 0, TutXeberT = 0;
+	int32 TutSay = 0; ///< son xəbərdə deyilən say
+	void QalanlariDe(const FVector &P, double R, double Dt);
 	void PlanCek();
 	TWeakObjectPtr<ACanli> TopcuKim;
 	void TopcuYenile(double Dt);
