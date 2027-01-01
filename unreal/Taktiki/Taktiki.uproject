@@ -1,0 +1,52 @@
+{
+ "FileVersion": 3,
+ "EngineAssociation": "",
+ "Category": "",
+ "Description": "Taktiki oyunun Unreal sınaq səhnəsi",
+ "Modules": [
+  {
+   "Name": "Taktiki",
+   "Type": "Runtime",
+   "LoadingPhase": "Default"
+  },
+  {
+   "Name": "TaktikiAlet",
+   "Type": "Editor",
+   "LoadingPhase": "Default"
+  }
+ ],
+ "Plugins": [
+  {
+   "Name": "EnhancedInput",
+   "Enabled": true
+  },
+  {
+   "Name": "Interchange",
+   "Enabled": true
+  },
+  {
+   "Name": "InterchangeAssets",
+   "Enabled": true
+  },
+  {
+   "Name": "OnlineSubsystem",
+   "Enabled": true
+  },
+  {
+   "Name": "OnlineSubsystemUtils",
+   "Enabled": true
+  },
+  {
+   "Name": "OnlineSubsystemNull",
+   "Enabled": true
+  },
+  {
+   "Name": "ModelContextProtocol",
+   "Enabled": false
+  },
+  {
+   "Name": "AIAssistant",
+   "Enabled": false
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+#pragma once
+#include "Fizika.h"
+
+class UTexture2D;
+class UMaterialInterface;
+class UPhysicalMaterial;
+class UStaticMesh;
+
+/// Hazırlıq mərhələləri. Mənbə: Godot layihəsinin `oyun` qovluğu.
+namespace Hazirliq {
+extern FString Menbe; ///< .../taktiki_oyun/oyun
+
+// Teksturlar.cpp
+void Teksturlar();
+void Planlar();
+UTexture2D *Tekstur(const FString &Ad); ///< /Game/Tekstur/<Ad>
+
+// Materiallar.cpp
+void Materiallar();
+UPhysicalMaterial *FizMat(EMat M);
+UMaterialInterface *Mat(const FString &Ad); ///< /Game/Material/<Ad>
+
+// Modeller.cpp
+void Modeller();
+void Silahlar(); ///< Silahlar*.cpp: kodla qurulan silah modelləri
+bool Esgerler();
+bool BedenFizikasi(); ///< Beden.cpp: zərbə zonaları və reqdoll oynaqları
+void Sesler();
+UStaticMesh *Model(const FString &Ad); ///< /Game/Model/<Ad>
+
+// XeriteQur.cpp
+void Xerite(const FString &Ad); ///< Baza, Kend, Korpu
+} // namespace Hazirliq

@@ -1,0 +1,14 @@
+/paket/
+/buraxilis/
+/ehtiyat/
+/log/
+/godot_sinaq/
+/iz/
+/xam/tex/
+/Taktiki/Binaries/
+/Taktiki/Intermediate/
+/Taktiki/Saved/
+/Taktiki/DerivedDataCache/
+/Taktiki/Build/
+/Taktiki/.vscode/
+/Taktiki/*.code-workspace

@@ -1,0 +1,50 @@
+#pragma once
+#include "GameFramework/Actor.h"
+#include "Sinaq.generated.h"
+
+class ATaktikiOyun;
+
+/// Avtomatik sınaq: `-Sinaq=foto` nöqtələrdən şəkil və sürət ölçüsü, `-Sinaq=doyus` süni oyunçu ilə döyüş.
+UCLASS()
+class TAKTIKI_API ASinaq : public AActor {
+	GENERATED_BODY()
+public:
+	ASinaq();
+	void Basla(const FString &Nov, ATaktikiOyun *G);
+	virtual void Tick(float Dt) override;
+
+private:
+	struct FNokte { const TCHAR *Ad; double X, Y, Z, Yaw, Pitch; bool bGece, bCihaz, bLazer, bNisan; double Muddet; };
+	FString Nov, Qovluq;
+	ATaktikiOyun *G = nullptr;
+	int32 No = -1;
+	double T = 0, Cem = 0, En = 0, Muddet = 70, AtesT = 0;
+	int32 Kadr = 0;
+	bool bSekil = false;
+	TArray<double> Vaxtlar;
+	void Foto(float Dt);
+	void Gez(float Dt);   ///< cari xəritənin nöqtələri
+	void Plan();          ///< hava şəkli
+	void Menyu();         ///< menyu səhifələrinin şəkli
+	void Vitrin();        ///< hər silah modelinin yandan şəkli
+	UPROPERTY() TArray<TObjectPtr<AActor>> Vt;
+	TArray<FString> VtAd;
+	bool bOlmez = false;
+	double YukT = -1;
+	double TixT = 0, IlT = 0;
+	static inline int32 Seans = 0; ///< proqram açılandan neçənci oyundur
+	bool bKecdi = false;
+	double NtT = 0; ///< nəticədən sonra keçən vaxt (oyun dayansa da gedir)
+	void Olum(float Dt);
+	void Giris();
+	void Axin(float Dt); ///< əsl istifadəçi kimi: menyuda siçanla düymə basır, yeriyir, fasilə edir, menyuya qayıdır
+	void Silahlar(float Dt); ///< hər silahın şəkli, partlayış, tüstü, yanğın
+	int32 Pis = 0;
+	double OnYaw = 0;
+	FVector OnYer = FVector::ZeroVector;
+	TWeakObjectPtr<class AEsger> Hd;
+	void Doyus(float Dt);
+	void Sekil(const FString &Ad);
+	void Hesabat(const TCHAR *Ad);
+	void Bitir();
+};

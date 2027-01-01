@@ -1,0 +1,161 @@
+#pragma once
+#include "Canli.h"
+#include "Oyuncu.generated.h"
+
+class UCameraComponent;
+class USkeletalMeshComponent;
+class USpotLightComponent;
+class UInstancedStaticMeshComponent;
+
+/// Birinci şəxs: hərəkət, duruşlar, silahın geri təpməsi, daraq dəyişmə, gecə görmə cihazı və infraqırmızı lazer.
+UCLASS()
+class TAKTIKI_API AOyuncu : public ACanli {
+	GENERATED_BODY()
+public:
+	AOyuncu(const FObjectInitializer &O);
+	virtual void BeginPlay() override;
+	virtual void Tick(float Dt) override;
+	virtual FVector Goz() const override;
+	virtual void Bastir(double X) override;
+	virtual void Zirehe(double Enerji, const FGulle &B) override;
+	virtual void Vuruldu(const FGulle &B, int32 Zona, const FVector &Impuls, const FVector &P) override;
+	virtual void Yixil(const FVector &Impuls, int32 Zona, const FVector &P) override;
+	virtual void Deydi(ACanli *K, double M) override;
+	virtual void PawnClientRestart() override; ///< bu kompüterin oyunçusu oldu
+
+	// şəbəkə: hərəkət və silah oyunçunun öz kompüterində, yara və əşyalar serverdədir
+	bool Yerli() const { return bYerli; }
+	UFUNCTION(Server, Unreliable) void ServerHal(const FCanliNet &N);
+	UFUNCTION(Server, Reliable) void ServerAtis(uint8 No, bool bSs, FVector_NetQuantize100 P, FVector_NetQuantize100 V, bool bIzli);
+	UFUNCTION(Server, Reliable) void ServerDeydi(const FDeymeNet &N);
+	UFUNCTION(Server, Reliable) void ServerMermi(uint8 No, FVector_NetQuantize100 P, FVector_NetQuantizeNormal Yon, FVector_NetQuantize100 Arxa);
+	UFUNCTION(Server, Reliable) void ServerQumbara(FVector_NetQuantize100 P, FVector_NetQuantize100 V, bool bTs);
+	UFUNCTION(Server, Reliable) void ServerYuk(FVector_NetQuantize100 P, FVector_NetQuantizeNormal N, AActor *Hara);
+	UFUNCTION(Server, Reliable) void ServerYukPartlat();
+	UFUNCTION(Server, Reliable) void ServerEt(AActor *A);
+	UFUNCTION(Server, Reliable) void ServerEmr(uint8 Emr, FVector_NetQuantize100 P, FVector_NetQuantizeNormal Yon);
+	UFUNCTION(Server, Reliable) void ServerSari();
+	UFUNCTION(Server, Reliable) void ServerHereket(uint8 K);
+	UFUNCTION(Client, Reliable) void KlientSursat();
+	UFUNCTION(Client, Unreliable) void KlientDeydi(bool bOldu, float Uzq);
+	UFUNCTION(Client, Reliable) void KlientZerbe(bool bZireh, FVector_NetQuantizeNormal Yon);
+	UFUNCTION(Client, Reliable) void KlientDalga(float Kpa);
+
+	// ekran üçün
+	struct FSlot {
+		const FSilah *S = nullptr;
+		bool bLule = true;
+		int32 Rejim = 2; ///< 0 tək, 1 üçlü növbə, 2 avtomatik
+		int32 Daraq = 0, Sifir = 100;
+		TArray<int32> Ehtiyat;
+	};
+	/// Silahlar və təchizat. Birinci silah ələ alınır
+	void Silahlandir(const TArray<FString> &Adlar, int32 Qm, int32 Ts, int32 Yk, bool bSusdurucu = false);
+	void SursatVer(); ///< qutudan hər şeyi tamamla
+	bool bSus = false; ///< əsas silahda səsboğucu
+	class AActor *ElC() const { return ElH.Get(); }
+	double ElT = 0; ///< F saxlanan vaxt
+	TArray<TPair<double, double>> ZerbeYon; ///< {vaxt, dünya bucağı}: zərbənin gəldiyi tərəf
+	double Hessas = 1; ///< siçan həssaslığı
+	double BazaFov = 88;
+	bool bIdare = true; ///< menyu açıq olanda söndürülür
+	int32 Patronda() const { return W().Daraq + (W().bLule ? 1 : 0); }
+	int32 Ehtiyat() const { return W().Ehtiyat.Num(); }
+	const TCHAR *RejimAd() const;
+	int32 Rejim() const { return W().Rejim; }
+	int32 SifirM() const { return W().Sifir; }
+	int32 Qumbara = 3, Tustu = 2, YukSay = 2;
+	int32 Qoyulan() const;
+	bool Optikada() const { return Silah.Optikali() && nisan_k > .85; }
+	double Mesafe() const { return OlcuM; } ///< lazer məsafəölçən (m), <0: söndürülüb
+	bool bNisan = false;
+	bool Doldurur() const { return DolU >= 0; }
+	bool Cihaz() const { return bCihaz; }
+	bool Lazer() const { return bLazer; }
+	double Yorgun = 0, DeyT = -9, ZerbeT = 0, SariT = 0;
+	bool bOldurdu = false;
+	double NisanK() const { return nisan_k; }
+	double NisanXetasi(const FVector &P) const; ///< nişan xətti ilə P nöqtəsi arasındakı bucaq (rad)
+
+	// avtomatik sınaq üçün idarə
+	struct FSinaq { bool bVar = false; FVector2D Get = FVector2D::ZeroVector; bool bQac = false, bNisan = false, bAtes = false, bEl = false; int32 Durus = -1; } Sn;
+	void Deyis(int32 I);      ///< silahı dəyiş
+	void QumbaraAt(bool bTs); ///< qumbara və ya tüstü
+	bool YukYeri(FHitResult &H) const;
+	void YukQoy();            ///< partlayıcı yükü qarşıdakı səthə yapışdır
+	void YukPartlat();
+	void Sifirla(int32 M);
+	virtual void Dalga(double Kpa, const FVector &P, ACanli *Kim) override;
+	void Bax(double Yaw, double PitchRad) { SetActorRotation(FRotator(0, Yaw, 0)); meyl = PitchRad; }
+	void CihazQoy(bool b);
+	void LazerQoy(bool b);
+	void Doldur();
+
+protected:
+	virtual void GorunusQur() override;
+	virtual void AddimSesi(double Hz) override;
+
+private:
+	bool bYerli = false;
+	double NetT = 0;
+	void YerliQur();
+	void UzaqTick(float Dt);
+	void NetYaz(double Dt);
+	void ZerbeEffekti(bool bZireh, const FVector &Yon);
+	void DalgaEffekti(double Kpa);
+	void EmrVer(int32 Emr, const FVector &P, const FVector &Yon);
+	UPROPERTY() TObjectPtr<UCameraComponent> Kam;
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Qollar;
+	UPROPERTY() TObjectPtr<UEsgerAnim> QolAnim;
+	UPROPERTY() TObjectPtr<USpotLightComponent> Iq;     ///< infraqırmızı işıqlandırıcı (yalnız cihazda görünür)
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sua;
+	gd::Skeleton3D QolS;
+	gd::Skelet qs;
+	gd::Transform3D QolT;
+
+	TArray<FSlot> Slot;
+	int32 Sl = 0, DeyHedef = -1;
+	FSlot &W() { return Slot[Sl]; }
+	const FSlot &W() const { return Slot[Sl]; }
+	void Sec(int32 I);
+	double HundHedef() const { return Durus == 0 ? 1.66 : (Durus == 1 ? 1.10 : .38); }
+	void Kapsul(double Dt); ///< kapsulun hündürlüyü duruşa görə
+	void GilzAt();
+	double DeyVaxt = 0, SurguT = -1, AtT = -1, OlcuM = -1, QoyT = -1;
+	bool bAtildi = false, bAtTustu = false, bOlcu = false;
+	bool bTetik = false, bCihaz = false, bLazer = false, bHazir = false;
+	int32 YeniN = 0, TmQ = 3, TmT = 2, TmY = 2;
+	TWeakObjectPtr<AActor> ElH;
+	double ElAxtar = 0;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> SusMesh;
+	void ElIsi(double Dt);
+	void Emrler();
+	double DolU = -1, DolT_ = 2.3;
+	bool bDolBos = false, bCixdi = false, bOturdu = false, bBagla = false;
+	int32 TekF = 0, SalvoQ = 0;         ///< tək-tək doldurmanın fazası; üçlü növbədə qalan atış
+	bool bTekSon = false, bGilzVar = false;
+	double BarabanA = 0, BarabanH = 0;  ///< barabanın bucağı və hədəfi
+	void LuleyeVer();
+	bool SusQ() const { return Silah.bSusqun || (bSus && Sl == 0 && Silah.SusOlar()); }
+
+	// silahın fizikası (Godot versiyasındakı adlarla)
+	struct FZrb { double t, om, g; };
+	TArray<FZrb> zrb;
+	double t = 0, ates_t = 0, son_at = -9, meyl = 0, yigi = 0, nisan_k = 0, sars = 0, teti_k = 0, surgu_g = 0, qk = 0, yan_e = 0, addim = 0, hund = 1.66, egil = 0;
+	double geri = 0, geri_v = 0, burul = 0, burul_v = 0, nefes_t = 0, nefes_borc = 0, sifir_b = 0, OtaqT = 0;
+	int32 salvo = 0;
+	gd::Vector2 tepme, tepme_v, yer_, yer_v, sirg, gecik;
+	gd::Vector3 mp, mr;
+	gd::Transform3D SilahM; ///< silahın kamera fəzasındakı yeri
+
+	bool Basili(const FKey &K) const;
+	bool Indi(const FKey &K) const;
+	void AtisCehdi(bool bIlk);
+	FVector Istiqamet() const;
+	void SilahYenile(double Dt, bool bTut, double Hiz, bool bQac);
+	void ModelYenile(double Dt, double Hiz, bool bQac);
+	void Mexanizm(double Dt);
+	void LazerYenile();
+	double Kuy(double A, double B) const { return FMath::PerlinNoise2D(FVector2D(A + 13.7, B + 5.3)); }
+	double S3(double A, double B, double C) const { return Durus == 0 ? A : (Durus == 1 ? B : C); }
+};

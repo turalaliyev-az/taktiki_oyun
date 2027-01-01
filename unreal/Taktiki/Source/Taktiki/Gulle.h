@@ -1,0 +1,61 @@
+#pragma once
+#include "Fizika.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Gulle.generated.h"
+
+class ACanli;
+class UPrimitiveComponent;
+
+/// Müştərinin öz gülləsi adama dəyib: server yaranı bu məlumatla hesablayır
+USTRUCT()
+struct FDeymeNet {
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<ACanli> Kim;
+	UPROPERTY() uint8 Zona = 0;
+	UPROPERTY() uint8 Patron = 0;  ///< silahın nömrəsi
+	UPROPERTY() float BC = 0;
+	UPROPERTY() float Yas = 0;
+	UPROPERTY() FVector_NetQuantize100 P = FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantize10 V = FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantize10 Bas = FVector::ZeroVector;
+	UPROPERTY() FVector Lp = FVector::ZeroVector; ///< zonanın öz fəzasında
+	UPROPERTY() FVector Ly = FVector::ZeroVector;
+};
+
+/// Uçan güllə. Bütün kəmiyyətlər SI vahidlərindədir (z yuxarı).
+struct FGulle {
+	FVector P, V, Bas;
+	FGulleFiz D;
+	double BC = 0, Yas = 0;
+	EEyri Eyri = EEyri::G7;
+	bool bIzli = false, bQelpe = false;
+	bool bUzaq = false; ///< başqa kompüterin gülləsinin görünən nüsxəsi: adama zərər vermir
+	FName Ad;           ///< patronun adı (qəlpədə boş)
+	TWeakObjectPtr<ACanli> Sahib;
+	TWeakObjectPtr<UPrimitiveComponent> Xaric; ///< içindən çıxdığı cisim
+};
+
+/// Bütün güllələrin uçuşu, rikoşet, deşmə və bədənə dəymə
+UCLASS()
+class TAKTIKI_API UGulleSistemi : public UTickableWorldSubsystem {
+	GENERATED_BODY()
+public:
+	/// P: m, V: m/s
+	void At(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, bool bIzli, bool bUzaq = false);
+	void Deydi(const FDeymeNet &D, ACanli *Sahib); ///< serverdə: müştərinin dəydiyi güllə
+	void Qelpe(const FVector &P, const FVector &V, double Kutle, ACanli *Sahib);
+	int32 Say() const { return G.Num(); }
+	struct FStat { int32 Atis = 0, Deyen = 0, Rikoset = 0, Desme = 0; double Uzaq = 0; } Stat;
+
+	virtual void Tick(float Dt) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UGulleSistemi, STATGROUP_Tickables); }
+	virtual bool DoesSupportWorldType(const EWorldType::Type T) const override { return T == EWorldType::Game || T == EWorldType::PIE; }
+
+private:
+	TArray<FGulle> G;
+	bool Ucur(FGulle &B, const FVector &P1, const FVector &V1);
+	bool Bedene(FGulle &B, ACanli *K, const FHitResult &H, int32 Zona, FVector &Yon);
+	bool Yara(FGulle &B, ACanli *K, int32 Zona, const FVector &P, const FVector &Lp, const FVector &Ly, FVector &Yon);
+};
+
+inline constexpr ECollisionChannel KANAL_GULLE = ECC_GameTraceChannel1, KANAL_BAXIS = ECC_GameTraceChannel2;
