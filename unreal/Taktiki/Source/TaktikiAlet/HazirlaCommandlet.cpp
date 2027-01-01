@@ -16,7 +16,7 @@ int32 UHazirlaCommandlet::Main(const FString &P) {
 		UE_LOG(LogTaktiki, Error, TEXT("-Menbe=<Godot layihəsinin oyun qovluğu> lazımdır"));
 		return 1;
 	}
-	FString Is = TEXT("tekstur,material,model,esger,beden,ses,xerite");
+	FString Is = TEXT("tekstur,material,model,esger,oz,beden,mocap,ses,xerite");
 	FParse::Value(*P, TEXT("Is="), Is, false);
 	TArray<FString> Hisse;
 	Is.ParseIntoArray(Hisse, TEXT(","));
@@ -36,7 +36,9 @@ int32 UHazirlaCommandlet::Main(const FString &P) {
 	Et(TEXT("tebiet"), [] { Tebiet(); });
 	Et(TEXT("silah"), [] { Silahlar(); });
 	Et(TEXT("esger"), [&] { b = Esgerler(); });
+	if (b) Et(TEXT("oz"), [&] { b = OzGovdeler(); });
 	if (b) Et(TEXT("beden"), [&] { b = BedenFizikasi(); });
+	if (b) Et(TEXT("mocap"), [&] { b = Mocap(); });
 	Et(TEXT("ses"), [] { Sesler(); });
 	Et(TEXT("plan"), [] { Planlar(); });
 	FString Xr = TEXT("Baza,Kend,Korpu,Susa");

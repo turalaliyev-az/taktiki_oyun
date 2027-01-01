@@ -53,6 +53,13 @@ AOyuncu::AOyuncu(const FObjectInitializer &O) : Super(O) {
 	Qollar->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 	Qollar->SetBoundsScale(3);
 	Qollar->SetCastShadow(false);
+	OzBeden = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("OzBeden"));
+	OzBeden->SetupAttachment(GetCapsuleComponent());
+	OzBeden->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	OzBeden->SetOnlyOwnerSee(true);
+	OzBeden->SetCastShadow(false); // kölgəni tam gövdə salır
+	OzBeden->SetBoundsScale(2);
+	OzBeden->SetVisibility(false);
 	Iq = CreateDefaultSubobject<USpotLightComponent>(TEXT("Iq"));
 	Iq->SetupAttachment(Kam);
 	Iq->SetRelativeLocation(FVector(30, 8, -10));
@@ -63,7 +70,7 @@ AOyuncu::AOyuncu(const FObjectInitializer &O) : Super(O) {
 	Iq->SetInnerConeAngle(3);
 	Iq->VolumetricScatteringIntensity = .5f;
 	Iq->SetVisibility(false);
-	// öz bədəni: yalnız kölgə
+	// öz bədəni: tam gövdə yalnız kölgə salır, aşağı baxanda görünən hissə OzBeden-dir
 	GetMesh()->SetOwnerNoSee(true);
 	GetMesh()->bCastHiddenShadow = true;
 	AutoPossessPlayer = EAutoReceiveInput::Disabled;
@@ -92,7 +99,6 @@ void AOyuncu::PawnClientRestart() {
 void AOyuncu::YerliQur() {
 	if (bYerli) return;
 	bYerli = true;
-	Govde.yer_y = [](const gd::Vector3 &P) { return P.y; }; // öz bədəni yalnız kölgədir, yerə uyğunlaşma lazım deyil
 	USkeletalMesh *Q = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Esger/qollar.qollar"));
 	if (!Q) return;
 	Qollar->SetSkeletalMeshAsset(Q);
@@ -470,6 +476,7 @@ void AOyuncu::Yixil(const FVector &Imp, int32 Z, const FVector &P) {
 	bXerite = false;
 	LzNov = 0;
 	Qollar->SetVisibility(false);
+	OzBeden->SetVisibility(false);
 	for (auto &H : SilahHisse) H.Value->SetVisibility(false);
 	const FVector Yer = Kam->GetComponentLocation();
 	Super::Yixil(Imp, Z, P);
@@ -511,7 +518,7 @@ void AOyuncu::GorunusYenile() {
 /// Qollar bədəndən sərindir, lülə atəşdən qızır
 void AOyuncu::Isti(bool b) {
 	Super::Isti(b);
-	if (bYerli) IstiQoy(Qollar, b, .60);
+	if (bYerli) IstiQoy(Qollar, b, .60), IstiQoy(OzBeden, b, .80);
 }
 /// Lazer qutusu lülənin yanında, sol əlin qabağındadır
 void AOyuncu::LazerQutusu() {
@@ -1070,9 +1077,32 @@ void AOyuncu::Tick(float Dtf) {
 		SariT = 0;
 	}
 	Govde.durus = clampf((1.66 - hund) / .56, 0, 1) + clampf((1.10 - hund) / .78, 0, 1);
-	Poza(Hiz, meyl, !bQac, GetActorRotation().Yaw, Dt);
+	Govde.faz_ver = FMath::Fmod(Her.Faza, 120.0); // addım səsi, kamera və ayaqlar eyni andadır
+	GovdeSur.X = Durus == 2 ? 0 : -15 - 8 * FMath::Clamp(Govde.durus, 0.0, 1.0) - 12 * smoothstep(.95, 1.4, -meyl); // gözün yeri kameranınkıdır, gövdə ondan arxadadır; aşağı baxanda baş irəli əyilir
+	Poza(Hiz, FMath::Max(meyl, -.25), !bQac, GetActorRotation().Yaw, Dt);
+	OzBedenIsi();
 	NetYaz(Dt);
 	SilahYenile(Dt, Basili(EKeys::LeftShift), Hiz, bQac);
+}
+
+/// Öz gövdəsi: kölgə salan bədənin eyni pozası, modeldə baş və qollar yoxdur
+void AOyuncu::OzBedenIsi() {
+	if (!Anim) return;
+	if (!OzAnim) { // müştəridə model oyunçudan bir az sonra gəlir
+		USkeletalMesh *M = LoadObject<USkeletalMesh>(nullptr, Teref == 0 ? TEXT("/Game/Esger/m01_oz.m01_oz") : TEXT("/Game/Esger/m03_oz.m03_oz"));
+		if (!M) return;
+		OzBeden->SetSkeletalMeshAsset(M);
+		for (int32 I = 0; I < OzBeden->GetNumMaterials(); I++) OzBeden->SetMaterial(I, GetMesh()->GetMaterial(I));
+		OzBeden->SetAnimInstanceClass(UEsgerAnim::StaticClass());
+		OzBeden->AddTickPrerequisiteActor(this);
+		OzAnim = Cast<UEsgerAnim>(OzBeden->GetAnimInstance());
+		if (!OzAnim) return;
+	}
+	const bool bGor = Sagdir() && Durus < 2 && hund > .75 && Her.Hal == EHer::Yer && !Dronda() && meyl < -.25;
+	if (OzBeden->IsVisible() != bGor) OzBeden->SetVisibility(bGor);
+	if (!bGor) return;
+	OzAnim->Poza = Anim->Poza;
+	OzBeden->SetRelativeTransform(GetMesh()->GetRelativeTransform());
 }
 
 // ---------- silahın fizikası ----------
@@ -1115,7 +1145,7 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 		nefes_t = maxf(nefes_t - dt * 1.5, 0);
 		nefes_borc = maxf(nefes_borc - dt * .25, 0);
 	}
-	const double amp = S3(.0036, .0021, .00065) * (1 + Yorgun * 3.2 + Basqi * 1.6 + hiz * .8 + nefes_borc) * nef * (2.6 - Beden.Gucu() - .6 * Beden.Qol);
+	const double amp = S3(.0036, .0021, .00065) * (1 + Yorgun * 3.2 + Basqi * 1.6 + Her.Cald * 1.5 + nefes_borc) * nef * (2.6 - Beden.Gucu() - .6 * Beden.Qol);
 	sirg = V2(Kuy(t * .77, 0) * 1.6, std::sin(t * TAU * (.24 + Yorgun * .35)) * .6 + Kuy(0, t * .77) * 1.2) * amp;
 	const double kp = .45;
 	const Vector2 tit = V2(Kuy(t * 14, 9), Kuy(9, t * 14)) * (Basqi * .02);
@@ -1124,7 +1154,7 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 	const double Fz = Her.Faza * PI, Yl = Her.Yel * (1 - .72 * nisan_k), Qc = 1 + .55 * qk;
 	const double Bx = std::sin(Fz) * .0095 * Yl * Qc, By = -std::cos(2 * Fz - .55) * .0085 * Yl * Qc, Bd = std::sin(Fz) * .0030 * Yl * Qc, Bm = std::cos(2 * Fz - .2) * .0016 * Yl * Qc;
 	const double Ym = Her.YanM * (1 - .6 * nisan_k) + Her.SurM * .065 + Her.AsM_ * -.075 + Bd;
-	const Transform3D bas(Basis(V_ARXA, -egil * .22 + Ym), V(egil * .34 + Bx, hund - absf(egil) * .05 + By + Her.KamY + Her.Pille, 0));
+	const Transform3D bas(Basis(V_ARXA, -egil * .22 + Ym), V(egil * .34 + Bx, hund - absf(egil) * .05 + By + Her.KamY + Her.Pille, -Her.IvM.X));
 	const Transform3D km(Basis::from_euler(V(meyl + (tepme.y + sirg.y) * kp + tit.y + sr.x + Bm + Her.KamY * .16 - Her.AsM_ * .10, (tepme.x + sirg.x) * kp + tit.x + sr.y, sr.z * 1.6 + burul * .10)), V(0, yer_.y * .35, geri * .28));
 	FTransform K = UeKamera(bas * km);
 	K.AddToTranslation(FVector(0, 0, -GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
@@ -1165,7 +1195,7 @@ void AOyuncu::ModelYenile(double dt, double hiz, bool bQac) {
 	const double yv = GetActorRotation().UnrotateVector(GetVelocity()).Y / METR;
 	yan_e = lerpf(yan_e, clampf(yv * .012, -.05, .05), clampf(dt * 6, 0, 1));
 	const Vector3 nf = V(Kuy(t * .56, 50) * .004, std::sin(t * 1.5) * .0022, 0) * (1.0 - .92 * e);
-	Vector3 hp = bel.lerp(ads, e) + add + nf + V(0, clampf(-Her.HavaV * .0095, -.035, .05) + Her.KamY * .22, 0) * (1 - .8 * e);
+	Vector3 hp = bel.lerp(ads, e) + add + nf + V(Her.IvM.Y * .35, 0, -Her.IvM.X * .45) * (1 - .9 * e) + V(0, clampf(-Her.HavaV * .0095, -.035, .05) + Her.KamY * .22, 0) * (1 - .8 * e);
 	Vector3 rr = V(0, 0, -yan_e * (1.0 - .6 * e)) + V(.018 * (1 - e), .055 * (1 - e), -.03 * (1 - e)) + V(gecik.y, gecik.x, -gecik.x * .6) * (1.0 - .82 * e);
 	rr += V(std::cos(2 * Fz) * .006 * (1 + 2.2 * q), std::sin(Fz) * .007 * (1 + 2.0 * q), std::sin(Fz) * .010 * (1 + 2.5 * q)) * Yl;
 	// divar yaxındırsa silah sinəyə çəkilir, sürüşəndə yana yatır, maneədən aşanda aşağı enir

@@ -45,6 +45,7 @@ struct Vector2 {
 	Vector2 operator/(double k) const { return { x / k, y / k }; }
 	Vector2 operator-() const { return { -x, -y }; }
 	Vector2 &operator+=(const Vector2 &b) { return *this = *this + b; }
+	double length_squared() const { return x * x + y * y; }
 	double length() const { return std::sqrt(x * x + y * y); }
 	Vector2 lerp(const Vector2 &b, double t) const { return *this + (b - *this) * t; }
 	Vector2 limit_length(double m = 1) const { const double l = length(); return l > m ? *this * (m / l) : *this; }
@@ -58,6 +59,7 @@ struct Vector3 {
 	Vector3 operator-() const { return { -x, -y, -z }; }
 	Vector3 &operator+=(const Vector3 &b) { return *this = *this + b; }
 	Vector3 &operator-=(const Vector3 &b) { return *this = *this - b; }
+	Vector3 &operator*=(double k) { return *this = *this * k; }
 	bool operator!=(const Vector3 &b) const { return x != b.x || y != b.y || z != b.z; }
 	double dot(const Vector3 &b) const { return x * b.x + y * b.y + z * b.z; }
 	Vector3 cross(const Vector3 &b) const { return { y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x }; }
@@ -81,6 +83,7 @@ struct Quaternion {
 		return { w * b.x + x * b.w + y * b.z - z * b.y, w * b.y + y * b.w + z * b.x - x * b.z, w * b.z + z * b.w + x * b.y - y * b.x, w * b.w - x * b.x - y * b.y - z * b.z };
 	}
 	double dot(const Quaternion &b) const { return x * b.x + y * b.y + z * b.z + w * b.w; }
+	Quaternion inverse() const { return { -x, -y, -z, w }; }
 	Quaternion normalized() const { const double l = std::sqrt(dot(*this)); return { x / l, y / l, z / l, w / l }; }
 	Quaternion slerp(const Quaternion &b0, double t) const {
 		Quaternion b = b0;

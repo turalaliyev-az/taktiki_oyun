@@ -27,6 +27,8 @@ void Bayraq();
 void Silahlar(); ///< Silahlar*.cpp: kodla qurulan silah modelləri
 bool Esgerler();
 bool BedenFizikasi(); ///< Beden.cpp: zərbə zonaları və reqdoll oynaqları
+bool Mocap();         ///< Mocap.cpp: mühərrikdəki aktyor hərəkəti yazıları -> /Game/Mocap
+bool OzGovdeler(); ///< OzGovde.cpp: aşağı baxanda görünən başsız, qolsuz gövdə
 void Sesler();
 UStaticMesh *Model(const FString &Ad); ///< /Game/Model/<Ad>
 

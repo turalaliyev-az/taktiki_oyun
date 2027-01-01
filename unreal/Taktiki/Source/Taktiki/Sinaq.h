@@ -45,6 +45,8 @@ private:
 	void Axin(float Dt); ///< əsl istifadəçi kimi: menyuda siçanla düymə basır, yeriyir, fasilə edir, menyuya qayıdır
 	void Silahlar(float Dt); ///< hər silahın şəkli, partlayış, tüstü, yanğın
 	void Zerbeler(float Dt); ///< oyunçuya əsl güllə dəyir, sonra əsl düymələrlə yerimə, atəş, sarğı, qaçış yoxlanır
+	void Ozum(float Dt);     ///< Manken.cpp: öz gözündən hərəkət: aşağı baxış, başlama, dayanma, qaçış
+	void Yerisler(float Dt); ///< Manken.cpp: yeriş, qaçış, yana, geri, dönmə: seriya şəkil və ayaq sürüşməsi
 	int32 Pis = 0;
 	double OnYaw = 0;
 	FVector OnYer = FVector::ZeroVector;

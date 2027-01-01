@@ -167,7 +167,12 @@ void FBeden::Ayilt(bool bSari) {
 	bHussuz = false;
 	AyilT = -1;
 }
+/// Bir sarğı həmin bədən hissəsindəki bütün deşikləri bağlayır: güllənin giriş və çıxış yeri ayrıca vaxt aparmır
 void FBeden::Sari(FYara &Y) {
-	Y.bSarildi = true;
-	Y.Axin *= Y.Hisse >= EHisse::Bazu ? .04 : .4; // turniket / basma sarğısı
+	const EHisse H = Y.Hisse;
+	for (FYara &X : Yaralar) {
+		if (X.bSarildi || X.Hisse != H) continue;
+		X.bSarildi = true;
+		X.Axin *= H >= EHisse::Bazu ? .04 : .4; // turniket / basma sarğısı
+	}
 }

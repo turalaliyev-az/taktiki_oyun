@@ -261,7 +261,7 @@ void AOyuncu::HereketIsi(double Dt) {
 	Her.bQac = bSh && g.y > .35 && Durus == 0 && !bNisan && Yorgun < (Her.bQac ? .97 : .80) && Beden.Ayaq > .5 && Her.Hal == EHer::Yer && hund > 1.35 && !Her.bSakit && SariT <= 0;
 
 	// sürət: silah ağırdırsa yavaş, geriyə və yana yavaş
-	const double Yk = FMath::Clamp(1.055 - Silah.kutle * .0145, .86, 1.04), Yn = g.y < 0 ? 1 - .30 * -g.y : 1 - .10 * FMath::Abs(g.x);
+	const double Yk = FMath::Clamp(1.055 - Silah.kutle * .0145, .86, 1.04), Yn = g.y < 0 ? 1 - .30 * -g.y : 1 - .15 * FMath::Abs(g.x);
 	double Mk = Her.bQac ? 6.3 * (1 - .14 * FMath::Max(0.0, Yorgun - .5) * 2) : S3(3.6, 2.0, .85) * Yn * (bNisan ? S3(.56, .62, .6) : 1.0) * (Her.bSakit ? .45 : 1.0);
 	Mk *= Yk * Beden.Ayaq * lerpf(.6, 1, Beden.Gucu());
 	Mk = FMath::Max(Mk, S3(1.45, 1.0, .5) * (bNisan ? .8 : 1.0)); // yaralı axsayır, amma yerində donub qalmır
@@ -269,15 +269,17 @@ void AOyuncu::HereketIsi(double Dt) {
 	if (bSu) Mk *= .55;
 	if (DolU >= 0) Mk *= .88;
 
-	const double Surtunme = Her.Hal == EHer::Surus ? .25 : (Her.bQac ? 5.0 : 8.0);
+	// ətalət: silah ağır olduqca sürət yığmaq, istiqamət dəyişmək və dayanmaq çox vaxt aparır
+	const double Ag = FMath::GetMappedRangeValueClamped(FVector2D(1.0, 9.0), FVector2D(1.0, .62), Silah.kutle);
+	const double Surtunme = Her.Hal == EHer::Surus ? .25 : (Her.bQac || Her.Hiz > 4.4 ? 3.6 : 6.5) * Ag;
 	H->GroundFriction = float(Surtunme);
 	H->BrakingFrictionFactor = Her.Hal == EHer::Surus ? 0.f : .55f;
-	H->BrakingDecelerationWalking = Her.Hal == EHer::Surus ? (Durus == 2 ? 760.f : 470.f) : 780.f;
+	H->BrakingDecelerationWalking = Her.Hal == EHer::Surus ? (Durus == 2 ? 760.f : 470.f) : float(660 * Ag);
 	H->AirControl = .22f;
 	H->JumpZVelocity = 365;
 	H->MaxStepHeight = Durus == 2 ? 24.f : 42.f;
 	// yerindən tərpənəndə təkan güclüdür, tam qaçışa keçid ağırdır
-	H->MaxAcceleration = float(Her.Hal == EHer::Surus ? 250 : (Her.bQac ? (Her.Hiz < 3.4 ? 1750 : 820) : 2100) * FMath::Lerp(.7, 1.0, Yk) * S3(1, .8, .45));
+	H->MaxAcceleration = float(Her.Hal == EHer::Surus ? 250 : (Her.bQac ? (Her.Hiz < 3.4 ? 1400 : 620) : 1500) * Ag * S3(1, .8, .45));
 	H->MaxWalkSpeed = float(Her.Hal == EHer::Surus ? 900 : maxf(Mk, .05) * METR);
 
 	switch (Her.Hal) {
@@ -313,7 +315,7 @@ void AOyuncu::HereketIsi(double Dt) {
 	Yorgun = clampf(Yorgun + (Her.bQac && Her.Hiz > 2 ? Dt * .042 * (Silah.kutle > 5 ? 1.25 : 1.0) : -Dt * (Her.Hiz < .5 ? .075 : .045) * Beden.Nefes), 0, 1);
 
 	// addımlar: faza tam ədədə çatanda ayaq yerə dəyir, kamera da həmin fazadan asılıdır
-	const double Adim = Her.bQac ? 1.22 : FMath::Lerp(.52, .82, FMath::Clamp(Her.Hiz / 3.6, 0.0, 1.0));
+	const double Adim = Durus == 2 ? .55 : clampf(Govde.addim_m, .34, 1.7); // görünən ayaqlarla eyni addım
 	if (Her.Hal == EHer::Yer && bYerde && Her.Hiz > .25) {
 		const double Ev = Her.Faza;
 		Her.Faza += Her.Hiz * Dt / Adim;
@@ -361,6 +363,18 @@ void AOyuncu::KameraIsi(double Dt) {
 		Her.Pille += Her.PilleV * h;
 	}
 	const FVector Yv = GetActorRotation().UnrotateVector(H->Velocity) / METR;
+	// gövdənin ətaləti: tərpənəndə baş geri qalır, dayananda irəli gedir
+	const FVector2D Iv = H->IsMovingOnGround() && Her.Hal == EHer::Yer ? FVector2D((Yv - Her.YvEv) / FMath::Max(Dt, .004)).GetClampedToMaxSize(18) : FVector2D::ZeroVector;
+	Her.YvEv = Yv;
+	for (int32 I = 0; I < 3; I++) {
+		const double h = Dt / 3;
+		Her.IvV += (Iv * -.34 - Her.IvM * 130 - Her.IvV * 17) * h;
+		Her.IvM += Her.IvV * h;
+	}
+	// silahın sabitliyi: hərəkətdən və dönmədən sonra əl bir az vaxta sakitləşir, ağır silahda daha gec
+	const double Dn = FMath::Abs(FMath::FindDeltaAngleDegrees(Her.YawEv, GetActorRotation().Yaw)) / FMath::Max(Dt, .004) / 260, Cl = FMath::Min(Her.Hiz / 3.6 + FMath::Min(Dn, .8), 1.4);
+	Her.YawEv = GetActorRotation().Yaw;
+	Her.Cald = FMath::FInterpConstantTo(Her.Cald, Cl, Dt, Cl > Her.Cald ? 5.0 : FMath::Clamp(1.9 - Silah.kutle * .13, .7, 1.8));
 	const double Ab = Her.Hal == EHer::Yer && H->IsMovingOnGround() ? FMath::Clamp(Her.Hiz / 3.6, 0.0, 1.75) * (Durus == 2 ? 1.5 : 1.0) : 0;
 	Her.Yel = FMath::FInterpTo(Her.Yel, Ab, Dt, 8);
 	Her.YanM = FMath::FInterpTo(Her.YanM, FMath::Clamp(-Yv.Y * .0048, -.02, .02), Dt, 7);

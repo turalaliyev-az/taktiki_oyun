@@ -97,6 +97,9 @@ public:
 	virtual void Dalga(double Kpa, const FVector &P, ACanli *Kim);
 	/// Reqdoll: cansız və ya huşsuz bədən
 	virtual void Yixil(const FVector &Impuls, int32 Zona, const FVector &P);
+	void AzaleVer(double K); ///< yıxılan bədənin əzələ gərginliyi 1..0
+	FTimerHandle AzTm;
+	static constexpr double AZALE = 1500;
 	bool Yixilib() const { return bReqdoll; }
 
 	int32 LzNov = 0; ///< yanan lazer: 0 yox, 1 görünən, 2 infraqırmızı
@@ -124,6 +127,7 @@ public:
 
 protected:
 	gd::Govde Govde;
+	FVector GovdeSur = FVector::ZeroVector; ///< gövdənin kapsuldan sürüşməsi (yerli, sm): öz oyunçusunda göz kameranın yerinə düşür
 	bool bReqdoll = false;
 	UPROPERTY() TObjectPtr<USceneComponent> SilahKok;
 	UPROPERTY() TMap<FName, TObjectPtr<UStaticMeshComponent>> SilahHisse;

@@ -121,6 +121,9 @@ public:
 		FVector A0 = FVector::ZeroVector, A1 = FVector::ZeroVector, Kn = FVector::ZeroVector; ///< ayaqların başlanğıc və son yeri, əlin tutduğu kənar (sm)
 		double YerZ = 0;                                           ///< axırıncı dəfə yerdə olanda ayağın hündürlüyü (sm)
 		double HundV = 0, KamY = 0, KamV = 0, Pille = 0, PilleV = 0;   ///< kameranın yayları (m)
+		FVector YvEv = FVector::ZeroVector;
+		FVector2D IvM = FVector2D::ZeroVector, IvV = FVector2D::ZeroVector; ///< gövdənin ətaləti: irəli, sağa (m)
+		double Cald = 0, YawEv = 0;                                ///< silahın hərəkətdən sonrakı qərarsızlığı
 		double Yel = 0, YanM = 0, SurM = 0, AsM_ = 0, HavaV = 0, Divar = 0;
 	} Her;
 	virtual void Landed(const FHitResult &Hit) override;
@@ -137,6 +140,7 @@ public:
 	virtual void Dalga(double Kpa, const FVector &P, ACanli *Kim) override;
 	void Bax(double Yaw, double PitchRad) { SetActorRotation(FRotator(0, Yaw, 0)); meyl = PitchRad; }
 	void CihazQoy(bool b);
+	double AddimM() const { return Govde.addim_m; } ///< bir addımın uzunluğu (m)
 	void LazerQoy(int32 Nov); ///< 0 yox, 1 görünən, 2 infraqırmızı
 	void Doldur();
 
@@ -158,6 +162,9 @@ private:
 	void EmrVer(int32 Emr, const FVector &P, const FVector &Yon);
 	UPROPERTY() TObjectPtr<UCameraComponent> Kam;
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Qollar;
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> OzBeden; ///< aşağı baxanda görünən öz gövdəsi və ayaqları (başsız, qolsuz)
+	UPROPERTY() TObjectPtr<UEsgerAnim> OzAnim;
+	void OzBedenIsi();
 	UPROPERTY() TObjectPtr<UEsgerAnim> QolAnim;
 	UPROPERTY() TObjectPtr<USpotLightComponent> Iq;     ///< infraqırmızı işıqlandırıcı (yalnız cihazda görünür)
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> LzMesh; ///< silahın yanındakı lazer qutusu

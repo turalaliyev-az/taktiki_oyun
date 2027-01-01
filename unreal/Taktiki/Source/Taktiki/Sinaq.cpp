@@ -89,6 +89,8 @@ void ASinaq::Tick(float Dt) {
 	else if (Nov == TEXT("dronatesi")) DronAtesi();
 	else if (Nov == TEXT("hereket")) Hereketler(Dt);
 	else if (Nov == TEXT("zerbe")) Zerbeler(Dt);
+	else if (Nov == TEXT("yeris")) Yerisler(Dt);
+	else if (Nov == TEXT("ozum")) Ozum(Dt);
 	else if (Nov == TEXT("dur")) { // otağı saxlayır, qoşulan oyunçunun sınağına qarışmır
 		for (ACanli *K : ACanli::Hami(GetWorld()))
 			if (K->bOyuncu && K->Sagdir()) K->Beden = FBeden(), K->Beden.bOlmez = true;
@@ -442,7 +444,7 @@ void ASinaq::Zerbeler(float Dt) {
 		Kec(4);
 		break;
 	case 4:
-		if (O->Beden.Sarinacaq() && Dv < 11.5) break;
+		if (O->Beden.Sarinacaq() && Dv < 15) break; // hər bədən hissəsinə 3.5 s
 		Bas(EKeys::H, false);
 		Yox(TEXT("yaralar sarındı"), !O->Beden.Sarinacaq(), Dv);
 		for (int32 I = 0; I < 200; I++) O->Beden.Yenile(.1); // 20 saniyəlik sağalma

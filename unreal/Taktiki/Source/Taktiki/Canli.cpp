@@ -9,6 +9,8 @@
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
 #include "EsgerAnim.h"
+#include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/ConstraintInstance.h"
 #include "Effekt.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Gulle.h"
@@ -231,11 +233,11 @@ FVector ACanli::Goz() const {
 FVector ACanli::Merkez() const {
 	if (bReqdoll) return GetMesh()->GetBoneLocation(GetMesh()->GetBoneName(Govde.zona_sumuk(2)));
 	const double D = Govde.durus;
-	return Ayaq() + FVector(0, 0, (D <= 1 ? FMath::Lerp(1.2, .75, FMath::Clamp(D, 0., 1.)) : FMath::Lerp(.75, .2, D - 1)) * METR);
+	return Ayaq() + GetActorQuat().RotateVector(GovdeSur) + FVector(0, 0, (D <= 1 ? FMath::Lerp(1.2, .75, FMath::Clamp(D, 0., 1.)) : FMath::Lerp(.75, .2, D - 1)) * METR);
 }
 FTransform ACanli::ZonaYeri(int32 Z) const {
 	if (bReqdoll) return gd::UeT(Govde.zona_bag(Z)) * GetMesh()->GetBoneTransform(GetMesh()->GetBoneName(Govde.zona_sumuk(Z)), RTS_World);
-	return gd::UeAktor(Govde.zona_yeri(Z)) * FTransform(GetActorQuat(), Ayaq() + Surusme);
+	return gd::UeAktor(Govde.zona_yeri(Z)) * FTransform(GetActorQuat(), Ayaq() + Surusme + GetActorQuat().RotateVector(GovdeSur));
 }
 
 bool ACanli::ModelQur(const TCHAR *A) {
@@ -325,13 +327,14 @@ void ACanli::Poza(double Suret, double Meyl, bool bNisan, double HedefYaw, doubl
 	Govde.suret_v = GdP(GetVelocity());
 	Govde.hedef_yaw = GdYaw(HedefYaw);
 	Govde.ayaq_saglam = Beden.Ayaq;
+	Govde.havada = GetCharacterMovement()->IsFalling() || GetCharacterMovement()->IsFlying(); // uçuş: maneədən aşma
 	if (const APlayerCameraManager *K = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager : nullptr) Govde.uzaq = FVector::Dist(K->GetCameraLocation(), A) / METR;
 	Govde.poza(Suret, Meyl, bNisan, Dt);
 	Govde.iskelet.ver(Anim->Poza);
 	const double Yh = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	FTransform K = UeAktor(Govde.kok);
 	Surusme *= FMath::Exp(-Dt * 14);
-	const FVector Sr = GetActorQuat().UnrotateVector(Surusme);
+	const FVector Sr = GetActorQuat().UnrotateVector(Surusme) + GovdeSur;
 	K.AddToTranslation(Sr - FVector(0, 0, Yh));
 	GetMesh()->SetRelativeTransform(K);
 	FTransform S = UeAktor(Govde.silah_n);
@@ -385,9 +388,34 @@ void ACanli::Yixil(const FVector &Impuls, int32 Zona, const FVector &P) {
 	M->SetAllBodiesSimulatePhysics(true);
 	M->SetSimulatePhysics(true);
 	M->bBlendPhysics = true;
-	M->SetPhysicsLinearVelocity(V);
+	// pozanın öz sürəti (yellənən ayaq) bədəni havaya atmasın: hamısı gövdə ilə bir gedir, yuxarı hissə bir az tez
+	const double Yr = Ayaq().Z;
+	M->SetAllPhysicsAngularVelocityInRadians(FVector::ZeroVector);
+	for (FBodyInstance *B : M->Bodies)
+		if (B && B->IsInstanceSimulatingPhysics()) B->SetLinearVelocity(V * FMath::GetMappedRangeValueClamped(FVector2D(0, 150), FVector2D(.45, 1.0), B->GetUnrealWorldTransform().GetLocation().Z - Yr), false);
 	// güllənin impulsu (N·s = kq·m/s) kiçikdir, bədəni əsasən əzələ boşalması yıxır
 	const FName S = M->GetBoneName(Govde.zona_sumuk(FMath::Clamp(Zona, 0, Zona::SAY - 1)));
 	M->AddImpulseAtLocation(Impuls * METR * 2.2, P * METR, S);
+	// əzələ dərhal boşalmır: gövdə və qollar bir an pozanı saxlayır, dizlər isə birinci bükülür. Başdan vurulan dərhal yıxılır
+	const double Az = Zona::Hisse(Zona) == EHisse::Bas ? .10 : gd::randf_range(.35, .70);
+	AzaleVer(1);
+	GetWorldTimerManager().SetTimer(AzTm, FTimerDelegate::CreateWeakLambda(this, [this, Az, T0 = GetWorld()->GetTimeSeconds()] {
+		const double K = 1 - (GetWorld()->GetTimeSeconds() - T0) / Az;
+		AzaleVer(FMath::Max(K, 0.0));
+		if (K <= 0) GetWorldTimerManager().ClearTimer(AzTm);
+	}), .04f, true);
 	SetActorTickEnabled(!Beden.bOlu || !Server());
+}
+void ACanli::AzaleVer(double K) {
+	USkeletalMeshComponent *M = GetMesh();
+	M->bUpdateJointsFromAnimation = K > 0;
+	for (FConstraintInstance *C : M->Constraints) {
+		if (!C) continue;
+		const FString N = C->JointName.ToString();
+		const double G = K * (N.Contains(TEXT("Calf")) || N.Contains(TEXT("Thigh")) ? .12 : N.Contains(TEXT("Foot")) ? .4 : 1.0);
+		C->SetAngularDriveMode(EAngularDriveMode::TwistAndSwing); // diz və dirsək menteşədir, SLERP onlarda işləmir
+		C->SetOrientationDriveTwistAndSwing(K > 0, K > 0);
+		C->SetAngularVelocityDriveTwistAndSwing(K > 0, K > 0);
+		C->SetAngularDriveParams(float(AZALE * G), float(AZALE * .06 * G + 2), 0);
+	}
 }

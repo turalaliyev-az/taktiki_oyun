@@ -422,8 +422,16 @@ void AEsger::Tick(float Dt) {
 	double Hd = Ist.Size2D();
 	UCharacterMovementComponent *Mc = GetCharacterMovement();
 	if (const AMuhit *Mt = AMuhit::Al(GetWorld()); Mt && Mt->Suda(Ayaq())) Hd = FMath::Min(Hd, 1.7);
+	if (Hd > .1) { // yana və geri gedən yavaşdır
+		const double Cs = FMath::Cos(FMath::DegreesToRadians(Ferq(GetActorRotation().Yaw, Ist.Rotation().Yaw)));
+		Hd *= .85 + .15 * Cs;
+	}
+	// ətalət: 0.5-0.7 saniyəyə sürət yığır, iki addıma dayanır, qaçanda yerindəcə istiqamət dəyişmir
 	Mc->MaxWalkSpeed = float(FMath::Max(Hd, .05) * METR);
-	Mc->MaxAcceleration = 650;
+	Mc->MaxAcceleration = float(FMath::Clamp(760 - Silah.kutle * 22, 560.0, 720.0));
+	Mc->GroundFriction = 4.5f;
+	Mc->BrakingFrictionFactor = .5f;
+	Mc->BrakingDecelerationWalking = 560;
 	if (Hd > .1) AddMovementInput(Ist.GetSafeNormal2D(), 1);
 	const double Hz = GetVelocity().Size2D() / METR;
 	// dayananda əvvəl göz, baş və silah dönür; fərq böyüyəndə ayaqlar yerini dəyişir

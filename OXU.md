@@ -143,6 +143,7 @@ Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə i
 - Əsgər modelləri və hərəkət yazıları: Microsoft Rocketbox (MIT lisenziyası)
 - Teksturalar, bitkilər, daşlar, əşyalar, səma: Poly Haven (CC0). Səhər, qürub, yağış və gecə göyləri: `kloppenheim_06_puresky`, `belfast_sunset_puresky`, `overcast_soil_puresky`, `kloppenheim_02_puresky`
 - Əlavə hərəkətlər: [Universal Animation Library](https://opengameart.org/content/universal-animation-library) və [2](https://opengameart.org/content/universal-animation-library-2), Quaternius (CC0)
+- Tüfənglə yeriş, qaçış, çömbələrək yeriş və zərbə hərəkətləri: Unreal Engine 5.9-un öz nümunə faylları (Epic Games, yalnız Unreal oyununun içində istifadə olunur). GitHub-a göndərilmir, `unreal/hazirla.sh mocap` onları quraşdırılmış mühərrikdən götürür
 - Atəş səsləri: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (CC0)
 - Addım və dəymə səsləri: [addımlar](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), [metal və taxta](https://opengameart.org/content/100-cc0-metal-and-wood-sfx), [sınma və düşmə](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) (CC0)
 - Şuşa xəritəsi, küknarlar, kollar, qayalar, daş divarlar: Poly Haven (CC0), siyahı `unreal/xam/ph2.py` və `unreal/xam/tebiet.py` fayllarındadır
@@ -200,9 +201,10 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/yig.sh` | C++ kodunu yığır |
 | `unreal/paketle.sh [Shipping]` | Mühərriksiz açılan müstəqil oyun hazırlayır: `unreal/paket/Linux`, `Shipping` ilə `unreal/buraxilis/Linux` |
 | `unreal/fps.sh <saniyə> "<ssenari> <keyfiyyət 0-3> <daxili %>" ...` | Paketin kadr sürətini pəncərəsiz ölçür |
-| `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,tebiet,bayraq,silah,esger,beden,ses,plan,xerite`. Bir xəritə üçün: `xerite -Xerite=Susa` |
-| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez yol plan menyu vitrin dronatesi hereket axin`. `yol` nöqtələr arasında yolun açıq olduğunu yoxlayır: `"-Yol=x,z;x,z"`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
+| `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,tebiet,bayraq,silah,esger,oz,beden,mocap,ses,plan,xerite`. Bir xəritə üçün: `xerite -Xerite=Susa`. `mocap` mühərrikin nümunə fayllarındakı aktyor hərəkətlərini əsgərin skeletinə köçürür (`Content/Mocap`), `oz` oyunçunun aşağı baxanda gördüyü gövdəni hazırlayır |
+| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez yol plan menyu vitrin dronatesi hereket ozum axin`. `ozum` öz gözündən hərəkətin seriya şəkillərini çəkir (aşağı baxış, başlama, qaçış, dayanma). `yol` nöqtələr arasında yolun açıq olduğunu yoxlayır: `"-Yol=x,z;x,z"`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
 | `unreal/ardicil.sh "<mərhələlər\|yox>" "<sınaq> <saniyə> [açarlar]" ...` | Bir neçə yoxlama arxa planda ardıcıl. Yekun: `unreal/log/ardicil.log`. Dayandırmaq: `systemctl --user stop sinaq` |
+| `unreal/yeris.sh [yan\|on\|arxa] [-Hal=yan_sag+don] [-Model=m03] [-SilahAd=AK-74M]` | Əsgərin 24 hərəkətini kənardan göstərir (yeriş, qaçış, yana, geri, çömbəlmə, başlama, dayanma, dönmə, zərbə, yıxılma): hər birinə 8 şəkil və yerə basan ayağın sürüşməsi (sm/s). Şəkillər `Saved/Sinaq/yeris`, nəticə `unreal/log/yeris_<tərəf>.log` |
 | `unreal/zerbe.sh` | Oyunçuya əsl güllə dəyir (bud, baldır, onurğa, bazu, zireh, ağciyər, baş, qan itkisi, dronda ikən), sonra əsl düymələrlə yerimə, atəş, sarğı və qaçış yoxlanır. 10 hal, 1 dəqiqə, nəticə `unreal/log/zerbe.log` |
 | `unreal/olumlu.sh <saniyə> <ssenari> ...` | Bot ölümlü oyunçu ilə döyüşür. Nəticə `unreal/log/olumlu.log` |
 | `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
@@ -220,6 +222,12 @@ Xəritə dəyişəndən sonra `yol` sınağı ilə qapıların və cığırları
 Yoxlamalar pəncərəsiz işləyir, ekrana heç nə çıxmır. Görmək üçün `sina.sh`-ə `-Pencere`, kadr sürətini təmiz ölçmək üçün `-Sekilsiz` əlavə edin.
 
 Hərəkət: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), Alt (saxla) səssiz addım, C çömbəlmək, Ctrl (saxla) çömbəlmək, Z uzanmaq, Q/E əyilmək, Boşluq tullanmaq. Maneənin qabağında Boşluq onun üstündən aşır və ya üstünə dırmaşır. Qaçarkən C yerlə sürüşmək, qaçarkən Z özünü yerə atmaqdır.
+
+Hərəkətin qaydaları:
+- **Ətalət.** Silah ağır olduqca sürət yığmaq, istiqamət dəyişmək və dayanmaq çox vaxt aparır. Yana gedən 15%, geri gedən 30% yavaşdır. Yerindən tərpənəndə baş və silah geri qalır, dayananda irəli gedir.
+- **Silahın sabitliyi.** Qaçandan və ya kəskin dönəndən sonra nişan bir az vaxta sakitləşir, pulemyotda avtomatdan gec.
+- **Addım.** Səs, kameranın yellənməsi və görünən ayaqlar eyni andadır. Yerə basan ayaq yerindən tərpənmir.
+- **Əsgərlər.** Səkkiz istiqamətdə aktyor yazısı ilə yeriyir və qaçır, güllə dəyəndə səksənir, hündürdən enəndə dizlərini bükür. Ölən adamın əzələsi dərhal boşalmır: dizlər bükülür, qaçan adam irəli yıxılır, başından vurulan dərhal düşür.
 
 Qalan düymələr: sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
 
