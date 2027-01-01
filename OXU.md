@@ -155,7 +155,7 @@ Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə i
 
 `unreal` qovluğu `/media/tural/D/UnrealLayihe`-yə keçiddir: layihə, keş, şəkillər və hazır paket yalnız D diskindədir. Bütün məntiq C++-dadır (`unreal/Taktiki/Source/Taktiki`).
 
-**Oyunu başlatmaq:** `./unreal/basla.sh`. Bu, hazır paketdir (`unreal/paket/Linux`), Unreal redaktoru lazım deyil. Kod dəyişəndən sonra paket `unreal/paketle.sh` ilə yenilənir (3-4 dəqiqə). Jurnal: `unreal/paket/Linux/Taktiki/Saved/Logs/Taktiki.log`.
+**Oyunu başlatmaq:** proqramlar menyusunda "Taktiki Oyun" və ya `./unreal/basla.sh`. Bu, hazır paketdir (`unreal/paket/Linux`), Unreal redaktoru lazım deyil. Kod dəyişəndən sonra paket `unreal/paketle.sh` ilə yenilənir (3-4 dəqiqə). Jurnal: `unreal/paket/Linux/Taktiki/Saved/Logs/Taktiki.log`.
 
 **Dosta vermək üçün:** `unreal/buraxilis/Linux` qovluğunu bütöv köçürün (1.1 GB) və orada `Taktiki.sh`-i işə salın. Bu variant jurnal yazmır, `unreal/paketle.sh Shipping` ilə yenilənir. Hazırda yalnız Linux üçündür.
 
@@ -195,10 +195,14 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/paketle.sh [Shipping]` | Mühərriksiz açılan müstəqil oyun hazırlayır: `unreal/paket/Linux`, `Shipping` ilə `unreal/buraxilis/Linux` |
 | `unreal/fps.sh <saniyə> "<ssenari> <keyfiyyət 0-3> <daxili %>" ...` | Paketin kadr sürətini pəncərəsiz ölçür |
 | `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,silah,esger,beden,ses,plan,xerite` |
-| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez plan menyu vitrin`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
+| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez plan menyu vitrin axin`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
 | `unreal/ardicil.sh "<mərhələlər\|yox>" "<sınaq> <saniyə> [açarlar]" ...` | Bir neçə yoxlama arxa planda ardıcıl. Yekun: `unreal/log/ardicil.log`. Dayandırmaq: `systemctl --user stop sinaq` |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. Yekun: `unreal/log/paralel.log` |
 | `unreal/cut_arxa.sh <saniyə> <ssenari> <1\|2>` | Şəbəkə yoxlaması: iki proqram, biri otaq açır, o biri qoşulur. Nəticə: `unreal/cut_bax.sh`. `PAKET=1` ilə hazır paket yoxlanır |
+
+`axin` sınağı oyunu əsl oyunçu kimi keçir: menyuda düymələri siçanla basır, hər əməliyyatı açır, yeriyir, fasilə edir, menyuya qayıdır, otaq açır. Paket dosta verilməmişdən və ya GitHub-a göndərilməmişdən əvvəl hazır oyunda da işə salınmalıdır: `./unreal/basla.sh -RenderOffscreen -windowed -Sinaq=axin -unattended -stdout -FullStdOutLogOutput`, sonda `AXIN NƏTİCƏ: YAXŞI` yazılmalıdır.
+
+**GitHub:** https://github.com/turalaliyev-az/taktiki_oyun. Dəyişiklikləri göndərmək: `./github.sh "nə dəyişdi"`. Mühərrik, yığım nəticələri və xam materiallar göndərilmir, siyahı `.gitignore` fayllarındadır.
 
 Yoxlamalar pəncərəsiz işləyir, ekrana heç nə çıxmır. Görmək üçün `sina.sh`-ə `-Pencere`, kadr sürətini təmiz ölçmək üçün `-Sekilsiz` əlavə edin.
 
