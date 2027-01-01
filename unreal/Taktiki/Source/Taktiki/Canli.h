@@ -44,7 +44,8 @@ struct FBedenNet {
 	UPROPERTY() float Qol = 1;
 	UPROPERTY() float Nefes = 1;
 	UPROPERTY() float Qulaq = 0;
-	UPROPERTY() uint8 Bayraq = 0; ///< 1 ölü, 2 huşsuz, 4 iflic
+	UPROPERTY() uint8 Bayraq = 0; ///< 1 ölü, 2 huşsuz, 4 iflic, 8 huşsuza kömək edən var
+	UPROPERTY() uint8 Ayil = 0;   ///< huşsuz oyunçunun qalan vaxtı (0.1 s) + 1
 	UPROPERTY() TArray<uint8> Yara; ///< hissə | sarınıb<<7, qanaxma*60 (cüt-cüt)
 	UPROPERTY() FString Sebeb;
 };

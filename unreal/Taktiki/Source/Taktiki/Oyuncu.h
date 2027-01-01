@@ -115,10 +115,11 @@ public:
 		FVector2D Get = FVector2D::ZeroVector; ///< istənilən istiqamət: x sağ, y irəli
 		bool bQac = false, bSakit = false, bUst = false;
 		double Hiz = 0, Faza = 0;                                  ///< üfüqi sürət (m/s); addım sayı, tam ədəd ayağın yerə dəydiyi andır
-		double TulT = -9, YerT = -9, AsTap = -9;                   ///< Boşluq basılan, axırıncı dəfə yerdə olunan vaxt
+		double TulT = -9, BosT = -9, YerT = -9, AsTap = -9;                   ///< Boşluq basılan, axırıncı dəfə yerdə olunan vaxt
 		double SurT = 0, SurSes = 0;                               ///< sürüşmə
 		double AsU = 0, AsM = .6, AsH = 0, AsZ = 0, AsV = 0;       ///< maneədən aşma: gedişi 0..1, müddəti, hündürlük (m)
 		FVector A0 = FVector::ZeroVector, A1 = FVector::ZeroVector, Kn = FVector::ZeroVector; ///< ayaqların başlanğıc və son yeri, əlin tutduğu kənar (sm)
+		double YerZ = 0;                                           ///< axırıncı dəfə yerdə olanda ayağın hündürlüyü (sm)
 		double HundV = 0, KamY = 0, KamV = 0, Pille = 0, PilleV = 0;   ///< kameranın yayları (m)
 		double Yel = 0, YanM = 0, SurM = 0, AsM_ = 0, HavaV = 0, Divar = 0;
 	} Her;
@@ -150,6 +151,9 @@ private:
 	void UzaqTick(float Dt);
 	void NetYaz(double Dt);
 	void ZerbeEffekti(bool bZireh, const FVector &Yon);
+	void BedenIsi(double Dt); ///< serverdə: qanaxma, huşunu itirəndə yoldaşın köməyi
+	bool bHusEv = false;
+	double HusK = 0; ///< ekranın qaralması 0..1
 	void DalgaEffekti(double Kpa);
 	void EmrVer(int32 Emr, const FVector &P, const FVector &Yon);
 	UPROPERTY() TObjectPtr<UCameraComponent> Kam;

@@ -31,6 +31,12 @@ public:
 	FString Sebeb;
 	double Qulaq = 0; ///< müvəqqəti karlıq (s)
 	bool bOlmez = false; ///< sınaq rejimi
+	/// Oyunçunun bədəni: yara onu yavaşladır, amma yerində dondurmur. Sarınandan sonra sağalır, huşunu itirəndə bir neçə saniyəyə ya ayılır, ya ölür
+	bool bOyuncu = false;
+	double AyilT = -1; ///< huşsuz oyunçunun taleyi həll olunana qədər qalan saniyələr
+	int32 Ayilma = 0;  ///< neçə dəfə ayıldıb
+	bool bKomek = false; ///< huşsuz ikən yaxında kömək edən var
+	static constexpr double AYAQ_MIN = .45, HUS_T = 5;
 
 	static const TCHAR *HisseAdi(EHisse H);
 	/// Lokal kanal A->B (m), verilən enerji (J) -> zədələnmiş orqanların adları
@@ -45,4 +51,6 @@ public:
 	/// Ən çox qanaxan sarınmamış yara (yoxdursa nullptr)
 	FYara *Sarinacaq();
 	void Sari(FYara &Y);
+	void Ayilt(bool bSari); ///< özünə gəldi; bSari: yoldaşı yaralarını sarıdı
+	bool SarinmamisAyaq() const;
 };

@@ -47,7 +47,7 @@ void ASinaq::Basla(const FString &N, ATaktikiOyun *Oy) {
 	Seans++;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("Qovluq="), Qovluq)) Qovluq = FPaths::ProjectSavedDir() / TEXT("Sinaq");
 	FParse::Value(FCommandLine::Get(), TEXT("Muddet="), Muddet);
-	if (G->Oyuncu()) G->Oyuncu()->Sn.bVar = Nov != TEXT("giris") && Nov != TEXT("axin") && Nov != TEXT("cihaz") && Nov != TEXT("dronatesi") && Nov != TEXT("hereket");
+	if (G->Oyuncu()) G->Oyuncu()->Sn.bVar = Nov != TEXT("giris") && Nov != TEXT("axin") && Nov != TEXT("cihaz") && Nov != TEXT("dronatesi") && Nov != TEXT("hereket") && Nov != TEXT("zerbe") && Nov != TEXT("zerbeq");
 	AEsger::bKor = Nov != TEXT("doyus") && Nov != TEXT("dronatesi");
 	if (const auto *Ys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) UE_LOG(LogTaktiki, Display, TEXT("yol şəbəkəsi: %s"), *GetNameSafe(Ys->GetDefaultNavDataInstance()));
 	bOlmez = FParse::Param(FCommandLine::Get(), TEXT("Olmez"));
@@ -88,9 +88,36 @@ void ASinaq::Tick(float Dt) {
 	else if (Nov == TEXT("cihaz")) Cihazlar(Dt);
 	else if (Nov == TEXT("dronatesi")) DronAtesi();
 	else if (Nov == TEXT("hereket")) Hereketler(Dt);
+	else if (Nov == TEXT("zerbe")) Zerbeler(Dt);
 	else if (Nov == TEXT("dur")) { // otağı saxlayır, qoşulan oyunçunun sınağına qarışmır
 		for (ACanli *K : ACanli::Hami(GetWorld()))
 			if (K->bOyuncu && K->Sagdir()) K->Beden = FBeden(), K->Beden.bOlmez = true;
+		if (T > Muddet) Bitir();
+	}
+	else if (Nov == TEXT("zerbeev")) { // otaq: qoşulan oyunçunu yaralayır (əvvəl onurğa, sonra qan itkisi), "zerbeq" isə qonaqda düymələri basır
+		static double Ql = -1;
+		static int32 Hl = 0;
+		for (ACanli *K : ACanli::Hami(GetWorld())) {
+			if (!K->bOyuncu || !K->Sagdir()) continue;
+			if (K->IsLocallyControlled()) {
+				K->Beden = FBeden(), K->Beden.bOlmez = true;
+				continue;
+			}
+			if (Ql < 0) Ql = T;
+			if (Hl == 0 && T - Ql > 10) Hl = 1, K->Beden.Yarala(EHisse::Qarin, FVector(0, -.10, -.11), FVector(0, -.10, .11), 900, .0079);
+			if (Hl == 1 && T - Ql > 20) Hl = 2, K->Beden.Yaralar.Add({ EHisse::Bud, {}, 1.5, false }), K->Beden.Qan = 2.9003;
+		}
+		if (T > Muddet) Bitir();
+	}
+	else if (Nov == TEXT("zerbeq")) {
+		AOyuncu *O = G->Oyuncu();
+		static double Yz = 0;
+		GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(GetWorld()->GetGameViewport() ? GetWorld()->GetGameViewport()->Viewport : nullptr, FInputDeviceId::CreateFromInternalId(0), int32(T / 3) % 2 ? EKeys::S : EKeys::W, int32(T * 10) % 30 < 28 ? IE_Pressed : IE_Released, int32(T * 10) % 30 < 28 ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+		if (T > Yz) {
+			Yz = T + 1;
+			UE_LOG(LogTaktiki, Display, TEXT("QONAQ %.0f s: sürət %.2f ayaq %.2f qan %.2f yara %d huşsuz %d kömək %d ayılma %.1f duruş %d"), T, O->GetVelocity().Size2D() / METR, O->Beden.Ayaq, O->Beden.Qan, O->Beden.Yaralar.Num(), O->Beden.bHussuz, O->Beden.bKomek, O->Beden.AyilT, O->Durus);
+			if (O->Durus && !O->Beden.bHussuz) O->Durus = 0;
+		}
 		if (T > Muddet) Bitir();
 	}
 	else if (Nov == TEXT("silah")) Silahlar(Dt);
@@ -289,6 +316,156 @@ void ASinaq::Giris() {
 	case 34: Yox(TEXT("R daraq"), O->Patronda() >= OnYaw);
 		UE_LOG(LogTaktiki, Display, TEXT("GİRİŞ nəticə: %d səhv"), Pis);
 		Bitir();
+		break;
+	default: break;
+	}
+}
+
+void ASinaq::Zerbeler(float Dt) {
+	struct FHal { const TCHAR *Ad; int32 Zona; FVector L; double MinS; }; // L: zona fəzasında nişan nöqtəsi (x sağ, y yuxarı, z arxa); MinS: yaradan dərhal sonra ən az sürət
+	static const FHal HL[] = {
+		{ TEXT("bud sümüyü"), 6, FVector::ZeroVector, 1.1 }, { TEXT("baldır sümüyü"), 11, FVector::ZeroVector, 1.1 }, { TEXT("onurğa"), 3, FVector(0, -.10, .0), 1.1 },
+		{ TEXT("bazu"), 8, FVector::ZeroVector, 2 }, { TEXT("zireh lövhəsi"), 2, FVector(.05, .05, 0), 3 }, { TEXT("ağciyər"), 2, FVector(.15, 0, 0), 1.8 },
+		{ TEXT("başa zəif qəlpə"), -1, FVector::ZeroVector, 1.1 }, { TEXT("qan itkisi"), -2, FVector::ZeroVector, 1.1 }, { TEXT("dronda ikən"), 6, FVector(.05, 0, 0), 1.1 },
+		{ TEXT("köməksiz qan itkisi"), -2, FVector::ZeroVector, 1.1 }, // gözləyib ölməlidir, sonsuz donmamalıdır
+	};
+	AOyuncu *O = G->Oyuncu();
+	static FVector Yer, Ev;
+	static int32 Fz = -1, Pt0 = 0;
+	static double Hus = 0, T0 = 0;
+	static bool bOlub = false;
+	static int32 Hd2 = 0;
+	auto Bas = [this](const FKey &K, bool b) {
+		FViewport *Vp = GetWorld()->GetGameViewport() ? GetWorld()->GetGameViewport()->Viewport : nullptr;
+		GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(Vp, FInputDeviceId::CreateFromInternalId(0), K, b ? IE_Pressed : IE_Released, b ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+	};
+	static int32 Son = int32(UE_ARRAY_COUNT(HL)) - 1;
+	if (No < 0) { // -Ilk=, -Son=: halların bir hissəsi, paralel işləmək üçün
+		No = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("Ilk="), No);
+		FParse::Value(FCommandLine::Get(), TEXT("Son="), Son);
+	}
+	if (No > Son) return;
+	const FHal &X = HL[No];
+	auto Yox = [&](const TCHAR *Ad, bool b, double Q) {
+		Pis += !b;
+		UE_LOG(LogTaktiki, Display, TEXT("ZƏRBƏ %s, %s: %s (%.2f)"), X.Ad, Ad, b ? TEXT("yaxşı") : TEXT("SƏHV"), Q);
+	};
+	auto Kec = [&](int32 F) { Fz = F, T0 = T; };
+	const double Dv = T - T0;
+	if (!O->Sagdir()) {
+		if (!bOlub && No == 9) Yox(*(TEXT("bitir: ") + O->Beden.Sebeb), Hus > 3 && Hus < 7, Hus);
+		else if (!bOlub) Yox(*(TEXT("sağ qalır: ") + O->Beden.Sebeb), false, 0);
+		bOlub = true;
+		UE_LOG(LogTaktiki, Display, TEXT("ZƏRBƏ nəticə: %d səhv"), Pis);
+		Bitir();
+		return;
+	}
+	if (Fz >= 2 && O->Beden.bHussuz) Hus += Dt;
+	switch (Fz) {
+	case -1: { // göydəki meydança, dəstə yaxında qalır
+		Yer = O->GetActorLocation() + FVector(0, 0, 3500);
+		auto *Q = GetWorld()->SpawnActor<AStaticMeshActor>(Yer - FVector(0, 0, 50), FRotator::ZeroRotator);
+		Q->SetMobility(EComponentMobility::Movable);
+		Q->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Q->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Material/beton.beton")));
+		Q->SetActorScale3D(FVector(80, 80, 1));
+		Kec(0);
+		break;
+	}
+	case 0:
+		O->Beden = FBeden();
+		O->Yorgun = 0, O->Durus = 0, Hus = 0;
+		O->GetCharacterMovement()->StopMovementImmediately();
+		O->SetActorLocation(Yer + FVector(-3000, 0, 92), false, nullptr, ETeleportType::TeleportPhysics);
+		O->Bax(0, -.05);
+		Kec(1);
+		break;
+	case 1: {
+		const bool bDr = No == 8;
+		if (bDr && Dv < 4.5) { // V: buraxır, yenə V: görüntüsünə keçir
+			static int32 Dn = 0;
+			if (Dn == 0 && Dv > .8) Dn = 1, Bas(EKeys::V, true);
+			else if (Dn == 1 && Dv > 1) Dn = 2, Bas(EKeys::V, false);
+			else if (Dn == 2 && Dv > 2.5) Dn = 3, O->Dronda() ? void() : Bas(EKeys::V, true);
+			else if (Dn == 3 && Dv > 2.7) Dn = 4, Bas(EKeys::V, false);
+			break;
+		}
+		if (Dv < .9) break;
+		if (bDr) Yox(TEXT("dron görüntüsü açıqdır"), O->Dronda(), 0);
+		if (X.Zona >= 0) {
+			const FSilah *Ak = Silahlar::Hami().FindByPredicate([](const FSilah &S) { return FString(S.Ad).Contains(TEXT("AK")); });
+			const FVector H = O->ZonaYeri(X.Zona).TransformPosition(FVector(X.L.X, X.L.Z, X.L.Y) * METR) / METR, P = H + O->GetActorForwardVector() * 8;
+			GetWorld()->GetSubsystem<UGulleSistemi>()->At(P, (H - P).GetSafeNormal() * 690, Ak->Patron, nullptr, false);
+		} else if (X.Zona == -1) {
+			O->Beden.Yarala(EHisse::Bas, FVector(0, .03, -.06), FVector(0, .03, -.01), 45, .004);
+		} else {
+			O->Beden.Yaralar.Add({ EHisse::Bud, { TEXT("bud arteriyası") }, 1.5, false });
+			O->Beden.Qan = 2.9003;
+			if (No == 9) // yaxında kömək edən yoxdur
+				for (ACanli *K : TArray<ACanli *>(ACanli::Hami(GetWorld())))
+					if (K != O && K->Teref == O->Teref) K->Destroy();
+		}
+		Kec(2);
+		break;
+	}
+	case 2: // zərbədən sonra: huşsuzdursa ayılmasını gözlə
+		if (Dv < 1.4) break;
+		if (Dv < 1.4 + Dt) Sekil(FString::Printf(TEXT("zerbe/%d_a"), No));
+		if (O->Beden.bHussuz && Dv < 12) break;
+		UE_LOG(LogTaktiki, Display, TEXT("ZƏRBƏ %s: ayaq %.2f qol %.2f qan %.2f güc %.2f yara %d axın %.2f huşsuz %.1f s"), X.Ad, O->Beden.Ayaq, O->Beden.Qol, O->Beden.Qan, O->Beden.Gucu(), O->Beden.Yaralar.Num(), O->Beden.Axin(), Hus);
+		if (No < 4 || No == 5 || No == 8) Yox(TEXT("güllə dəydi"), O->Beden.Yaralar.Num() > 0, O->Beden.Yaralar.Num());
+		Yox(TEXT("özünə gəlir"), !O->Beden.bHussuz, Hus);
+		if (bool(No == 8)) Yox(TEXT("dron bağlandı"), !O->Dronda(), 0);
+		if (O->Durus) O->Durus = 0;
+		Ev = O->GetActorLocation();
+		Pt0 = O->Patronda();
+		Bas(EKeys::W, true);
+		Kec(3);
+		break;
+	case 3:
+		if (Dv < .6) Ev = O->GetActorLocation();
+		if (Dv < 2) break;
+		if (Hd2 == 0) {
+			const double S = FVector::Dist2D(Ev, O->GetActorLocation()) / METR / 1.4;
+			Yox(TEXT("yaralı yeriyir (m/s)"), S > X.MinS, S);
+			Bas(EKeys::W, false);
+			Bas(EKeys::LeftMouseButton, true);
+			Hd2 = 1;
+		}
+		if (Dv < 2.35) break;
+		Bas(EKeys::LeftMouseButton, false);
+		Hd2 = 0;
+		Yox(TEXT("atəş açır"), O->Patronda() < Pt0, Pt0 - O->Patronda());
+		Sekil(FString::Printf(TEXT("zerbe/%d_b"), No));
+		Bas(EKeys::H, true);
+		Kec(4);
+		break;
+	case 4:
+		if (O->Beden.Sarinacaq() && Dv < 11.5) break;
+		Bas(EKeys::H, false);
+		Yox(TEXT("yaralar sarındı"), !O->Beden.Sarinacaq(), Dv);
+		for (int32 I = 0; I < 200; I++) O->Beden.Yenile(.1); // 20 saniyəlik sağalma
+		Ev = O->GetActorLocation();
+		Bas(EKeys::W, true);
+		Bas(EKeys::LeftShift, true);
+		Kec(5);
+		break;
+	case 5:
+		if (Dv < .8) Ev = O->GetActorLocation();
+		if (Dv < 2) break;
+		{
+			const double S = FVector::Dist2D(Ev, O->GetActorLocation()) / METR / 1.2;
+			UE_LOG(LogTaktiki, Display, TEXT("ZƏRBƏ %s, 20 s sonra: ayaq %.2f qan %.2f güc %.2f"), X.Ad, O->Beden.Ayaq, O->Beden.Qan, O->Beden.Gucu());
+			Yox(TEXT("sarınandan sonra qaçır (m/s)"), S > 3.4, S);
+		}
+		Bas(EKeys::W, false);
+		Bas(EKeys::LeftShift, false);
+		if (++No > Son) {
+			UE_LOG(LogTaktiki, Display, TEXT("ZƏRBƏ nəticə: %d səhv"), Pis);
+			Bitir();
+		}
+		Kec(0);
 		break;
 	default: break;
 	}

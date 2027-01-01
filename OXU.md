@@ -203,6 +203,8 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,tebiet,bayraq,silah,esger,beden,ses,plan,xerite`. Bir xəritə üçün: `xerite -Xerite=Susa` |
 | `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez yol plan menyu vitrin dronatesi hereket axin`. `yol` nöqtələr arasında yolun açıq olduğunu yoxlayır: `"-Yol=x,z;x,z"`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
 | `unreal/ardicil.sh "<mərhələlər\|yox>" "<sınaq> <saniyə> [açarlar]" ...` | Bir neçə yoxlama arxa planda ardıcıl. Yekun: `unreal/log/ardicil.log`. Dayandırmaq: `systemctl --user stop sinaq` |
+| `unreal/zerbe.sh` | Oyunçuya əsl güllə dəyir (bud, baldır, onurğa, bazu, zireh, ağciyər, baş, qan itkisi, dronda ikən), sonra əsl düymələrlə yerimə, atəş, sarğı və qaçış yoxlanır. 10 hal, 1 dəqiqə, nəticə `unreal/log/zerbe.log` |
+| `unreal/olumlu.sh <saniyə> <ssenari> ...` | Bot ölümlü oyunçu ilə döyüşür. Nəticə `unreal/log/olumlu.log` |
 | `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. Yekun: `unreal/log/paralel.log` |
 | `unreal/internet.sh <saniyə> <ssenari> <1\|2> [-KanalRele]` | İnternet otağının sınağı: biri kod alır, o biri kodla qoşulur. `-KanalRele` birbaşa yolu bağlayır, `YERLI=29990` Cloudflare olmadan yoxlayır, `PAKET=1` hazır paketi yoxlayır. Cloudflare bir ünvandan qısa müddətdə çox otaq açmağa icazə vermir, ona görə arada 15 dəqiqə gözləyin |
@@ -229,6 +231,14 @@ Qalan düymələr: sol düymə atəş, sağ düymə nişan, R daraq, X atəş re
 4. Oyun bağlananda ünvan itir, növbəti dəfə kod başqa olur.
 
 Kodu bilən hər kəs otağa girə bilər, ona görə onu yalnız dostunuza göndərin. Birbaşa bağlantıda iki kompüter bir-birinin internet ünvanını görür. Pulsuz xidmətə Cloudflare zəmanət vermir: kod alınmasa, 10-15 dəqiqə gözləmək lazımdır.
+
+### Yaralanma (Unreal)
+
+- Yara oyunçunu yavaşladır, amma yerində dondurmur. Ekranın ortasında hansı yerdən yaralandığın və nə etməli olduğun yazılır.
+- **H** basılı (yara başına 3.5 saniyə): yaranı sarıyır. Yaxındakı tibbçi də özü gəlib sarıyır.
+- Ayaqdan, çanaqdan və ya onurğadan vurulan axsayır (1.4 m/s), qaça və tullana bilmir. Sarınandan təxminən 10 saniyə sonra yenidən qaçır.
+- Qan 2.9 litrdən aşağı düşəndə huşunu itirir: ekran qaralır, düşmən ona atmır. 60 m-də ayaq üstə yoldaş varsa, 5 saniyəyə yaranı sarıyıb ayıldır (bir canda 2 dəfə). Yoxdursa, 5 saniyədən sonra həlak olur.
+- Baş, ürək və boyun fəqərələri zədələri ölümcüldür. Sarınandan sonra qan yavaş-yavaş bərpa olunur.
 
 ### Kəşfiyyat və dəstək vasitələri (Unreal)
 

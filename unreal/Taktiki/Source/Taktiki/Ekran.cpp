@@ -269,6 +269,40 @@ void ATaktikiHud::Veziyyet(const AOyuncu *O) {
 	}
 }
 
+void ATaktikiHud::YaraYaz(const AOyuncu *O) {
+	const FBeden &B = O->Beden;
+	if (B.bHussuz) {
+		const double Y = H * .40, N = FMath::Max(B.AyilT, 0.0);
+		Yaz(TEXT("Huşunu itirdin"), W * .5, Y, 44, Ag, 1, true);
+		const TCHAR *S = B.Qan > 3.1 ? TEXT("Başına zərbə dəyib, özünə gəlirsən") : B.bKomek ? TEXT("Yoldaşın yaranı sarıyır") : TEXT("Çox qan itirmisən, yaxında kömək edən yoxdur");
+		Yaz(S, W * .5, Y + 62, 20, B.Qan > 3.1 || B.bKomek ? Yasil : Qirmizi, 1);
+		Qutu(W * .5 - 130, Y + 102, 260, 5, FLinearColor(1, 1, 1, .15f));
+		Qutu(W * .5 - 130, Y + 102, 260 * FMath::Clamp(1 - N / FBeden::HUS_T, 0.0, 1.0), 5, Ag);
+		return;
+	}
+	const double Y = H * .735;
+	FString Yr;
+	double Ax = 0;
+	TArray<EHisse> Gorulen;
+	for (const FYara &X : B.Yaralar)
+		if (!X.bSarildi) {
+			Ax += X.Axin;
+			if (!Gorulen.Contains(X.Hisse)) Gorulen.Add(X.Hisse), Yr += (Yr.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(FBeden::HisseAdi(X.Hisse));
+		}
+	const bool bAyaq = B.Ayaq < .7;
+	if (!Yr.IsEmpty()) {
+		Yaz(O->SariT > 0 ? TEXT("Yaranı sarıyırsan, buraxma") : TEXT("[H]  basılı saxla: yaranı sar"), W * .5, Y, 22, Ag, 1, true);
+		if (O->SariT > 0) {
+			Qutu(W * .5 - 110, Y + 36, 220, 5, FLinearColor(0, 0, 0, .5f));
+			Qutu(W * .5 - 110, Y + 36, 220 * FMath::Min(O->SariT / 3.5, 1.0), 5, Kehreba);
+		} else {
+			Yaz(Ax > .6 || B.Qan < 3.6 ? FString::Printf(TEXT("Yaralısan (%s), qan itirirsən"), *Yr) : bAyaq ? FString::Printf(TEXT("Yaralısan (%s), sarımasan qaça bilməyəcəksən"), *Yr) : FString::Printf(TEXT("Yaralısan (%s)"), *Yr), W * .5, Y + 32, 18, Ax > .6 || B.Qan < 3.6 ? Qirmizi : Kehreba, 1);
+		}
+	} else if (bAyaq) {
+		Yaz(TEXT("Ayağın sağalır, bir azdan qaça biləcəksən"), W * .5, Y + 32, 18, Kehreba, 1);
+	}
+}
+
 void ATaktikiHud::Merkez(const ATaktikiOyun *G, const AOyuncu *O) {
 	const double Cx = Canvas->ClipX * .5, Cy = Canvas->ClipY * .5, T = GetWorld()->GetTimeSeconds();
 	auto Nk = [&](double R, const FLinearColor &C) { Qutu(W * .5 - R, H * .5 - R, R * 2, R * 2, C); };
@@ -563,6 +597,7 @@ void ATaktikiHud::DrawHUD() {
 		} else if (O->Sagdir() || GetNetMode() == NM_Standalone) {
 			Silah(O);
 			Veziyyet(O);
+			if (O->Sagdir()) YaraYaz(O);
 		} else {
 			Canlanma(G);
 		}

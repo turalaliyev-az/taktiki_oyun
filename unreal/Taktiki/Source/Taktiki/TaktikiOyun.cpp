@@ -124,7 +124,7 @@ void ATaktikiOyun::Techizat() {
 	}
 	O->CihazQoy(S->Gun == EGun::Gece);
 	if (Vaxt < 3) MesajY(this, FString(TEXT("V dron, J istilik kamerası, U lazer, M xəritə")) + (S->Topcu ? TEXT(", N topçu atəşi") : TEXT("")) + (S->Gun == EGun::Gece ? TEXT(", K gecə cihazı") : TEXT("")), TEXT("Avadanlıq"));
-	if (FString Sn; FParse::Value(FCommandLine::Get(), TEXT("Sinaq="), Sn)) O->Sn.bVar = Sn != TEXT("giris") && Sn != TEXT("axin") && Sn != TEXT("cihaz") && Sn != TEXT("dronatesi") && Sn != TEXT("hereket");
+	if (FString Sn; FParse::Value(FCommandLine::Get(), TEXT("Sinaq="), Sn)) O->Sn.bVar = Sn != TEXT("giris") && Sn != TEXT("axin") && Sn != TEXT("cihaz") && Sn != TEXT("dronatesi") && Sn != TEXT("hereket") && Sn != TEXT("zerbe") && Sn != TEXT("zerbeq");
 }
 int32 ATaktikiOyun::Terefim() const {
 	if (O) return O->Teref;

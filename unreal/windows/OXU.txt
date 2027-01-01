@@ -1,0 +1,25 @@
+TAKTİKİ: dostla internetdən oynamaq (Windows)
+
+KOMPÜTER
+  Windows 10 və ya 11, 64 bit.
+  Videokart: ən azı GTX 1660 / RTX 2060 və ya RX 5600 (6 GB), təzə drayver.
+  Yaddaş 16 GB, diskdə 3 GB boş yer.
+
+AÇMAQ
+  1. Zip faylını aç (sağ düymə, "Hamısını çıxar").
+  2. Qovluqda Taktiki.exe-ni aç.
+     Windows "naməlum proqram" yazsa: "Ətraflı" (More info), sonra "Yenə də işə sal" (Run anyway).
+     Firewall soruşsa: "İcazə ver" (Allow access).
+     İlk açılış bir-iki dəqiqə çəkə bilər.
+
+DOSTUNUN OTAĞINA GİRMƏK
+  1. Menyuda "Onlayn oyun", adını yaz.
+  2. Sağda "Kodla və ya ünvanla qoşul" sahəsinə dostunun göndərdiyi kodu yapışdır (Ctrl+V), "Qoşul" bas.
+  Dostun oyunu hələ başlatmayıbsa, gözləyir və oyun başlayan kimi özü girir.
+
+OYUNDA
+  F1 bütün düymələri göstərir. T (saxla) mikrofonla danış, Enter hamıya yaz, Tab oyunçular.
+
+ALINMASA
+  "Belə otaq yoxdur": kodda səhv var, ya da dostun oyunu bağlayıb.
+  Oyun açılmırsa videokartın drayverini yenilə.

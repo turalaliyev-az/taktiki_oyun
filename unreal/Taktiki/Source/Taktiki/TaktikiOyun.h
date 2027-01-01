@@ -186,6 +186,7 @@ private:
 	void Dostlar(const ATaktikiOyun *G);
 	void Silah(const AOyuncu *O);
 	void Veziyyet(const AOyuncu *O);
+	void YaraYaz(const AOyuncu *O); ///< yaralananda nə baş verdiyi və nə etmək lazım olduğu
 	void Merkez(const ATaktikiOyun *G, const AOyuncu *O);
 	void Hesab(const ATaktikiOyun *G);    ///< Tab: oyunçular və xal
 	void Yazisma(const ATaktikiOyun *G);  ///< söhbət və kimin danışdığı

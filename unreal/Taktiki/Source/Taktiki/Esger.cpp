@@ -270,7 +270,7 @@ void AEsger::Bax(double Dt) {
 	for (ACanli *D : Hami(GetWorld())) {
 		if (D->Teref == Teref) continue;
 		const AEsger *De = Cast<AEsger>(D);
-		if (!D->Sagdir() || (De && (De->Hl == YERDE || De->bGirov))) {
+		if (!D->Sagdir() || D->Beden.bHussuz || (De && (De->Hl == YERDE || De->bGirov))) { // yerə sərilən huşsuz hədəf deyil
 			Gorme.Remove(D);
 			continue;
 		}

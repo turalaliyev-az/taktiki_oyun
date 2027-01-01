@@ -110,19 +110,21 @@ void ACanli::OnRep_Beden() {
 	if (Server()) return;
 	Beden.Qan = BedenN.Qan, Beden.Agri = BedenN.Agri, Beden.Sok = BedenN.Sok, Beden.Ayaq = BedenN.Ayaq, Beden.Qol = BedenN.Qol, Beden.Nefes = BedenN.Nefes;
 	Beden.Qulaq = BedenN.Qulaq;
-	Beden.bOlu = BedenN.Bayraq & 1, Beden.bHussuz = BedenN.Bayraq & 2, Beden.bIflic = BedenN.Bayraq & 4;
+	Beden.bOlu = BedenN.Bayraq & 1, Beden.bHussuz = BedenN.Bayraq & 2, Beden.bIflic = BedenN.Bayraq & 4, Beden.bKomek = BedenN.Bayraq & 8;
+	Beden.AyilT = BedenN.Ayil ? (BedenN.Ayil - 1) / 10.0 : -1;
 	Beden.Sebeb = BedenN.Sebeb;
 	Beden.Yaralar.Reset();
 	for (int32 I = 0; I + 1 < BedenN.Yara.Num(); I += 2) Beden.Yaralar.Add({ EHisse(FMath::Min(BedenN.Yara[I] & 127, int32(EHisse::Say) - 1)), {}, BedenN.Yara[I + 1] / 60.0, (BedenN.Yara[I] & 128) != 0 });
 }
 void ACanli::BedenYay(double Dt) {
 	if (!Server() || GetNetMode() == NM_Standalone) return;
-	const uint8 Bq = (Beden.bOlu ? 1 : 0) | (Beden.bHussuz ? 2 : 0) | (Beden.bIflic ? 4 : 0);
+	const uint8 Bq = (Beden.bOlu ? 1 : 0) | (Beden.bHussuz ? 2 : 0) | (Beden.bIflic ? 4 : 0) | (Beden.bKomek ? 8 : 0);
 	if ((BedenT -= Dt) > 0 && Bq == BedenN.Bayraq && Beden.Yaralar.Num() * 2 == BedenN.Yara.Num()) return;
 	BedenT = .2;
 	BedenN.Qan = float(Beden.Qan), BedenN.Agri = float(Beden.Agri), BedenN.Sok = float(Beden.Sok), BedenN.Ayaq = float(Beden.Ayaq), BedenN.Qol = float(Beden.Qol), BedenN.Nefes = float(Beden.Nefes);
 	BedenN.Qulaq = float(Beden.Qulaq);
 	BedenN.Bayraq = Bq;
+	BedenN.Ayil = Beden.AyilT < 0 ? 0 : uint8(1 + FMath::RoundToInt32(FMath::Min(Beden.AyilT, 20.0) * 10));
 	BedenN.Sebeb = Beden.Sebeb;
 	BedenN.Yara.Reset();
 	for (const FYara &Y : Beden.Yaralar) BedenN.Yara.Add(uint8(Y.Hisse) | (Y.bSarildi ? 128 : 0)), BedenN.Yara.Add(uint8(FMath::Clamp(Y.Axin * 60, 0.0, 255.0)));

@@ -71,7 +71,7 @@ TArray<const TCHAR *> FBeden::Yarala(EHisse H, const FVector &A, const FVector &
 			case ETip::Urek:
 				if (UrekT < 0) UrekT = Ixtiyari(5, 11);
 				break;
-			case ETip::Onurga: bIflic = true; Ayaq = 0; Agri += .3; break;
+			case ETip::Onurga: bIflic = !bOyuncu; Ayaq = 0; Agri += .3; break;
 			case ETip::Ayaq: Ayaq = FMath::Min(Ayaq, H != EHisse::Qarin ? .15 : .3); Agri += .3; break;
 			case ETip::Qol: Qol *= .35; Agri += .25; break;
 			case ETip::Nefes: Nefes *= .55; Agri += .15; break;
@@ -81,6 +81,7 @@ TArray<const TCHAR *> FBeden::Yarala(EHisse H, const FVector &A, const FVector &
 	}
 	if (H == EHisse::Bud || H == EHisse::Baldir) Ayaq = FMath::Min(Ayaq, .6);
 	if (H == EHisse::Bazu || H == EHisse::Said) Qol = FMath::Min(Qol, .65);
+	if (bOyuncu) Ayaq = FMath::Max(Ayaq, AYAQ_MIN), Qol = FMath::Max(Qol, .3), Nefes = FMath::Max(Nefes, .4);
 	Yaralar.Add({ H, Adlar, Ax, false });
 	Agri = FMath::Min(Agri + .15 + Enerji / 4000.0, 1.2);
 	Sok = FMath::Min(Sok + .2 + Enerji / 1100.0, 1.5);
@@ -126,6 +127,19 @@ void FBeden::Yenile(double Dt) {
 		}
 	}
 	if (Qan < 2.9) bHussuz = true;
+	if (bOyuncu) {
+		if (bHussuz) AyilT = AyilT < 0 ? HUS_T : FMath::Max(AyilT - Dt, 0.0);
+		else AyilT = -1;
+		// sarınmış yara sağalır: axsama keçir, qan yavaş-yavaş bərpa olunur
+		const double S = Dt / 12;
+		if (!SarinmamisAyaq() && Ayaq < .88) Ayaq = FMath::Min(Ayaq + S * .5, .88);
+		if (!Sarinacaq()) {
+			if (Qol < .75) Qol = FMath::Min(Qol + S * .4, .75);
+			if (Nefes < .85) Nefes = FMath::Min(Nefes + S * .4, .85);
+			if (Yaralar.Num() && Qan < 4.6) Qan = FMath::Min(Qan + .010 * Dt, 4.6);
+			Agri = FMath::Max(Agri - Dt * .02, .1);
+		}
+	}
 	if (Qan < 2.4) Oldur(TEXT("qan itkisi"));
 }
 double FBeden::Gucu() const {
@@ -137,6 +151,21 @@ FYara *FBeden::Sarinacaq() {
 	for (FYara &Y : Yaralar)
 		if (!Y.bSarildi && (!E || Y.Axin > E->Axin)) E = &Y;
 	return E;
+}
+bool FBeden::SarinmamisAyaq() const {
+	for (const FYara &Y : Yaralar)
+		if (!Y.bSarildi && (Y.Hisse == EHisse::Bud || Y.Hisse == EHisse::Baldir || Y.Hisse == EHisse::Qarin)) return true;
+	return false;
+}
+void FBeden::Ayilt(bool bSari) {
+	if (bSari) {
+		for (FYara &Y : Yaralar)
+			if (!Y.bSarildi) Sari(Y);
+		Qan = FMath::Max(Qan, 3.5);
+		Ayilma++;
+	}
+	bHussuz = false;
+	AyilT = -1;
 }
 void FBeden::Sari(FYara &Y) {
 	Y.bSarildi = true;

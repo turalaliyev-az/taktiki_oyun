@@ -98,7 +98,7 @@ bool AOyuncu::AsmaTap() {
 	const FVector Yx = Uzu + Ic * 20;
 	if (!Dn->SweepSingleByObjectType(U, Yx + FVector(0, 0, 240), Yx + FVector(0, 0, 34), FQuat::Identity, Cs, FCollisionShape::MakeSphere(8), Q) || U.bStartPenetrating || U.ImpactNormal.Z < .68) return false;
 	const double Hn = (U.ImpactPoint.Z - F.Z) / METR;
-	if (Hn < .42 || Hn > 2.1) return false;
+	if (Hn < .42 || Hn > 2.1 || (GetCharacterMovement()->IsFalling() && U.ImpactPoint.Z - Her.YerZ > 215)) return false; // sıçrayış hündürlük qazandırmır
 	const float R = GetCapsuleComponent()->GetUnscaledCapsuleRadius() - 4;
 	auto Bos = [&](const FVector &Yer, float Hh) { return !Dn->OverlapAnyTestByObjectType(Yer + FVector(0, 0, Hh + 4), FQuat::Identity, Cs, FCollisionShape::MakeCapsule(R, Hh), Q); };
 	// öz başımızın üstü açıq olmalıdır
@@ -220,7 +220,7 @@ void AOyuncu::ServerDus_Implementation(float V) {
 	}
 	const double K = (V - 7.6) / 5.8;
 	Beden.Agri = FMath::Min(Beden.Agri + .25 + .6 * K, 1.5);
-	Beden.Ayaq = FMath::Min(Beden.Ayaq, FMath::Lerp(.85, .35, K));
+	Beden.Ayaq = FMath::Min(Beden.Ayaq, FMath::Lerp(.85, FBeden::AYAQ_MIN, K));
 	if (K > .25) Beden.Yaralar.Add({ EHisse::Baldir, { TEXT("baldır sümüyü") }, .04 + .12 * K, false });
 	BedenYay(1);
 }
@@ -228,12 +228,12 @@ void AOyuncu::ServerDus_Implementation(float V) {
 // ---------- hər kadr ----------
 void AOyuncu::HereketIsi(double Dt) {
 	UCharacterMovementComponent *H = GetCharacterMovement();
-	Her.Get = Sn.bVar ? Sn.Get : FVector2D(double(Basili(EKeys::D)) - Basili(EKeys::A), double(Basili(EKeys::W)) - Basili(EKeys::S));
+	Her.Get = Beden.bHussuz ? FVector2D::ZeroVector : Sn.bVar ? Sn.Get : FVector2D(double(Basili(EKeys::D)) - Basili(EKeys::A), double(Basili(EKeys::W)) - Basili(EKeys::S));
 	if (Her.Get.Size() > 1) Her.Get.Normalize();
 	const Vector2 g = V2(Her.Get.X, Her.Get.Y);
 	Her.Hiz = H->Velocity.Size2D() / METR;
 	const bool bYerde = H->IsMovingOnGround(), bSu = [&] { const AMuhit *M = AMuhit::Al(GetWorld()); return M && M->Suda(Ayaq()); }();
-	if (bYerde) Her.YerT = t;
+	if (bYerde) Her.YerT = t, Her.YerZ = Ayaq().Z;
 	const bool bSh = Sn.bVar ? Sn.bQac : Basili(EKeys::LeftShift);
 	Her.bSakit = !Sn.bVar && Basili(EKeys::LeftAlt);
 
@@ -264,7 +264,8 @@ void AOyuncu::HereketIsi(double Dt) {
 	const double Yk = FMath::Clamp(1.055 - Silah.kutle * .0145, .86, 1.04), Yn = g.y < 0 ? 1 - .30 * -g.y : 1 - .10 * FMath::Abs(g.x);
 	double Mk = Her.bQac ? 6.3 * (1 - .14 * FMath::Max(0.0, Yorgun - .5) * 2) : S3(3.6, 2.0, .85) * Yn * (bNisan ? S3(.56, .62, .6) : 1.0) * (Her.bSakit ? .45 : 1.0);
 	Mk *= Yk * Beden.Ayaq * lerpf(.6, 1, Beden.Gucu());
-	if (SariT > 0) Mk *= .18;
+	Mk = FMath::Max(Mk, S3(1.45, 1.0, .5) * (bNisan ? .8 : 1.0)); // yaralı axsayır, amma yerində donub qalmır
+	if (SariT > 0) Mk *= .4;
 	if (bSu) Mk *= .55;
 	if (DolU >= 0) Mk *= .88;
 
@@ -287,7 +288,7 @@ void AOyuncu::HereketIsi(double Dt) {
 	}
 
 	// Boşluq: maneə varsa aşır, yoxsa tullanır. Tez basılan və kənardan çıxandan dərhal sonra basılan da sayılır
-	if (Indi(EKeys::SpaceBar)) Her.TulT = t;
+	if (Indi(EKeys::SpaceBar)) Her.TulT = Her.BosT = t;
 	if (Her.Hal != EHer::Asma && t - Her.TulT < .16) {
 		if (Her.Hal == EHer::Surus) Her.Hal = EHer::Yer, Durus = 0;
 		if ((g.y > -.1 || Her.Hiz < .5) && AsmaTap()) {
@@ -305,7 +306,7 @@ void AOyuncu::HereketIsi(double Dt) {
 			AddimCal(-15, 1.05);
 			AddimSesi(2.5);
 		}
-	} else if (Her.Hal == EHer::Yer && H->IsFalling() && Basili(EKeys::SpaceBar) && g.y > .5 && H->Velocity.Z < 180 && t - Her.AsTap > .08) { // havada kənardan tutmaq
+	} else if (Her.Hal == EHer::Yer && H->IsFalling() && (Basili(EKeys::SpaceBar) || t - Her.BosT < .45) && g.y > .5 && H->Velocity.Z < 270 && t - Her.AsTap > .05) { // havada kənardan tutmaq: divara çatmamış basılanda da aşır
 		Her.AsTap = t;
 		AsmaTap();
 	}
@@ -319,6 +320,7 @@ void AOyuncu::HereketIsi(double Dt) {
 		if (FMath::Floor(Ev) != FMath::Floor(Her.Faza)) {
 			AddimCal(Her.bQac ? -10.5 : Her.bSakit ? -33 : (Durus == 0 ? (bNisan ? -25 : -18) : -29), Her.bQac ? .95 : 1);
 			if (Her.bQac) Her.KamV -= .16, yer_v += V2(.028 * (int64(Her.Faza) % 2 ? 1 : -1), -.07);
+			if (Beden.Ayaq < .7 && int64(Her.Faza) % 2) Her.KamV -= .30, yer_v += V2(.05, -.10); // axsama
 			AddimSesi(Her.bQac ? 5.0 : Her.bSakit ? .4 : 2.0);
 		}
 	}

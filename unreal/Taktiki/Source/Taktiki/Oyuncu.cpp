@@ -118,8 +118,7 @@ void AOyuncu::YerliQur() {
 /// Başqasının oyunçusu: pozası serverdən gələn haldan qurulur
 void AOyuncu::UzaqTick(float Dt) {
 	if (Server()) {
-		Beden.Yenile(Dt);
-		BedenYay(Dt);
+		BedenIsi(Dt);
 		if (Beden.bOlu && !bReqdoll) Yixil(FVector::ZeroVector, 3, Merkez() / METR);
 		if (!bReqdoll && GetController()) SetActorRotation(FRotator(0, GetControlRotation().Yaw, 0));
 	}
@@ -432,7 +431,10 @@ void AOyuncu::Zirehe(double E, const FGulle &B) {
 }
 /// Zərbənin oyunçunun özündə hiss olunan tərəfi: kamera, ekran, istiqamət
 void AOyuncu::ZerbeEffekti(bool bZireh, const FVector &Yn) {
-	if (Dronda()) DronaKec(false); // özünə atəş açılır
+	if (Dronda()) { // özünə atəş açılır
+		DronaKec(false);
+		ATaktikiOyun::MesajY(this, TEXT("Sənə atəş açırlar! Dron yerində qalır, V ilə qayıdırsan"), TEXT("Dron"));
+	}
 	bXerite = false;
 	ZerbeYon.Add({ GetWorld()->GetTimeSeconds(), Yn.Rotation().Yaw });
 	if (ZerbeYon.Num() > 4) ZerbeYon.RemoveAt(0);
@@ -452,6 +454,7 @@ void AOyuncu::ZerbeEffekti(bool bZireh, const FVector &Yn) {
 }
 void AOyuncu::Vuruldu(const FGulle &B, int32 Z, const FVector &Imp, const FVector &P) {
 	Super::Vuruldu(B, Z, Imp, P);
+	UE_LOG(LogTaktiki, Display, TEXT("OYUNÇU YARA %s: %s, ayaq %.2f qol %.2f qan %.2f axın %.2f%s"), *Ad, FBeden::HisseAdi(Zona::Hisse(Z)), Beden.Ayaq, Beden.Qol, Beden.Qan, Beden.Axin(), Beden.bOlu ? TEXT(" ölüm") : TEXT(""));
 	const FVector Yn = (B.Bas - B.P).GetSafeNormal();
 	if (bYerli) ZerbeEffekti(false, Yn);
 	else KlientZerbe(false, Yn);
@@ -914,6 +917,30 @@ void AOyuncu::Mexanizm(double Dt) {
 	if (DolU >= 1) DolU = -1;
 }
 
+/// Yara oyunçunu səssizcə dondurmur: huşunu itirəndə bir neçə saniyəyə ya yoldaşı ayıldır, ya həlak olur
+void AOyuncu::BedenIsi(double Dt) {
+	Beden.bOyuncu = true;
+	Beden.Yenile(Dt);
+	if (Beden.bHussuz && Sagdir()) {
+		const ACanli *Y = nullptr;
+		double M = 6000;
+		for (const ACanli *K : Hami(GetWorld())) {
+			const AEsger *E = Cast<AEsger>(K);
+			if (K == this || K->Teref != Teref || !K->Sagdir() || K->Beden.bHussuz || K->Yixilib() || (E && E->bGirov)) continue;
+			if (const double D = FVector::Dist(K->GetActorLocation(), GetActorLocation()); D < M) M = D, Y = K;
+		}
+		const bool bQanli = Beden.Qan < 3.1; // başına zərbə alan özü ayılır
+		Beden.bKomek = Y && Beden.Ayilma < 2;
+		if (Beden.AyilT == 0) {
+			UE_LOG(LogTaktiki, Display, TEXT("OYUNÇU HUŞSUZ %s: qan %.2f kömək %d ayılma %d"), *Ad, Beden.Qan, Beden.bKomek, Beden.Ayilma);
+			if (!bQanli) Beden.Ayilt(false);
+			else if (Beden.bKomek) Beden.Ayilt(true), ATaktikiOyun::Mesaj(this, FString::Printf(TEXT("%s, ayıl! Yaranı sarıdım, qan vurdum."), *Ad), Y->Ad);
+			else Beden.Oldur(TEXT("qan itkisi"));
+		}
+	}
+	BedenYay(Dt);
+}
+
 // ---------- hərəkət ----------
 void AOyuncu::Tick(float Dtf) {
 	const FUzunIs Uz_(TEXT("oyunçu kadrı"));
@@ -924,8 +951,13 @@ void AOyuncu::Tick(float Dtf) {
 	}
 	const double Dt = FMath::Min(double(Dtf), .05);
 	t += Dt;
-	if (Server()) Beden.Yenile(Dt);
-	BedenYay(Dt);
+	if (Server()) BedenIsi(Dt);
+	if (Beden.bHussuz != bHusEv) { // yerə yıxılır, ayılanda uzanmış vəziyyətdə özünə gəlir
+		bHusEv = Beden.bHussuz;
+		if (bHusEv) DronaKec(false), bXerite = false, SariT = 0;
+	}
+	if (Beden.bHussuz) Durus = 2;
+	HusK = FMath::FInterpTo(HusK, Beden.bHussuz && !Beden.bOlu ? 1.0 : 0.0, Dt, Beden.bHussuz ? 3.0 : 1.5);
 	Basqi = maxf(Basqi - Dt * .45, 0);
 	ZerbeT = maxf(ZerbeT - Dt * 1.3, 0);
 	if (AMuhit *M = AMuhit::Al(GetWorld()); M && M->Ekran()) {
@@ -933,7 +965,8 @@ void AOyuncu::Tick(float Dtf) {
 		E->SetScalarParameterValue(TEXT("Basqi"), float(clampf(Basqi, 0, 1)));
 		E->SetScalarParameterValue(TEXT("Zerbe"), float(ZerbeT));
 		E->SetScalarParameterValue(TEXT("Solgun"), float(clampf((5.0 - Beden.Qan) / 2.0, 0, 1)));
-		E->SetScalarParameterValue(TEXT("Isiq"), float(Beden.bOlu ? .55 : 1));
+		const double Az = clampf((3.5 - Beden.Qan) / .6, 0, 1); // huşunu itirməyə yaxın göz qaralır
+		E->SetScalarParameterValue(TEXT("Isiq"), float(Beden.bOlu ? .55 : (1 - .94 * HusK) * (1 - Az * (.25 + .15 * std::sin(t * 4.5)))));
 	}
 	if (Server() && Beden.bOlu && !bReqdoll) Yixil(FVector::ZeroVector, 3, Merkez() / METR);
 	if (bReqdoll) { // yıxılanda kamera başla birlikdə yerə düşür
