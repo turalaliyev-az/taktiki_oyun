@@ -1,10 +1,9 @@
 #!/bin/bash
-# Termal, lazer, dron, xəritə, topçu və işıq raketi sınağı (əsl düymələrlə). İstifadə: ./cihaz.sh <ssenari>...   Hər ssenari ayrıca və eyni vaxtda işləyir.
+# Termal, lazer, dron, xəritə, topçu və işıq raketi sınağı (əsl düymələrlə). İstifadə: ./cihaz.sh <ssenari>...   Ssenarilər növbə ilə işləyir: iki oyun birdən 6 GB video yaddaşa sığmır.
 D=/media/tural/D/UnrealLayihe; mkdir -p "$D/Taktiki/Saved/Sinaq/cihaz"
 for S in "$@"; do
-	timeout 150 "$D/oyna.sh" -RenderOffscreen -windowed -ResX=1600 -ResY=900 -Sinaq=cihaz -Ssenari="$S" -Qovluq="$D/Taktiki/Saved/Sinaq" -unattended -nopause -stdout -FullStdOutLogOutput > "$D/log/cihaz_$S.log" 2>&1 &
+	timeout 150 "$D/oyna.sh" -RenderOffscreen -windowed -ResX=1600 -ResY=900 -Sinaq=cihaz -Ssenari="$S" -Qovluq="$D/Taktiki/Saved/Sinaq" -unattended -nopause -stdout -FullStdOutLogOutput > "$D/log/cihaz_$S.log" 2>&1
 done
-wait
 K=0
 for S in "$@"; do
 	echo "== $S"; L="$D/log/cihaz_$S.log"

@@ -82,6 +82,31 @@ private:
 	FVector Nokte(double S) const;
 };
 
+/// Bayraq dirəyi: F saxlanır, bayraq qalxır. Qalxandan sonra küləkdə dalğalanır
+UCLASS()
+class TAKTIKI_API ABayraq : public AActor, public IElCat {
+	GENERATED_BODY()
+public:
+	ABayraq();
+	UPROPERTY(ReplicatedUsing = OnRep_Qalx) bool bQalxir = false;
+	UFUNCTION() void OnRep_Qalx();
+	bool Qalxdi() const { return Y >= HUND; }
+	void Hazir(); ///< artıq qaldırılmış bayraq (menyu)
+	virtual void BeginPlay() override;
+	virtual void Tick(float Dt) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+	virtual FString ElYazi() const override { return TEXT("bayrağı qaldır"); }
+	virtual void Et(AOyuncu *O) override;
+	virtual bool Hazirdir() const override { return !bQalxir; }
+	virtual double ElMuddet() const override { return 2.5; }
+
+private:
+	static constexpr double ALT = 150, HUND = 985; ///< bayrağın alt kənarı (sm)
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Direk;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Parca;
+	double Y = ALT, SesT = 0;
+};
+
 /// Sənəd çantası və sursat qutusu
 UCLASS()
 class TAKTIKI_API AEsyaEl : public AActor, public IElCat {

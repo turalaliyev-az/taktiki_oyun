@@ -10,6 +10,7 @@ enum class EHedef : uint8 {
 	KARVAN,   ///< yük maşınlarını dayandır
 	MUDAFIE,  ///< dalğaları dəf et
 	CIX,      ///< çıxış nöqtəsinə çat
+	BAYRAQ,   ///< bayrağı dirəyə qaldır
 };
 /// Vəzifənin bir bəndi. Yerlər Godot koordinatındadır (x sağ, z cənub; metr)
 struct FHedefT {
@@ -28,7 +29,7 @@ struct FDusmenT {
 	bool bSabit = false, bFener = false, bZabit = false, bCihaz = false;
 };
 struct FObyektT {
-	enum ENov { ANBAR, CEN, SENED, SURSAT } Nov;
+	enum ENov { ANBAR, CEN, SENED, SURSAT, BAYRAQ } Nov;
 	double X, Z, Yaw = 0;
 	int32 Merhele = 0;
 };
@@ -67,10 +68,12 @@ namespace Ssenariler {
 TAKTIKI_API const TArray<FSsenari> &Hami();
 /// Komanda döyüşünün meydanları. Bas: birinci komanda, Merkez: ikinci komanda. Ümumi nömrə 100-dən başlayır
 TAKTIKI_API const TArray<FSsenari> &Meydanlar();
-TAKTIKI_API const FSsenari *Nomre(int32 No); ///< 0..5 əməliyyat, 100+ meydan
+TAKTIKI_API const FSsenari *Nomre(int32 No); ///< 0-dan əməliyyat, 100-dən meydan
 inline bool Meydandir(int32 No) { return No >= 100; }
 /// Körpüdən keçən yolun oxu (şərqdən qərbə). Xəritə və karvan eyni xətti işlədir
 TAKTIKI_API const TArray<FVector2D> &KorpuYolu();
+/// Şuşa qayasının kənar xətti: verilmiş x üçün z
+TAKTIKI_API double SusaQirag(double X);
 /// Hava şəklinin mərkəzi (x, z) və tərəfi (m)
 TAKTIKI_API FVector PlanYeri(const FString &Xerite);
 struct FYoldas { const TCHAR *Ad, *Vezife, *Silah; bool bTibbci; };

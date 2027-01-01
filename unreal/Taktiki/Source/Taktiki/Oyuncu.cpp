@@ -108,6 +108,7 @@ void AOyuncu::YerliQur() {
 	qs.barmaq(SOL, TUTMA_SOL);
 	mp = V(.118, -.132, -.315);
 	bHazir = true;
+	OnCharacterMovementUpdated.AddUniqueDynamic(this, &AOyuncu::HereketBitdi);
 	Silahlandir({ TEXT("M4A1"), TEXT("P38") }, 3, 2, 2);
 	SilahYenile(.02, false, 0, false);
 	if (ATaktikiOyun *G = ATaktikiOyun::Al(this)) G->YerliOyuncu(this);
@@ -953,12 +954,10 @@ void AOyuncu::Tick(float Dtf) {
 		else if (Dronda()) Dron->Dondur(X * .0021 * 14 * Hessas, Y * .0021 * 14 * Hessas), X = Y = 0;
 		const double h = .0021 * 14 * Hessas * std::tan(FMath::DegreesToRadians(Kam->FieldOfView * .5)) / std::tan(FMath::DegreesToRadians(BazaFov * .5)) * (bNisan ? .8 : 1.0);
 		if (Y < 0) yigi = maxf(yigi + Y * h, 0);
-		gecik = (gecik - V2(X, -Y) * (h * .10)).limit_length(.09);
+		gec_v = gec_v - V2(X, -Y) * (h * 1.9);
 		AddActorWorldRotation(FRotator(0, FMath::RadiansToDegrees(X * h), 0));
 		meyl = clampf(meyl + Y * h, -1.45, 1.45);
 	}
-	if (Indi(EKeys::C)) Durus = Durus == 1 ? 0 : 1;
-	if (Indi(EKeys::Z)) Durus = Durus == 2 ? 0 : 2;
 	if (Indi(EKeys::R)) Doldur();
 	if (Indi(EKeys::One)) Deyis(0);
 	if (Indi(EKeys::Two)) Deyis(1);
@@ -1020,40 +1019,13 @@ void AOyuncu::Tick(float Dtf) {
 	}
 	if (!Sn.bVar) bNisan = Basili(EKeys::RightMouseButton);
 	else bNisan = Sn.bNisan;
-	if (Sn.bVar && Sn.Durus >= 0) Durus = Sn.Durus;
 	const bool bAt = Sn.bVar ? Sn.bAtes : Basili(EKeys::LeftMouseButton);
 	if (bAt || SalvoQ > 0) AtisCehdi(bAt && !bTetik);
 	bTetik = bAt;
 
-	Vector2 g = V2(double(Basili(EKeys::D)) - Basili(EKeys::A), double(Basili(EKeys::W)) - Basili(EKeys::S)).limit_length();
-	if (Sn.bVar) g = V2(Sn.Get.X, Sn.Get.Y);
-	const bool bQac = (Sn.bVar ? Sn.bQac : Basili(EKeys::LeftShift)) && g.y > .5 && Durus == 0 && !bNisan && Yorgun < .95 && Beden.Ayaq > .5;
-	double Mk = S3(2.9, 1.5, .55) * (bQac ? 1.95 : 1.0) * (bNisan ? .55 : 1.0) * .98 * Beden.Ayaq * lerpf(.6, 1, Beden.Gucu());
-	if (SariT > 0) Mk *= .15;
-	if (const AMuhit *Mt = AMuhit::Al(GetWorld()); Mt && Mt->Suda(Ayaq())) Mk *= .55;
-	UCharacterMovementComponent *H = GetCharacterMovement();
-	H->MaxWalkSpeed = float(maxf(Mk, .05) * METR);
-	if (g.length() > .05) AddMovementInput(GetActorRotation().RotateVector(FVector(g.y, g.x, 0)), 1);
-	if (Indi(EKeys::SpaceBar) && Durus == 0 && Yorgun < .9 && Beden.Ayaq > .7 && H->IsMovingOnGround()) {
-		Jump();
-		Yorgun += .06;
-	}
-	const double Hiz = GetVelocity().Size2D() / METR;
-	Yorgun = clampf(Yorgun + (bQac && Hiz > 2 ? Dt * .045 : -Dt * .05 * Beden.Nefes), 0, 1);
-	addim += Hiz * Dt;
-	if (addim > (bQac ? 1.1 : .8) && H->IsMovingOnGround()) {
-		addim = 0;
-		FHitResult Y;
-		FCollisionQueryParams Q(NAME_None, true, this);
-		Q.bReturnPhysicalMaterial = true;
-		GetWorld()->LineTraceSingleByChannel(Y, GetActorLocation(), Ayaq() - FVector(0, 0, 50), KANAL_GULLE, Q);
-		const int32 S = Y.PhysMaterial.IsValid() ? int32(Y.PhysMaterial->SurfaceType) - 1 : int32(EMat::Torpaq);
-		Ses::Ui(this, S == int32(EMat::Agac) ? TEXT("addimt") : (S == int32(EMat::Torpaq) ? TEXT("addim") : TEXT("addimb")), bQac ? -12 : (Durus == 0 ? -20 : -29), randf_range(.9, 1.1));
-		if (bQac) yer_v += V2(.05 * signf(std::sin(t * 7)), -.10);
-		AddimSesi(bQac ? 5.0 : 2.0);
-	}
-	Kapsul(Dt);
-	egil = move_toward(egil, double(Basili(EKeys::E)) - Basili(EKeys::Q), Dt * 4);
+	HereketIsi(Dt);
+	const bool bQac = Her.bQac;
+	const double Hiz = Her.Hiz;
 	// sarğı
 	if (FYara *Y = Beden.Sarinacaq(); Y && Basili(EKeys::H)) {
 		if (SariT <= 0 && GetNetMode() != NM_Standalone) ServerHereket(uint8(gd::K_SARIMA));
@@ -1070,19 +1042,9 @@ void AOyuncu::Tick(float Dtf) {
 	SilahYenile(Dt, Basili(EKeys::LeftShift), Hiz, bQac);
 }
 
-/// Kapsulun hündürlüyü duruşa uyğun dəyişir, ayaqlar yerində qalır
-void AOyuncu::Kapsul(double Dt) {
-	const double Eh = hund;
-	hund = move_toward(hund, HundHedef(), Dt * 2.2);
-	if (Eh == hund) return;
-	const float Yh = float(clampf((hund + .1) * 50, 25, 87)), Kh = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
-	GetCapsuleComponent()->SetCapsuleHalfHeight(Yh);
-	if (bYerli) AddActorWorldOffset(FVector(0, 0, Yh - Kh)); // başqasının yeri artıq hazır gəlir
-}
-
 // ---------- silahın fizikası ----------
 void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
-	nisan_k = move_toward(nisan_k, bNisan && DolU < 0 && DeyVaxt <= 0 && AtT < 0 && QoyT < 0 && !bQac ? 1.0 : 0.0, dt * maxf(4.4 - Silah.kutle * .32, 1.2));
+	nisan_k = move_toward(nisan_k, bNisan && Her.Hal != EHer::Asma && Her.Divar < .62 && DolU < 0 && DeyVaxt <= 0 && AtT < 0 && QoyT < 0 && !bQac ? 1.0 : 0.0, dt * maxf(4.4 - Silah.kutle * .32, 1.2));
 	for (int32 i = zrb.Num() - 1; i >= 0; i--) {
 		zrb[i].t -= dt;
 		if (zrb[i].t > 0) continue;
@@ -1125,19 +1087,25 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 	const double kp = .45;
 	const Vector2 tit = V2(Kuy(t * 14, 9), Kuy(9, t * 14)) * (Basqi * .02);
 	const Vector3 sr = V(Kuy(t * 30, 31), Kuy(31, t * 30), Kuy(t * 26, 77)) * (sars * sars * (bNisan ? .0036 : .0052));
-	const Transform3D bas(Basis(V_ARXA, -egil * .22), V(egil * .32, hund - absf(egil) * .05 + std::sin(addim * 3.5) * .012 * minf(hiz, 1), 0));
-	const Transform3D km(Basis::from_euler(V(meyl + (tepme.y + sirg.y) * kp + tit.y + sr.x, (tepme.x + sirg.x) * kp + tit.x + sr.y, sr.z * 1.6 + burul * .10)), V(0, yer_.y * .35, geri * .28));
+	// addım: ayaq dəyəndən az sonra bədən ən aşağıdadır, çəki bir ayaqdan o birinə keçir
+	const double Fz = Her.Faza * PI, Yl = Her.Yel * (1 - .72 * nisan_k), Qc = 1 + .55 * qk;
+	const double Bx = std::sin(Fz) * .0095 * Yl * Qc, By = -std::cos(2 * Fz - .55) * .0085 * Yl * Qc, Bd = std::sin(Fz) * .0030 * Yl * Qc, Bm = std::cos(2 * Fz - .2) * .0016 * Yl * Qc;
+	const double Ym = Her.YanM * (1 - .6 * nisan_k) + Her.SurM * .065 + Her.AsM_ * -.075 + Bd;
+	const Transform3D bas(Basis(V_ARXA, -egil * .22 + Ym), V(egil * .34 + Bx, hund - absf(egil) * .05 + By + Her.KamY + Her.Pille, 0));
+	const Transform3D km(Basis::from_euler(V(meyl + (tepme.y + sirg.y) * kp + tit.y + sr.x + Bm + Her.KamY * .16 - Her.AsM_ * .10, (tepme.x + sirg.x) * kp + tit.x + sr.y, sr.z * 1.6 + burul * .10)), V(0, yer_.y * .35, geri * .28));
 	FTransform K = UeKamera(bas * km);
 	K.AddToTranslation(FVector(0, 0, -GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 	Kam->SetRelativeTransform(K);
 	const bool bOp = Silah.Optikali();
-	const float F = float(FMath::RadiansToDegrees(2 * std::atan(std::tan(FMath::DegreesToRadians(BazaFov * .5)) / lerpf(1.0, bOp ? Silah.boyut : 1.22, smoothstep(bOp ? .84 : 0.0, 1.0, nisan_k)))));
+	float F = float(FMath::RadiansToDegrees(2 * std::atan(std::tan(FMath::DegreesToRadians(BazaFov * .5)) / lerpf(1.0, bOp ? Silah.boyut : 1.22, smoothstep(bOp ? .84 : 0.0, 1.0, nisan_k)))));
 	const bool bDr = Dronda(), bGor = !Optikada() && !bDr;
 	if (Qollar->IsVisible() != bGor) {
 		Qollar->SetVisibility(bGor);
 		for (auto &H : SilahHisse) H.Value->SetVisibility(bGor);
 	}
 	if (AMuhit *M = AMuhit::Al(GetWorld()); M && M->Ekran()) M->Ekran()->SetScalarParameterValue(TEXT("Optika"), bGor || bDr ? 0.f : 1.f);
+	FovQ = FMath::FInterpTo(FovQ, qk * 5.0 + Her.SurM * 4.0, dt, 9);
+	F += float(FovQ * (1 - nisan_k));
 	Kam->SetFieldOfView(F);
 	Kam->SetFirstPersonFieldOfView(F);
 	ModelYenile(dt, hiz, bQac);
@@ -1148,17 +1116,29 @@ void AOyuncu::ModelYenile(double dt, double hiz, bool bQac) {
 	const double kp = .45;
 	const Vector2 f = (tepme + sirg) * (1 - kp);
 	const double e = smoothstep(0, 1, nisan_k);
-	gecik = gecik.lerp(Vector2(), clampf(dt * 9, 0, 1));
-	qk = move_toward(qk, bQac ? 1.0 : 0.0, dt * 4.5);
+	{ // silahın ətaləti: dönəndə geri qalır, dayananda azca ötüb qayıdır
+		const double w = FMath::Clamp(15.5 - Silah.kutle * .75, 9.5, 15.0), ze = .58, h = dt * .25;
+		for (int32 i = 0; i < 4; i++) {
+			gec_v += (gecik * (-w * w) - gec_v * (2 * ze * w)) * h;
+			gecik = (gecik + gec_v * h).limit_length(.11);
+		}
+	}
+	qk = move_toward(qk, bQac ? 1.0 : 0.0, dt * (bQac ? 4.0 : 5.5));
 	const double q = smoothstep(0, 1, qk);
 	const bool tab = Silah.tapanca;
 	const Vector3 bel = tab ? V(.085, -.150, -.40) : V(.118, -.132, -.315), ads = V(0, -Silah.nh, -Silah.goz);
-	const Vector3 add = V(std::sin(addim * 3.9) * .010, -absf(std::cos(addim * 3.9)) * .012, 0) * (clampf(hiz / 2.5, 0, 1.6) * (1.0 - .85 * e));
+	const double Fz = Her.Faza * PI - .45, Yl = Her.Yel * (1.0 - .90 * e);
+	const Vector3 add = V(std::sin(Fz) * .0105 * (1 + 1.3 * q), -std::cos(2 * Fz - .5) * .0062 * (1 + 1.1 * q) - .004, std::cos(2 * Fz) * .004 * q) * Yl;
 	const double yv = GetActorRotation().UnrotateVector(GetVelocity()).Y / METR;
 	yan_e = lerpf(yan_e, clampf(yv * .012, -.05, .05), clampf(dt * 6, 0, 1));
 	const Vector3 nf = V(Kuy(t * .56, 50) * .004, std::sin(t * 1.5) * .0022, 0) * (1.0 - .92 * e);
-	Vector3 hp = bel.lerp(ads, e) + add + nf;
-	Vector3 rr = V(0, 0, -yan_e * (1.0 - .6 * e)) + V(.018 * (1 - e), .055 * (1 - e), -.03 * (1 - e)) + V(gecik.y, gecik.x, -gecik.x * .5) * (1.0 - .9 * e);
+	Vector3 hp = bel.lerp(ads, e) + add + nf + V(0, clampf(-Her.HavaV * .0095, -.035, .05) + Her.KamY * .22, 0) * (1 - .8 * e);
+	Vector3 rr = V(0, 0, -yan_e * (1.0 - .6 * e)) + V(.018 * (1 - e), .055 * (1 - e), -.03 * (1 - e)) + V(gecik.y, gecik.x, -gecik.x * .6) * (1.0 - .82 * e);
+	rr += V(std::cos(2 * Fz) * .006 * (1 + 2.2 * q), std::sin(Fz) * .007 * (1 + 2.0 * q), std::sin(Fz) * .010 * (1 + 2.5 * q)) * Yl;
+	// divar yaxındırsa silah sinəyə çəkilir, sürüşəndə yana yatır, maneədən aşanda aşağı enir
+	const double Dv = smoothstep(.12, .85, Her.Divar) * (1 - e), Sm = Her.SurM * (1 - e), As = Her.AsM_;
+	hp += V(-.018, -.052, .135) * Dv + V(-.02, .012, .02) * Sm + V(.10, -.24, .10) * As;
+	rr += V(.52, .12, .10) * Dv + V(.02, .04, .20) * Sm + V(-.42, .30, -.55) * As;
 	hp += V(-.03, -.06, .05) * q;
 	rr += V(-.10, .75, .28) * q;
 	Tutus::Doldurma d;
@@ -1207,6 +1187,14 @@ void AOyuncu::ModelYenile(double dt, double hiz, bool bQac) {
 		const Vector3 a0 = V(-.30, -.38, -.05), a1 = AtT >= 0 ? V(-.26, .06, -.05) : V(-.16, -.14, -.28), a2 = V(-.06, .02, -.60);
 		const Vector3 p = a0.lerp(a1, smoothstep(.1, .45, a)).lerp(a2, smoothstep(.45, .62, a)).lerp(a0, smoothstep(.7, .95, a));
 		L = { tm * p, tm.basis * V(.1, .75, -.65), tm.basis * V(.3, -.5, -.8) };
+	}
+	if (As > .02 && Kam) { // maneədən aşanda sol əl kənardan tutur
+		const FVector K = Kam->GetComponentTransform().InverseTransformPosition(Her.Kn) / METR;
+		const Vector3 Hq = V(K.Y, K.Z, -K.X), Hd = Hq * minf(1.0, .66 / maxf(Hq.length(), .01)), Ev = SilahM * L.p;
+		const double w = smoothstep(.05, .7, As) * (1 - smoothstep(.62, .85, Her.AsU));
+		const Transform3D tm = SilahM.affine_inverse();
+		L.p = tm * Ev.lerp(Hd, w);
+		if (w > .4) L.f = tm.basis * V(.12, .30, -.94), L.o = tm.basis * V(0, -.95, -.30);
 	}
 	mp = mp.lerp(hp, clampf(dt * 16, 0, 1));
 	mr = mr.lerp(rr, clampf(dt * 14, 0, 1));

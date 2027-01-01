@@ -3,11 +3,12 @@
 
 namespace Hazirliq {
 void Xerite(const FString &Ad) {
-	struct FX { const TCHAR *Ad; void (*Qur)(Xr::FQur &); FVector Bas; FVector2D Merkez, Olcu; }; // Bas: x, z, yaw; yol tapma sahəsi (m)
+	struct FX { const TCHAR *Ad; void (*Qur)(Xr::FQur &); FVector Bas; FVector2D Merkez, Olcu; double Y = 4, Hun = 48; }; // Bas: x, z, yaw; yol tapma sahəsi: mərkəz, ölçü, hündürlük (m)
 	static const FX L[] = {
 		{ TEXT("Baza"), Xr::BazaQur, { -3, 46, 0 }, { 0, -36 }, { 150, 200 } },
 		{ TEXT("Kend"), Xr::KendQur, { -92, 34, 0 }, { -12, 3 }, { 236, 216 } },
 		{ TEXT("Korpu"), Xr::KorpuQur, { -66, -14, 0 }, { -12, -26 }, { 280, 176 } },
+		{ TEXT("Susa"), Xr::SusaQur, { -74, 108, 0 }, { 0, -9 }, { 190, 258 }, -14, 76 },
 	};
 	const FX *X = nullptr;
 	for (const FX &K : L)
@@ -33,11 +34,11 @@ void Xerite(const FString &Ad) {
 	W->SpawnActor<APlayerStart>(GV(X->Bas.X, Xr::Yer(X->Bas.X, X->Bas.Y) + 1.2, X->Bas.Y), FRotator(0, -90, 0));
 
 	// yol tapma sahəsi: baza və dövrə vuran əsgərlərin marşrutu
-	ANavMeshBoundsVolume *V = W->SpawnActor<ANavMeshBoundsVolume>(GV(X->Merkez.X, 4, X->Merkez.Y), FRotator::ZeroRotator);
+	ANavMeshBoundsVolume *V = W->SpawnActor<ANavMeshBoundsVolume>(GV(X->Merkez.X, X->Y, X->Merkez.Y), FRotator::ZeroRotator);
 	auto *Kb = NewObject<UCubeBuilder>();
 	Kb->X = float(X->Olcu.X * METR);
 	Kb->Y = float(X->Olcu.Y * METR);
-	Kb->Z = 4800;
+	Kb->Z = float(X->Hun * METR);
 	UActorFactory::CreateBrushForVolumeActor(V, Kb);
 	V->PostEditChange();
 	// mesh-lərin toqquşma forması hazır olmayınca naviqasiya onları qeydiyyata almır

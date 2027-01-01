@@ -8,4 +8,9 @@ N=${1:-Development}; Y=paket; [ "$N" = Shipping ] && Y=buraxilis
 K=${PIPESTATUS[0]}
 # material kompilyasiya olunmayıbsa, oyunda standart material görünür: belə paket hazır sayılmır
 if command grep -aiE "Failed to compile Material" "$D/log/paket_son.log" | sort -u | head; command grep -qaiE "Failed to compile Material" "$D/log/paket_son.log"; then echo "XƏTA: material kompilyasiya olunmadı"; exit 3; fi
+# internet otağı üçün kanal proqramı oyunun yanında olsun
+if [ "$K" = 0 ]; then
+	mkdir -p "$D/$Y/Linux/alet"; C=$(command -v cloudflared) && cp -L --remove-destination "$C" "$D/$Y/Linux/alet/cloudflared" && chmod 755 "$D/$Y/Linux/alet/cloudflared" || echo "XƏBƏRDARLIQ: cloudflared yoxdur, internet otağı açılmayacaq"
+	cp "$D/dosta/OXU.txt" "$D/$Y/Linux/OXU.txt"; cp "$D/dosta/cloudflared-LICENSE.txt" "$D/$Y/Linux/alet/"
+fi
 exit "$K"

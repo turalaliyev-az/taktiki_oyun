@@ -586,7 +586,7 @@ void ATaktikiHud::DrawHUD() {
 	if (G->bFps) Yaz(FString::Printf(TEXT("%.0f FPS    güllə %d"), Fps, GetWorld()->GetSubsystem<UGulleSistemi>()->Say()), W - 230, 40, 15, Ag);
 	if (G->bKomek) {
 		static const TCHAR *Km[][2] = {
-			{ TEXT("W A S D"), TEXT("hərəkət") }, { TEXT("Shift"), TEXT("qaçış, nişanda nəfəs tutma") }, { TEXT("C   Z"), TEXT("çömbəlmə, uzanma") }, { TEXT("Q   E"), TEXT("əyilmə") }, { TEXT("Boşluq"), TEXT("tullanma") },
+			{ TEXT("W A S D"), TEXT("hərəkət") }, { TEXT("Shift"), TEXT("qaçış, nişanda nəfəs tutma") }, { TEXT("Alt   Ctrl"), TEXT("saxla: səssiz addım, çömbəlmə") }, { TEXT("C   Z"), TEXT("çömbəlmə, uzanma") }, { TEXT("qaçarkən C   Z"), TEXT("sürüşmə, yerə atılma") }, { TEXT("Boşluq"), TEXT("tullanma, aşma, dırmanma") }, { TEXT("Q   E"), TEXT("əyilmə") },
 			{ TEXT("Sol / sağ düymə"), TEXT("atəş, nişan") }, { TEXT("R   X"), TEXT("daraq, atəş rejimi") }, { TEXT("1   2"), TEXT("silahlar") }, { TEXT("G   3"), TEXT("qumbara, tüstü") }, { TEXT("4   B"), TEXT("yük qoy, partlat") }, { TEXT("L   təkər"), TEXT("məsafəölçən, nişanda sıfırlama") },
 			{ TEXT("J   K"), TEXT("istilik kamerası, gecə görmə") }, { TEXT("U"), TEXT("lazer: görünən, infraqırmızı") }, { TEXT("V"), TEXT("dron: burax, bax, qayıt") }, { TEXT("M   N"), TEXT("taktiki xəritə, topçu atəşi") }, { TEXT("H   F"), TEXT("yara sarı, istifadə et") }, { TEXT("F5   F6"), TEXT("dəstə: arxamca, mövqe tut") }, { TEXT("F7   F8"), TEXT("dəstə: ora get, ora basdır") }, { TEXT("F9"), TEXT("dəstə: atəş icazəsi") }, { TEXT("F1   F3   Esc"), TEXT("kömək, FPS, fasilə") },
 			{ TEXT("T"), TEXT("onlayn: mikrofonla danış") }, { TEXT("Enter   Y"), TEXT("onlayn: hamıya, komandaya yaz") }, { TEXT("Tab"), TEXT("onlayn: oyunçular və hesab") }

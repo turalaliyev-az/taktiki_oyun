@@ -145,6 +145,8 @@ Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə i
 - Əlavə hərəkətlər: [Universal Animation Library](https://opengameart.org/content/universal-animation-library) və [2](https://opengameart.org/content/universal-animation-library-2), Quaternius (CC0)
 - Atəş səsləri: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (CC0)
 - Addım və dəymə səsləri: [addımlar](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), [metal və taxta](https://opengameart.org/content/100-cc0-metal-and-wood-sfx), [sınma və düşmə](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) (CC0)
+- Şuşa xəritəsi, küknarlar, kollar, qayalar, daş divarlar: Poly Haven (CC0), siyahı `unreal/xam/ph2.py` və `unreal/xam/tebiet.py` fayllarındadır
+- İnternet otağının kanalı: [cloudflared](https://github.com/cloudflare/cloudflared) (Apache 2.0), paketin içində gedir
 - M4A1, AKM, M110, AWM, yük maşını: bu layihədə Blender skriptləri ilə qurulub (`xam/skript`)
 
 ## Unreal Engine
@@ -157,19 +159,20 @@ Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə i
 
 **Oyunu başlatmaq:** proqramlar menyusunda "Taktiki Oyun" və ya `./unreal/basla.sh`. Bu, hazır paketdir (`unreal/paket/Linux`), Unreal redaktoru lazım deyil. Kod dəyişəndən sonra paket `unreal/paketle.sh` ilə yenilənir (3-4 dəqiqə). Jurnal: `unreal/paket/Linux/Taktiki/Saved/Logs/Taktiki.log`.
 
-**Dosta vermək üçün:** `unreal/buraxilis/Linux` qovluğunu bütöv köçürün (1.1 GB) və orada `Taktiki.sh`-i işə salın. Bu variant jurnal yazmır, `unreal/paketle.sh Shipping` ilə yenilənir. Hazırda yalnız Linux üçündür.
+**Dosta vermək üçün:** `unreal/buraxilis/Taktiki-Linux.tar.gz` arxivini göndərin. İçində oyun, kanal proqramı və qısa təlimat (`OXU.txt`) var. Arxiv iki əmrlə yenilənir: `unreal/paketle.sh Shipping`, sonra `unreal/dosta.sh`. Bu variant jurnal yazmır və yalnız Linux üçündür.
 
-İlk açılışda qrafika özü qurulur: tam ekran, "Yüksək" keyfiyyət, daxili ayırdetmə 77%. RTX 4050 noutbukda hazır paketin 1920×1080-də ölçülən orta kadr sürəti (35 saniyəlik döyüş, ən uzun kadr 31 ms):
+İlk açılışda qrafika özü qurulur: tam ekran, "Yüksək" keyfiyyət, daxili ayırdetmə 77%. RTX 4050 noutbukda hazır paketin 1920×1080-də ölçülən orta kadr sürəti (35 saniyəlik döyüş, ən uzun kadr 23 ms, 1 yanvar 2027-də yeni təbiətlə ölçülüb; komanda döyüşü sətri köhnə ölçmədir):
 
 | Yer | Yüksək | Ən yüksək |
 |---|---|---|
-| Karvan | 92 FPS | 64 FPS |
-| Şimşək | 97 FPS | 69 FPS |
-| Qala (yağış) | 105 FPS | 68 FPS |
-| Girov (gecə, gecə görmə ilə) | 92 FPS | ölçülməyib |
+| Şuşa | 96 FPS | ölçülməyib |
+| Karvan | 76 FPS | ölçülməyib |
+| Şimşək | 90 FPS | ölçülməyib |
+| Qala (yağış) | 102 FPS | ölçülməyib |
+| Girov (gecə, gecə görmə ilə) | 85 FPS | ölçülməyib |
 | Kənd, 12 nəfərlik komanda döyüşü | 106 FPS | 73 FPS |
 
-Altı əməliyyat, üç xəritə (Baza, Kənd, Körpü):
+Yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, Şuşa):
 
 | Əməliyyat | Yer, vaxt | Vəzifə |
 |---|---|---|
@@ -179,12 +182,14 @@ Altı əməliyyat, üç xəritə (Baza, Kənd, Körpü):
 | Ovçu | Körpü, gündüz | uzaqdan komandiri vur |
 | Qala | Kənd, yağış | dörd dalğanı dəf et |
 | Şimşək | Baza, qürub | bazaya hücum, anbarları partlat |
+| Şuşa | Şuşa, dumanlı səhər | Vətən müharibəsi, 2020: qayaya dırmaş, səngərləri keç, sursat və yanacağı partlat, meydanda üç dalğanı dəf et, bayrağı qaldır |
 
 Onlayn oyun (əsas menyu → Onlayn oyun):
 
-- **Birgə əməliyyat** (2-4 oyunçu): altı əməliyyatın hamısı, həlak olan 20 saniyədən sonra qayıdır.
-- **Komanda döyüşü** (2-12 oyunçu): üç meydan, 40 xal və ya 12 dəqiqə. Boş yerləri kompüter döyüşçüləri doldurur.
-- Eyni şəbəkədə otaq siyahıda özü görünür. Başqa yerdən qoşulmaq üçün otaq açanın routerində UDP 7777 portu açılmalı və ünvan əl ilə yazılmalıdır.
+- **Birgə əməliyyat** (2-4 oyunçu): yeddi əməliyyatın hamısı, həlak olan 20 saniyədən sonra qayıdır.
+- **Komanda döyüşü** (2-12 oyunçu): dörd meydan, 40 xal və ya 12 dəqiqə. Boş yerləri kompüter döyüşçüləri doldurur.
+- **İnternetdən, kodla:** otaq açan "Kod al" basır, çıxan kodu dostuna göndərir, dostu onu "Kodla və ya ünvanla qoşul" sahəsinə yazır. Routerdə heç nə açmaq lazım deyil. Kod oyun açıq olduğu müddətdə işləyir, fasilə menyusunda da görünür.
+- Eyni şəbəkədə otaq siyahıda özü görünür, kod lazım deyil.
 - Hər iki kompüterdə oyunun eyni yığımı olmalıdır.
 - Firewall işləyirsə: `sudo ufw allow 7777/udp` və `sudo ufw allow 47777/udp`.
 
@@ -195,12 +200,16 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/yig.sh` | C++ kodunu yığır |
 | `unreal/paketle.sh [Shipping]` | Mühərriksiz açılan müstəqil oyun hazırlayır: `unreal/paket/Linux`, `Shipping` ilə `unreal/buraxilis/Linux` |
 | `unreal/fps.sh <saniyə> "<ssenari> <keyfiyyət 0-3> <daxili %>" ...` | Paketin kadr sürətini pəncərəsiz ölçür |
-| `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,silah,esger,beden,ses,plan,xerite` |
-| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez plan menyu vitrin dronatesi axin`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
+| `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,tebiet,bayraq,silah,esger,beden,ses,plan,xerite`. Bir xəritə üçün: `xerite -Xerite=Susa` |
+| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez yol plan menyu vitrin dronatesi hereket axin`. `yol` nöqtələr arasında yolun açıq olduğunu yoxlayır: `"-Yol=x,z;x,z"`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
 | `unreal/ardicil.sh "<mərhələlər\|yox>" "<sınaq> <saniyə> [açarlar]" ...` | Bir neçə yoxlama arxa planda ardıcıl. Yekun: `unreal/log/ardicil.log`. Dayandırmaq: `systemctl --user stop sinaq` |
 | `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. Yekun: `unreal/log/paralel.log` |
+| `unreal/internet.sh <saniyə> <ssenari> <1\|2> [-KanalRele]` | İnternet otağının sınağı: biri kod alır, o biri kodla qoşulur. `-KanalRele` birbaşa yolu bağlayır, `YERLI=29990` Cloudflare olmadan yoxlayır, `PAKET=1` hazır paketi yoxlayır. Cloudflare bir ünvandan qısa müddətdə çox otaq açmağa icazə vermir, ona görə arada 15 dəqiqə gözləyin |
+| `unreal/dosta.sh` | Dosta göndəriləcək arxivi hazırlayır: `unreal/buraxilis/Taktiki-Linux.tar.gz` |
 | `unreal/cut_arxa.sh <saniyə> <ssenari> <1\|2>` | Şəbəkə yoxlaması: iki proqram, biri otaq açır, o biri qoşulur. Nəticə: `unreal/cut_bax.sh`. `PAKET=1` ilə hazır paket yoxlanır |
+
+Xəritə dəyişəndən sonra `yol` sınağı ilə qapıların və cığırların açıq qaldığını yoxlayın (`-YolXerite` nöqtənin ətrafını çəkir). Yol şəbəkəsinin dəqiqliyi `DefaultEngine.ini`-də `NavMeshResolutionParams` ilə verilir, köhnə `CellSize` açarını mühərrik oxumur. Hava şəkilləri yenilənəndə: `EN=3640 HUND=2048 unreal/sina.sh plan 16 -Ssenari=susa` (Kənd üçün `qala`, Körpü üçün `karvan`, Baza üçün `simsek`), sonra `unreal/hazirla.sh plan`.
 
 `axin` sınağı oyunu əsl oyunçu kimi keçir: menyuda düymələri siçanla basır, hər əməliyyatı açır, yeriyir, fasilə edir, menyuya qayıdır, otaq açır. Paket dosta verilməmişdən və ya GitHub-a göndərilməmişdən əvvəl hazır oyunda da işə salınmalıdır: `./unreal/basla.sh -RenderOffscreen -windowed -Sinaq=axin -unattended -stdout -FullStdOutLogOutput`, sonda `AXIN NƏTİCƏ: YAXŞI` yazılmalıdır.
 
@@ -208,7 +217,18 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 
 Yoxlamalar pəncərəsiz işləyir, ekrana heç nə çıxmır. Görmək üçün `sina.sh`-ə `-Pencere`, kadr sürətini təmiz ölçmək üçün `-Sekilsiz` əlavə edin.
 
-Düymələr: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), C çömbəlmək, Z uzanmaq, Q/E əyilmək, Boşluq tullanmaq, sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
+Hərəkət: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), Alt (saxla) səssiz addım, C çömbəlmək, Ctrl (saxla) çömbəlmək, Z uzanmaq, Q/E əyilmək, Boşluq tullanmaq. Maneənin qabağında Boşluq onun üstündən aşır və ya üstünə dırmaşır. Qaçarkən C yerlə sürüşmək, qaçarkən Z özünü yerə atmaqdır.
+
+Qalan düymələr: sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
+
+### İnternet otağı necə işləyir (`Kanal.cpp`)
+
+1. "Kod al" basanda oyun `cloudflared` proqramını başladır. O, Cloudflare-in pulsuz xidmətində təsadüfi adlı ünvan açır. Kod həmin adın özüdür, hesab lazım deyil.
+2. Dostun oyunu bu koda şifrəli (TLS) qoşulur və iki kompüter öz internet ünvanlarını bir-birinə verir.
+3. Hər ikisi eyni anda bir-birinə paket göndərir, routerlər yolu açır və oyun birbaşa (UDP) gedir. Bu alınmasa, oyun Cloudflare kanalından keçir: gecikmə artır (ölçülən təxminən 170 ms), amma oynamaq olur.
+4. Oyun bağlananda ünvan itir, növbəti dəfə kod başqa olur.
+
+Kodu bilən hər kəs otağa girə bilər, ona görə onu yalnız dostunuza göndərin. Birbaşa bağlantıda iki kompüter bir-birinin internet ünvanını görür. Pulsuz xidmətə Cloudflare zəmanət vermir: kod alınmasa, 10-15 dəqiqə gözləmək lazımdır.
 
 ### Kəşfiyyat və dəstək vasitələri (Unreal)
 
@@ -218,7 +238,7 @@ Düymələr: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), C çömb
 | U | lazer nişangah | birinci basış qırmızı lazer, gecə ikinci basış infraqırmızı lazer (yalnız gecə cihazı ilə görünür), sonra sönür. Gecə lazeri yandıranı düşmən daha asan görür |
 | V | dron | birinci basış buraxır, sonrakılar dronla öz gözün arasında keçirir. Dron havada asılı qalır |
 | M | taktiki xəritə | sol düymə dəstəni göndərir, sağ düymə öz nişanını qoyur, N kursorun yerinə topçu çağırır |
-| N | topçu atəşi | 155 mm, 6 mərmi. Birinci N hədəfi göstərir, 5 saniyə içində ikinci N təsdiqləyir. Yaxında (50 m) özününkülər varsa, atəş açılmır. Yalnız Karvan, Qala və Şimşək əməliyyatlarında |
+| N | topçu atəşi | 155 mm, 6 mərmi. Birinci N hədəfi göstərir, 5 saniyə içində ikinci N təsdiqləyir. Yaxında (50 m) özününkülər varsa, atəş açılmır. Yalnız Karvan, Qala, Şimşək və Şuşa əməliyyatlarında |
 
 Dronu idarə etmək: W A S D uçuş, Boşluq və Ctrl hündürlük, Shift sürətli, siçan baxış, təkər yaxınlaşdırma, sol düymə qumbara (sarı dairə düşəcəyi yeri göstərir), J istilik, N baxdığı yerə topçu, G geri qaytarır.
 

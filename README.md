@@ -6,16 +6,17 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 
 | | |
 |---|---|
+| ![Əsas menyu: Şuşa meydanı](sekil/menyu.jpg) | ![Şuşa, Cıdır düzü](sekil/susa.jpg) |
 | ![Sükut, gecə görmə cihazı ilə](sekil/sukut.jpg) | ![Karvan, dumanlı səhər](sekil/karvan.jpg) |
 | ![Ovçu, uzaq atış](sekil/ovcu.jpg) | ![Qala, yağışda müdafiə](sekil/qala.jpg) |
 | ![Girov, istilik kamerası tüstünün arxasını göstərir](sekil/termal.jpg) | ![Girov, dronun istilik kamerası](sekil/dron.jpg) |
 
 ## İçində nə var
 
-- Altı əməliyyat, üç xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə və bazaya hücum
+- Yeddi əməliyyat, dörd xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə, bazaya hücum və Şuşanın azad edilməsi (Vətən müharibəsi, 2020)
 - Gecə görmə cihazı, istilik kamerası, görünən və infraqırmızı lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər
 - Kəşfiyyat dronu (istilik kamerası, düşmən işarələmə, qumbara), taktiki xəritə, 155 mm topçu atəşi
-- Onlayn: 2-4 nəfərlik birgə əməliyyat və 2-12 nəfərlik komanda döyüşü, səsli danışıq, yazışma
+- Onlayn: 2-4 nəfərlik birgə əməliyyat və 2-12 nəfərlik komanda döyüşü, səsli danışıq, yazışma. İnternetdən kodla qoşulmaq olur, routerdə port açmaq lazım deyil
 
 | Qovluq | Nədir |
 |---|---|
@@ -49,4 +50,5 @@ Oyunun öz kodu üçün açıq lisenziya hələ seçilməyib. Xarici materiallar
 - Əsgər modelləri və hərəkətlər: Microsoft Rocketbox, [MIT](lisenziya/Microsoft-Rocketbox-MIT.txt)
 - Şrift: Inter, [SIL OFL 1.1](lisenziya/Inter-OFL.txt)
 - `cpp/godot-cpp`: [MIT](cpp/godot-cpp/LICENSE.md)
+- İnternet otağının kanalı: cloudflared, [Apache 2.0](lisenziya/cloudflared-Apache-2.0.txt)
 - Tekstura, bitki və səma (Poly Haven), əlavə hərəkətlər (Quaternius), səslər (The Free Firearm Sound Library, OpenGameArt): CC0. Mənbələr [OXU.md](OXU.md) faylında sadalanıb.

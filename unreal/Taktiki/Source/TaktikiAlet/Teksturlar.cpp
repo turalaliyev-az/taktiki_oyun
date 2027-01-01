@@ -42,6 +42,13 @@ UTexture2D *Yaz(const FString &Ad, const FImage &I, ENov Nov, int32 Maks, bool b
 	return T;
 }
 bool Al(const FString &Fayl, const FString &Ad, ENov Nov, int32 Maks = 2048, bool bAlfa = false) {
+	static const TArray<FString> Yalniz = [] { // -Yalniz=ad1,ad2: bütün teksturaları yox, yalnız bunları götür
+		FString L;
+		TArray<FString> A;
+		if (FParse::Value(FCommandLine::Get(), TEXT("Yalniz="), L, false)) L.ParseIntoArray(A, TEXT(","));
+		return A;
+	}();
+	if (Yalniz.Num() && !Yalniz.ContainsByPredicate([&](const FString &X) { return Ad.StartsWith(X); })) return true;
 	FImage I;
 	FString Y = Menbe / Fayl;
 	if (!FPaths::FileExists(Y)) Y = FPaths::ProjectDir() / TEXT("../xam/tex") / FPaths::GetCleanFilename(Fayl); // Unreal üçün əlavə götürülənlər
@@ -96,13 +103,17 @@ UTexture2D *Tekstur(const FString &Ad) {
 }
 
 void Teksturlar() {
-	for (const TCHAR *A : { TEXT("brick_wall_006"), TEXT("concrete_wall_004"), TEXT("concrete_wall_006"), TEXT("concrete_floor_02"), TEXT("old_planks_02"), TEXT("green_metal_rust"), TEXT("corrugated_iron_02"), TEXT("container_side"), TEXT("hessian_230"), TEXT("worn_corrugated_iron"), TEXT("dirt_floor"), TEXT("forrest_ground_01"), TEXT("grass_path_2"), TEXT("gravel_road"), TEXT("cliff_side"), TEXT("old_stone_wall"), TEXT("painted_plaster_wall"), TEXT("damaged_plaster") }) {
+	for (const TCHAR *A : { TEXT("brick_wall_006"), TEXT("concrete_wall_004"), TEXT("concrete_wall_006"), TEXT("concrete_floor_02"), TEXT("old_planks_02"), TEXT("green_metal_rust"), TEXT("corrugated_iron_02"), TEXT("container_side"), TEXT("hessian_230"), TEXT("worn_corrugated_iron"), TEXT("dirt_floor"), TEXT("forrest_ground_01"), TEXT("grass_path_2"), TEXT("gravel_road"), TEXT("cliff_side"), TEXT("old_stone_wall"), TEXT("painted_plaster_wall"), TEXT("damaged_plaster"),
+				 // Şuşa və təbiət (xam/ph2.py yükləyir)
+				 TEXT("cobblestone_floor_04"), TEXT("castle_wall_slates"), TEXT("rustic_stone_wall"), TEXT("white_sandstone_bricks_03"), TEXT("clay_roof_tiles_03"), TEXT("leaves_forest_ground"), TEXT("marble_cliff_05"), TEXT("rocky_trail"), TEXT("castle_brick_07"), TEXT("sandstone_blocks_08"), TEXT("medieval_blocks_05"), TEXT("bark_brown_02"),
+				 TEXT("qaya0"), TEXT("qaya1"), TEXT("qaya2"), TEXT("qaya3"), TEXT("dasb"), TEXT("kutuk2"), TEXT("cirpi"), TEXT("kuknar_g") }) {
 		const FString Y = FString(TEXT("model/tex/")) + A;
 		Al(Y + TEXT("_diff.jpg"), FString(A) + TEXT("_d"), ENov::Reng);
 		Al(Y + TEXT("_nor.jpg"), FString(A) + TEXT("_n"), ENov::Normal);
 		Al(Y + TEXT("_arm.jpg"), FString(A) + TEXT("_a"), ENov::Xetti, 1024);
 	}
-	for (int32 I = 0; I < 3; I++) Al(FString::Printf(TEXT("model/tex/budaq%d.png"), I), FString::Printf(TEXT("budaq%d"), I), ENov::Reng, 1024, true);
+	Al(TEXT("model/tex/kuknar_t.png"), TEXT("kuknar_t"), ENov::Reng, 2048, true);
+	Al(TEXT("model/tex/kolb.png"), TEXT("kolb"), ENov::Reng, 1024, true);
 	// əsgər: d dost, e düşmən geyimi
 	for (const TCHAR *M : { TEXT("m01"), TEXT("m03"), TEXT("m04") }) {
 		const FString Y = FString(TEXT("model/esger/")) + M;
@@ -150,7 +161,7 @@ void Teksturlar() {
 /// Xəritələrin hava şəkli (`-Sinaq=plan` çəkir): təlimat ekranında göstərilir
 void Planlar() {
 	const FString Q = FPaths::ProjectSavedDir() / TEXT("Sinaq/");
-	for (const TCHAR *A : { TEXT("Baza"), TEXT("Kend"), TEXT("Korpu") }) {
+	for (const TCHAR *A : { TEXT("Baza"), TEXT("Kend"), TEXT("Korpu"), TEXT("Susa") }) {
 		FImage I;
 		const FString F = FString::Printf(TEXT("%splan_%s.png"), *Q, A);
 		if (!FPaths::FileExists(F) || !FImageUtils::LoadImage(*F, I)) continue;
@@ -162,7 +173,14 @@ void Planlar() {
 			for (int32 Y = 0; Y < N; Y++) FMemory::Memcpy(&K.AsBGRA8()[int64(Y) * N], &I.AsBGRA8()[int64(Y + (I.SizeY - N) / 2) * I.SizeX + (I.SizeX - N) / 2], N * 4);
 			I = MoveTemp(K);
 		}
+		I.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		FImage Y; // saat əqrəbi istiqamətində çevrilmiş nüsxə: şimal sağda
+		Y.Init(I.SizeY, I.SizeX, ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		const int32 W = I.SizeX, H = I.SizeY;
+		for (int32 R = 0; R < H; R++)
+			for (int32 C = 0; C < W; C++) Y.AsBGRA8()[int64(C) * H + (H - 1 - R)] = I.AsBGRA8()[int64(R) * W + C];
 		Yaz(FString(TEXT("plan_")) + A, I, ENov::Reng, 2048);
+		Yaz(FString(TEXT("plan_")) + A + TEXT("_yan"), Y, ENov::Reng, 2048);
 	}
 }
 } // namespace Hazirliq

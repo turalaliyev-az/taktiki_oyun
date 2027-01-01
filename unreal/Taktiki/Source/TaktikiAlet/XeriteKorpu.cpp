@@ -56,7 +56,7 @@ double OEhtimal(double X, double Z, int32 Nov) {
 	switch (Nov) {
 		case 0:
 			if (D < 25 || Y < 6 || P < 9 || Sn < 11 || FVector2D(X + 66, Z + 14).Size() < 6 || FVector2D(X + 104, Z - 18).Size() < 6) return 0;
-			if (T > 0 && T < 1 && Yn < 5 && Yer(X, Z) + 13 > FMath::Lerp(ZirveY(), 1.0, T)) return 0;
+			if (T > 0 && T < 1 && Yn < 9 && Yer(X, Z) + 18 > FMath::Lerp(ZirveY(), 1.0, T)) return 0;
 			return Mese(X, Z) * (X < 0 && X > -110 && FMath::Abs(Z + 20) < 60 ? .55 : .95) * FMath::GetMappedRangeValueClamped(FVector2D(120, 260), FVector2D(1, .55), FVector2D(X, Z + 40).Size());
 		case 1:
 			if (D < 19 || Y < 1.6 || P < 2 || Sn < 3.5 || (T > 0 && T < .12 && Yn < 2)) return 0;
@@ -146,40 +146,6 @@ struct FKorpu : FQur {
 		L(39, 2.6, -52.5, FVector(0, -1, 0), 8, 76, Otaq, false, 60);
 		L(50.5, 2.5, -66.2, FVector(0, -1, 0), 9, 76, Otaq, false, 65);
 	}
-	/// Dağılmış daş ev: divarların qalığı
-	void Xaraba(double X, double Z, double En, double Der, int32 Tx, double Yaw) {
-		FRandomStream R(Tx);
-		FMeshQur Q;
-		auto Dv = [&](FVector2D A, FVector2D B) {
-			const double U = (B - A).Size();
-			double H = R.FRandRange(1.2f, 2.6f);
-			const bool bX = FMath::Abs(B.X - A.X) > FMath::Abs(B.Y - A.Y);
-			TArray<double> Hd; // divarın sınıq üst xətti
-			for (double a = 0; a <= U + .5; a += .5) Hd.Add(H = FMath::Clamp(H + R.FRandRange(-.5f, .46f), .3, 2.7));
-			for (double Y = -.4; Y < 2.7;) { // daş cərgələri
-				const double Sh = R.FRandRange(.20f, .32f);
-				for (double a = R.FRandRange(-.3f, 0.f); a < U;) {
-					const double Sw = R.FRandRange(.32f, .68f), A0 = FMath::Max(a, 0.0), A1 = FMath::Min(a + Sw, U), Or = (A0 + A1) * .5;
-					a += Sw;
-					if (A1 - A0 < .08 || Y + Sh * .4 > FMath::Lerp(Hd[int32(Or / .5)], Hd[int32(Or / .5) + 1], FMath::Frac(Or / .5))) continue;
-					const FVector2D P = A + (B - A) * (Or / U);
-					const double Ql = .46 + R.FRandRange(-.035f, .035f), Lx = A1 - A0 + .012;
-					Q3(Q, P.X, Y + Sh * .5, P.Y, bX ? Lx : Ql, Sh + .012, bX ? Ql : Lx, TEXT("das"), 2.2);
-				}
-				Y += Sh;
-			}
-		};
-		Dv({ 0, 0 }, { En, 0 }), Dv({ 0, 0 }, { 0, Der }), Dv({ En, 0 }, { En, Der * .7 }), Dv({ 0, Der }, { En * .35, Der }), Dv({ En * .62, Der }, { En, Der }), Dv({ En * .55, 0 }, { En * .55, Der * .5 });
-		for (int32 I = 0; I < 26; I++) { // uçqun
-			const double S = R.FRandRange(.18f, .5f);
-			Q.Qutu(GV(R.FRandRange(-.8f, float(En) + .8f), S * .2, R.FRandRange(-.8f, float(Der) + .8f)), GV(S, S * .7, S * .8), TEXT("das"), 3, FQuat(FRotator(R.FRandRange(-25, 25), R.FRandRange(0, 360), R.FRandRange(-25, 25))));
-		}
-		for (int32 I = 0; I < 4; I++) Q.Tir(GV(R.FRandRange(0, float(En)), .2, R.FRandRange(0, float(Der))), GV(R.FRandRange(0, float(En)), R.FRandRange(.5f, 2.2f), R.FRandRange(0, float(Der))), 14, TEXT("agac"));
-		Qoy(M(FString::Printf(TEXT("xaraba_%d"), Tx), Q), GV(X, Yer(X + En * .5, Z + Der * .5) - .05, Z), Yaw, TEXT("Xaraba"));
-	}
-	void Das(double X, double Z, double B, FRandomStream &R, double Bat = .25) {
-		Qaya.Add(FTransform(FRotator(R.FRandRange(-16, 16), R.FRandRange(0, 360), R.FRandRange(-16, 16)), GV(X, Yer(X, Z) - Bat * B, Z), FVector(B * R.FRandRange(.85f, 1.2f), B * R.FRandRange(.85f, 1.2f), B * R.FRandRange(.8f, 1.15f))));
-	}
 	void Daslar() {
 		FRandomStream R(303);
 		for (const FVector &A : { FVector(-178, 158, 1.1), FVector(-205, 172, 1.6) }) Das(A.X, A.Y, A.Z, R);
@@ -212,6 +178,7 @@ void KorpuQur(FQur &Q) {
 	K.W = Q.W;
 	K.XrAd = Q.XrAd;
 	K.Yerler();
+	K.Daglar(720, 23);
 	K.Su();
 	Q.SuY = SU_Y;
 	ASesDovr *Cs = K.W->SpawnActor<ASesDovr>(GV(0, SU_Y, -40), FRotator::ZeroRotator);

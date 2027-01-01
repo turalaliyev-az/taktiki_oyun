@@ -40,6 +40,7 @@ void ATaktikiOyun::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLife
 	DOREPLIFETIME(ATaktikiOyun, Masinlar);
 	DOREPLIFETIME(ATaktikiOyun, Sened);
 	DOREPLIFETIME(ATaktikiOyun, Anbarlar);
+	DOREPLIFETIME(ATaktikiOyun, Direk);
 }
 void ATaktikiOyun::BeginPlay() {
 	Super::BeginPlay();
@@ -123,7 +124,7 @@ void ATaktikiOyun::Techizat() {
 	}
 	O->CihazQoy(S->Gun == EGun::Gece);
 	if (Vaxt < 3) MesajY(this, FString(TEXT("V dron, J istilik kamerası, U lazer, M xəritə")) + (S->Topcu ? TEXT(", N topçu atəşi") : TEXT("")) + (S->Gun == EGun::Gece ? TEXT(", K gecə cihazı") : TEXT("")), TEXT("Avadanlıq"));
-	if (FString Sn; FParse::Value(FCommandLine::Get(), TEXT("Sinaq="), Sn)) O->Sn.bVar = Sn != TEXT("giris") && Sn != TEXT("axin") && Sn != TEXT("cihaz") && Sn != TEXT("dronatesi");
+	if (FString Sn; FParse::Value(FCommandLine::Get(), TEXT("Sinaq="), Sn)) O->Sn.bVar = Sn != TEXT("giris") && Sn != TEXT("axin") && Sn != TEXT("cihaz") && Sn != TEXT("dronatesi") && Sn != TEXT("hereket");
 }
 int32 ATaktikiOyun::Terefim() const {
 	if (O) return O->Teref;
@@ -480,7 +481,7 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 		if (Kod == L[I].Kod) S = &L[SNo = I];
 	for (int32 I = 0; I < Ssenariler::Meydanlar().Num(); I++)
 		if (Kod == Ssenariler::Meydanlar()[I].Kod) S = &Ssenariler::Meydanlar()[I], SNo = 100 + I, Rejim = KOMANDA;
-	if (!S && bSinaq && Sn != TEXT("axin")) S = &L[0];
+	if (!S && bSinaq && Sn != TEXT("axin") && Sn != TEXT("menyu")) S = &L[0], Kod = S->Kod;
 	if (S && Kod == S->Kod && (!W->GetMapName().EndsWith(S->Xerite) || (Rejim != TEK && GetNetMode() == NM_Standalone))) { // ssenarinin öz xəritəsi açılsın
 		UGameplayStatics::OpenLevel(this, FName(*(FString(TEXT("/Game/Xerite/")) + S->Xerite)), true, (Rejim == TEK ? FString() : FString::Printf(TEXT("listen?Rejim=%d?"), int32(Rejim))) + TEXT("Ssenari=") + Kod);
 		S = nullptr;
@@ -489,6 +490,11 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 	}
 	if (!S || Sn == TEXT("menyu")) {
 		S = nullptr;
+		if (!W->GetMapName().EndsWith(TEXT("Susa"))) { // menyunun fonu Şuşadır
+			Hal = MENYU;
+			UGameplayStatics::OpenLevel(this, TEXT("/Game/Xerite/Susa"), true, TEXT("Menyu"));
+			return;
+		}
 		MenyuQur();
 	} else {
 		Qur();
@@ -499,14 +505,24 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 	}
 }
 
-/// Əsas menyu: qürubda baza, qarovul gəzir, kamera yavaş süzülür
+/// Əsas menyu: azad Şuşa, meydanda bayraq, bizim əsgərlər gəzir, kamera yavaş süzülür
 void ATaktikiOyun::MenyuQur() {
 	Hal = MENYU;
 	AEsger::bKor = true;
-	if (AMuhit *M = AMuhit::Al(GetWorld())) M->Qur(EGun::Qurub);
-	for (const FDusmenT &D : Ssenariler::Hami()[0].Dusmenler) DusmenQoy(D);
+	if (AMuhit *M = AMuhit::Al(GetWorld())) M->Qur(EGun::Gunduz);
+	GetWorld()->SpawnActor<ABayraq>(YerTap(6, -65), FRotator::ZeroRotator)->Hazir();
+	const TArray<FVector2D> Yl[] = { { { -8, -58 }, { 9, -56 }, { 12, -70 }, { -6, -74 } }, { { 3, -80 }, { 2, -50 }, { -4, -62 } }, { { 20, 28 }, { 5, 24 }, { 2, 2 }, { 12, 14 } }, { { -2, 30 }, { -18, 32 }, { -30, 30 } }, { { 10, -60 } }, { { 1.5, -68 } } };
+	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Yl)); I++) {
+		FEsgerQur Q;
+		Q.Teref = 0, Q.bBot = true, Q.Model = Q.Sira = Nomre++, Q.Silah = I % 3 == 1 ? TEXT("M4A1") : TEXT("HK416");
+		for (const FVector2D &V : Yl[I]) Q.Marsrut.Add(YerTap(V.X, V.Y));
+		Q.bSabit = Q.Marsrut.Num() < 2;
+		const FVector P = Q.Marsrut[0];
+		if (Q.bSabit) Q.Marsrut.Reset();
+		AEsger::Yarat(GetWorld(), P, I * 65, Q);
+	}
 	MenyuKam = GetWorld()->SpawnActor<ACameraActor>();
-	MenyuKam->GetCameraComponent()->SetFieldOfView(62);
+	MenyuKam->GetCameraComponent()->SetFieldOfView(66);
 	MenyuKam->GetCameraComponent()->bConstrainAspectRatio = false;
 	if (APlayerController *C = GetWorld()->GetFirstPlayerController()) C->SetViewTarget(MenyuKam);
 	if (UTaktikiGi *G = GetGameInstance<UTaktikiGi>()) G->Ac(G->Bildiris.IsEmpty() ? EMenyu::ANA : EMenyu::ONLAYN);
@@ -575,6 +591,8 @@ void ATaktikiOyun::Qur() {
 			AAnbar *A = W->SpawnActor<AAnbar>(Y, R, P);
 			A->Qur(X.Nov == FObyektT::CEN);
 			Anbarlar.Add(A);
+		} else if (X.Nov == FObyektT::BAYRAQ) {
+			Direk = W->SpawnActor<ABayraq>(Y, R, P);
 		} else {
 			W->SpawnActor<AEsyaEl>(Y, R, P)->Qur(X.Nov == FObyektT::SENED);
 		}
@@ -608,6 +626,9 @@ FVector ATaktikiOyun::HedefYeri(int32 I) const {
 		case EHedef::KARVAN:
 			for (const AMasin *M : Masinlar)
 				if (M && !M->Zererli()) return M->GetActorLocation() + FVector(0, 0, 300);
+			break;
+		case EHedef::BAYRAQ:
+			if (Direk) return Direk->GetActorLocation() + FVector(0, 0, 130);
 			break;
 		default: break;
 	}
@@ -682,11 +703,25 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 			}
 		Mesaj(this, TEXT("Karvan yolda görünür: üç maşın"));
 	}
-	// dalğalar
-	if (S->Dalgalar.Num() && Dalga < S->Dalgalar.Num()) {
-		if (Dalga == 0 || Dusmen <= 1) {
+	// dalğalar: yalnız müdafiə vəzifəsi başlayandan sonra
+	bool bMudafie = false, bSon = true;
+	for (const FHedefT &H : S->Hedefler) bMudafie |= H.Nov == EHedef::MUDAFIE && H.Merhele == Merhele, bSon &= H.Merhele <= Merhele;
+	// əks-hücumda hamı meydana gəlir. Yerindən tərpənməyən (qüllə, atəş nöqtəsi) və bizi görməyən düşmən dalğanı gözlətmir
+	int32 Hucumda = Dusmen;
+	if (bMudafie && Dalga > 0) {
+		const FVector Mr = YerTap(S->Merkez.X, S->Merkez.Y);
+		for (ACanli *K : ACanli::Hami(GetWorld())) {
+			AEsger *E = Cast<AEsger>(K);
+			if (!E || E->Teref != 1 || !E->Doyuscu()) continue;
+			if (!E->Sabitdir()) E->HucumaKec(Mr);
+			else if (!E->Gorur()) Hucumda--;
+		}
+	}
+	if (bMudafie && Dalga < S->Dalgalar.Num()) {
+		if (Dalga == 0 || Hucumda <= 1) {
 			if ((DalgaT -= Dt) <= 0) {
 				DalgaCagir();
+				Hucumda += S->Dalgalar[Dalga - 1].Say;
 				if (Dalga < S->Dalgalar.Num()) DalgaT = S->Dalgalar[Dalga].Gecikme;
 			}
 		}
@@ -732,12 +767,13 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 					break;
 				}
 				case EHedef::MUDAFIE:
-					X.Say = FMath::Max(Dalga - (Dusmen > 0 ? 1 : 0), 0);
-					b = Dalga >= S->Dalgalar.Num() && Dusmen == 0;
+					X.Say = FMath::Max(Dalga - (Hucumda > 0 ? 1 : 0), 0);
+					b = Dalga >= S->Dalgalar.Num() && Hucumda <= 0;
 					break;
+				case EHedef::BAYRAQ: b = Direk && Direk->Qalxdi(); break;
 				case EHedef::CIX: {
 					const FVector P = HedefYeri(I);
-					if (!bCixNisan) {
+					if (!bCixNisan && bSon) { // aralıq nöqtədə tüstü yerimizi verər
 						bCixNisan = true;
 						if (AEffekt *F = AEffekt::Al(this)) F->Nisan(P / METR - FVector(0, 0, 1.4), FLinearColor(.10f, .62f, .20f), 600);
 					}
@@ -788,7 +824,11 @@ void ATaktikiOyun::Tick(float Dt) {
 	if (!HasAuthority() && !bQurulub) OnRep_Nt();
 	if (Hal == MENYU) {
 		struct FN { FVector A, B, Ba, Bb; };
-		static const FN N[3] = { { { -14, 2.2, 15 }, { -4, 2.6, 13 }, { 6, 2, -20 }, { 0, 2, -24 } }, { { 30, 1.7, -36 }, { 24, 2.2, -42 }, { 0, 2, -24 }, { -10, 2, -20 } }, { { -20, 6.5, -8 }, { -10, 7.5, -6 }, { -26, 2, -24 }, { -20, 2, -50 } } };
+		static const FN N[3] = {
+			{ { 14.8, 3.3, -51.0 }, { 12.8, 3.7, -51.8 }, { -15, 11.8, -79 }, { -17, 12, -80 } },   // meydan: bayraq, məscid
+			{ { -12, 3.2, 43 }, { -8, 4.4, 39.5 }, { 30, 1.4, 62 }, { 36, .6, 62 } },         // sıldırım, dərə, dağlar
+			{ { 22, 1.9, 31 }, { 15, 3.0, 25 }, { -14, 7, -40 }, { -8, 7, -46 } } };        // çəmən və şəhər
+
 		const double Md = 16, U = FMath::Fmod(HalT, Md) / Md, E = U;
 		const FN &X = N[int32(HalT / Md) % 3];
 		const FVector P = FMath::Lerp(X.A, X.B, E), B = FMath::Lerp(X.Ba, X.Bb, E);

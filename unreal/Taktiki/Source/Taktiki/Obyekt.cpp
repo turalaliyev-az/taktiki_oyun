@@ -71,9 +71,10 @@ void AAnbar::Yig() {
 			for (int32 J = 0; J < 3; J++) Qoy(TEXT("celek"), FVector(I * 64 - 64 + J % 2 * 8, J * 64 - 64, 0), I * 40 + J * 77);
 		for (int32 I = 0; I < 2; I++) Qoy(TEXT("celek"), FVector(I * 64 - 30, 0, 89), I * 90);
 	} else { // sursat qutuları
+		const FVector O = Mdl(TEXT("qutu_herbi"))->GetBoundingBox().GetSize(); // bir-birinə söykənmiş üç qat
 		for (int32 K = 0; K < 3; K++)
-			for (int32 I = 0; I < 3 - K; I++)
-				for (int32 J = 0; J < 2; J++) Qoy(TEXT("qutu_herbi"), FVector(J * 100 - 50, (I - (2 - K) * .5) * 118, K * 58), 90 + (I * 7 + J * 5 + K * 3) % 9 - 4);
+			for (int32 I = 0; I < 4 - K; I++)
+				for (int32 J = 0; J < 2; J++) Qoy(TEXT("qutu_herbi"), FVector((J - .5) * (O.X + 6), (I - (3 - K) * .5) * (O.Y + 5), K * (O.Z + .5)), (I * 7 + J * 5 + K * 3) % 5 - 2);
 		for (int32 I = 0; I < 3; I++) Qoy(TEXT("patron_qutusu"), FVector(130, I * 50 - 50, 0), I * 31);
 	}
 }
@@ -260,6 +261,57 @@ void AMasin::Tick(float Dt) {
 	if (DusT > 0 && (DusT -= Dt) <= 0 && Dusdu) {
 		Qab->SetCanEverAffectNavigation(true); // dayanıb: əsgərlər yanından dolanır
 		Dusdu(this);
+	}
+}
+
+// ---------- bayraq ----------
+ABayraq::ABayraq() {
+	PrimaryActorTick.bCanEverTick = true;
+	Direk = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Direk"));
+	RootComponent = Direk;
+	Direk->SetMobility(EComponentMobility::Movable);
+	Direk->SetCollisionProfileName(TEXT("BlockAll"));
+	Direk->SetCanEverAffectNavigation(false);
+	Parca = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Parca"));
+	Parca->SetupAttachment(Direk);
+	Parca->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Parca->SetCanEverAffectNavigation(false);
+	Parca->SetBoundsScale(1.4f);
+	Parca->SetVisibility(false);
+	bReplicates = true;
+	bAlwaysRelevant = true;
+}
+void ABayraq::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const {
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ABayraq, bQalxir);
+}
+void ABayraq::BeginPlay() {
+	Super::BeginPlay();
+	Direk->SetStaticMesh(Mdl(TEXT("bayraq_direk")));
+	Parca->SetStaticMesh(Mdl(TEXT("bayraq")));
+	Parca->SetRelativeLocation(FVector(6, 0, Y));
+}
+void ABayraq::OnRep_Qalx() { Parca->SetVisibility(bQalxir); }
+void ABayraq::Et(AOyuncu *O) {
+	if (bQalxir) return;
+	bQalxir = true;
+	OnRep_Qalx();
+	ATaktikiOyun::Mesaj(this, TEXT("Bayraq qalxır!"));
+}
+void ABayraq::Hazir() {
+	bQalxir = true;
+	Y = HUND;
+	Parca->SetRelativeLocation(FVector(6, 0, Y));
+	OnRep_Qalx();
+}
+void ABayraq::Tick(float Dt) {
+	Super::Tick(Dt);
+	if (!bQalxir || Y >= HUND) return;
+	Y = FMath::Min(Y + (HUND - ALT) / 7 * Dt, HUND); // yeddi saniyəyə dirəyin başına çatır
+	Parca->SetRelativeLocation(FVector(6, 0, Y));
+	if ((SesT -= Dt) < 0) { // kəndir çarxı
+		SesT = .55;
+		Ses::Cal(this, TEXT("toxunma"), GetActorLocation() + FVector(0, 0, 120), 1.2, 4);
 	}
 }
 

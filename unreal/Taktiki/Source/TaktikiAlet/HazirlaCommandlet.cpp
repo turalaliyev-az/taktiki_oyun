@@ -32,12 +32,14 @@ int32 UHazirlaCommandlet::Main(const FString &P) {
 	Et(TEXT("tekstur"), [] { Teksturlar(); });
 	Et(TEXT("material"), [] { Materiallar(); });
 	Et(TEXT("model"), [] { Modeller(); });
+	Et(TEXT("bayraq"), [] { Bayraq(); });
+	Et(TEXT("tebiet"), [] { Tebiet(); });
 	Et(TEXT("silah"), [] { Silahlar(); });
 	Et(TEXT("esger"), [&] { b = Esgerler(); });
 	if (b) Et(TEXT("beden"), [&] { b = BedenFizikasi(); });
 	Et(TEXT("ses"), [] { Sesler(); });
 	Et(TEXT("plan"), [] { Planlar(); });
-	FString Xr = TEXT("Baza,Kend,Korpu");
+	FString Xr = TEXT("Baza,Kend,Korpu,Susa");
 	FParse::Value(*P, TEXT("Xerite="), Xr, false);
 	TArray<FString> Xl;
 	Xr.ParseIntoArray(Xl, TEXT(","));

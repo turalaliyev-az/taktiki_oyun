@@ -30,6 +30,7 @@
 #include "Partlayis.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "Obyekt.h"
 #include "Oyuncu.h"
 #include "Sebeke.h"
@@ -46,7 +47,7 @@ void ASinaq::Basla(const FString &N, ATaktikiOyun *Oy) {
 	Seans++;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("Qovluq="), Qovluq)) Qovluq = FPaths::ProjectSavedDir() / TEXT("Sinaq");
 	FParse::Value(FCommandLine::Get(), TEXT("Muddet="), Muddet);
-	if (G->Oyuncu()) G->Oyuncu()->Sn.bVar = Nov != TEXT("giris") && Nov != TEXT("axin") && Nov != TEXT("cihaz") && Nov != TEXT("dronatesi");
+	if (G->Oyuncu()) G->Oyuncu()->Sn.bVar = Nov != TEXT("giris") && Nov != TEXT("axin") && Nov != TEXT("cihaz") && Nov != TEXT("dronatesi") && Nov != TEXT("hereket");
 	AEsger::bKor = Nov != TEXT("doyus") && Nov != TEXT("dronatesi");
 	if (const auto *Ys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) UE_LOG(LogTaktiki, Display, TEXT("yol şəbəkəsi: %s"), *GetNameSafe(Ys->GetDefaultNavDataInstance()));
 	bOlmez = FParse::Param(FCommandLine::Get(), TEXT("Olmez"));
@@ -80,11 +81,13 @@ void ASinaq::Tick(float Dt) {
 	else if (Nov == TEXT("olum")) Olum(Dt);
 	else if (Nov == TEXT("gez")) Gez(Dt);
 	else if (Nov == TEXT("plan")) Plan();
+	else if (Nov == TEXT("yol")) Yol();
 	else if (Nov == TEXT("menyu")) Menyu();
 	else if (Nov == TEXT("vitrin")) Vitrin();
 	else if (Nov == TEXT("giris")) Giris();
 	else if (Nov == TEXT("cihaz")) Cihazlar(Dt);
 	else if (Nov == TEXT("dronatesi")) DronAtesi();
+	else if (Nov == TEXT("hereket")) Hereketler(Dt);
 	else if (Nov == TEXT("dur")) { // otağı saxlayır, qoşulan oyunçunun sınağına qarışmır
 		for (ACanli *K : ACanli::Hami(GetWorld()))
 			if (K->bOyuncu && K->Sagdir()) K->Beden = FBeden(), K->Beden.bOlmez = true;
@@ -291,6 +294,88 @@ void ASinaq::Giris() {
 	}
 }
 
+void ASinaq::Hereketler(float Dt) {
+	AOyuncu *O = G->Oyuncu();
+	struct FAn { double T; TFunction<void()> F; };
+	static TArray<FAn> A;
+	static FVector Yer, Evvel;
+	static double EnSur = 0, Tes = -1, Dayan = -1, TesB = 0, DayanB = 0, Sicrayis = 0, EvOf = 0, EvD = 0, AsB = -1, AsS = 0;
+	static int32 KadrS = 0;
+	static bool bOlc = false;
+	auto Bas = [this](const FKey &K, bool b) {
+		FViewport *Vp = GetWorld()->GetGameViewport() ? GetWorld()->GetGameViewport()->Viewport : nullptr;
+		GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(Vp, FInputDeviceId::CreateFromInternalId(0), K, b ? IE_Pressed : IE_Released, b ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+	};
+	auto Yox = [this](const TCHAR *Ad, bool b, double Q1, double Q2 = 0) {
+		Pis += !b;
+		UE_LOG(LogTaktiki, Display, TEXT("HƏRƏKƏT %s: %s (%.2f, %.2f)"), Ad, b ? TEXT("yaxşı") : TEXT("SƏHV"), Q1, Q2);
+	};
+	if (!A.Num()) {
+		Yer = O->GetActorLocation() + FVector(0, 0, 9000);
+		UStaticMesh *Kub = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		auto Qutu = [this, Kub](const FVector &P, const FVector &Ol) { // P: alt mərkəz (m, meydançaya görə), Ol: ölçü (m)
+			auto *X = GetWorld()->SpawnActor<AStaticMeshActor>(Yer + (P + FVector(0, 0, Ol.Z * .5)) * METR, FRotator::ZeroRotator);
+			X->SetMobility(EComponentMobility::Movable);
+			X->GetStaticMeshComponent()->SetStaticMesh(Kub);
+			X->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Material/beton.beton")));
+			X->SetActorScale3D(Ol);
+		};
+		Qutu(FVector(0, 0, -1), FVector(80, 80, 1));
+		Qutu(FVector(6, 10, 0), FVector(.35, 4, 1.05));  // alçaq divar
+		Qutu(FVector(6, 16, 0), FVector(3, 4, 1.75));    // hündür meydança
+		Qutu(FVector(6, 22, 0), FVector(.5, 4, 2.6));    // aşılmaz divar
+		for (int32 I = 0; I < 8; I++) Qutu(FVector(3 + I * .32, 28, 0), FVector(.32, 4, .18 * (I + 1)));
+		Qutu(FVector(7.5, 28, 0), FVector(4, 4, 1.44));
+		Qutu(FVector(4, 34, 1.3), FVector(4, 4, .3));    // alçaq tavan
+		auto Qoy = [this, O](double X, double Y) {
+			O->GetCharacterMovement()->StopMovementImmediately();
+			O->SetActorLocation(Yer + FVector(X * METR, Y * METR, 89), false, nullptr, ETeleportType::TeleportPhysics);
+			O->Bax(0, -.05);
+			O->Durus = 0;
+			Evvel = O->GetActorLocation();
+		};
+		auto Sk = [this](const TCHAR *Ad) { Sekil(FString(TEXT("hereket/")) + Ad); };
+		A.Add({ .3, [=] { Qoy(-30, 0); } });
+		A.Add({ 2.5, [=, this] { Bas(EKeys::W, true), TesB = T, Tes = -1, EnSur = 0, Sicrayis = 0, KadrS = 0, bOlc = true; } });
+		A.Add({ 5.0, [=, this] { Yox(TEXT("yerimə sürəti"), EnSur > 3.2 && EnSur < 4, EnSur), Yox(TEXT("sürət yığması (s)"), Tes > .08 && Tes < .45, Tes), Yox(TEXT("yerişdə kamera sıçrayışı (sm)"), Sicrayis < .35, Sicrayis), Sk(TEXT("1_yeris")), Bas(EKeys::LeftShift, true), EnSur = 0, Sicrayis = 0; } });
+		A.Add({ 7.5, [=, this] { Yox(TEXT("qaçış sürəti"), EnSur > 5.6 && EnSur < 6.8, EnSur), Yox(TEXT("qaçışda kamera sıçrayışı (sm)"), Sicrayis < .8, Sicrayis), Sk(TEXT("2_qacis")), bOlc = false, Evvel = O->GetActorLocation(), Bas(EKeys::C, true); } });
+		A.Add({ 7.6, [=] { Bas(EKeys::C, false); } });
+		A.Add({ 7.9, [=, this] { Yox(TEXT("C sürüşmə"), O->Her.Hal == AOyuncu::EHer::Surus, O->Her.Hiz), Sk(TEXT("3_surusme")), Bas(EKeys::LeftShift, false), Bas(EKeys::W, false); } });
+		A.Add({ 9.4, [=, this] { const double M = FVector::Dist2D(Evvel, O->GetActorLocation()) / METR; Yox(TEXT("sürüşmə məsafəsi (m)"), M > 2.5 && M < 7.5 && O->Durus == 1, M, O->Durus); Qoy(0, 0); } });
+		A.Add({ 10.4, [=, this] { Bas(EKeys::W, true); } });
+		A.Add({ 11.4, [=, this] { Bas(EKeys::W, false), DayanB = T, Dayan = -1; } });
+		A.Add({ 12.4, [=, this] { Yox(TEXT("dayanma (s)"), Dayan > .08 && Dayan < .5, Dayan); Qoy(2, 10), Bas(EKeys::W, true); } });
+		A.Add({ 13.25, [=, this] { Bas(EKeys::SpaceBar, true), AsB = T, AsS = -1; } });
+		A.Add({ 13.4, [=] { Bas(EKeys::SpaceBar, false); } });
+		A.Add({ 13.52, [=] { Sk(TEXT("4_asma")); } });
+		A.Add({ 14.6, [=, this] { const FVector P = (O->Ayaq() - Yer) / METR; Yox(TEXT("1.05 m divardan aşma"), P.X > 6.3 && P.Z < .1 && AsS > 0, P.X, AsS), Bas(EKeys::W, false); } });
+		A.Add({ 15.0, [=, this] { Qoy(3.4, 16), Bas(EKeys::W, true); } });
+		A.Add({ 15.5, [=, this] { Bas(EKeys::SpaceBar, true), AsB = T, AsS = -1; } });
+		A.Add({ 15.6, [=] { Bas(EKeys::SpaceBar, false); } });
+		A.Add({ 15.70, [=] { Sk(TEXT("5_qalxma")), Bas(EKeys::W, false); } });
+		A.Add({ 17.4, [=, this] { const FVector P = (O->Ayaq() - Yer) / METR; Yox(TEXT("1.75 m-ə qalxma"), FMath::Abs(P.Z - 1.75) < .08, P.Z, AsS), Qoy(4.6, 22), Bas(EKeys::W, true); } });
+		A.Add({ 17.9, [=] { Bas(EKeys::SpaceBar, true); } });
+		A.Add({ 18.0, [=] { Bas(EKeys::SpaceBar, false); } });
+		A.Add({ 19.0, [=, this] { const FVector P = (O->Ayaq() - Yer) / METR; Yox(TEXT("2.6 m divar keçilmir"), P.X < 5.9 && P.Z < .2, P.X, P.Z); Qoy(1, 28), Sicrayis = 0, KadrS = 0, bOlc = true; } });
+		A.Add({ 20.9, [=, this] { const FVector P = (O->Ayaq() - Yer) / METR; Yox(TEXT("pilləkən"), P.Z > 1.35, P.Z, P.X), Yox(TEXT("pilləkəndə kamera sıçrayışı (sm)"), Sicrayis < 3.2, Sicrayis), bOlc = false, Bas(EKeys::W, false); Qoy(4, 34), O->Durus = 1; } });
+		A.Add({ 22.5, [=] { Bas(EKeys::C, true); } });
+		A.Add({ 22.6, [=] { Bas(EKeys::C, false); } });
+		A.Add({ 23.4, [=, this] { Yox(TEXT("alçaq tavan altında qalxmır"), O->Durus == 1, O->Durus), Qoy(-30, -20), O->AddActorWorldOffset(FVector(0, 0, 620)); } });
+		A.Add({ 25.4, [=, this] { Yox(TEXT("6 m-dən düşmə zədələyir"), O->Sagdir() && O->Beden.Ayaq < .8, O->Beden.Ayaq); UE_LOG(LogTaktiki, Display, TEXT("HƏRƏKƏT nəticə: %d səhv"), Pis); Hesabat(TEXT("hereket")); Bitir(); } });
+	}
+	if (T > 3) Vaxtlar.Add(Dt);
+	const double Hz = O->GetVelocity().Size2D() / METR;
+	EnSur = FMath::Max(EnSur, Hz);
+	if (Tes < 0 && TesB > 0 && Hz > 3.1) Tes = T - TesB;
+	if (Dayan < 0 && DayanB > 0 && Hz < .2) Dayan = T - DayanB;
+	if (AsB > 0 && AsS < 0 && T > AsB + .1 && O->Her.Hal != AOyuncu::EHer::Asma) AsS = T - AsB;
+	if (bOlc) { // gözün dünyadakı hündürlüyü: iki qonşu kadrın fərqi kəskin dəyişməməlidir
+		const double Of = O->Goz().Z, D1 = Of - EvOf;
+		if (++KadrS > 20 && Dt < .022) Sicrayis = FMath::Max(Sicrayis, FMath::Abs(D1 - EvD));
+		EvD = D1, EvOf = Of;
+	}
+	while (No + 1 < A.Num() && T >= A[No + 1].T) A[++No].F();
+}
 void ASinaq::DronAtesi() {
 	static double Bsl = -1, Yaz_ = 0, Ilk = -1;
 	static ACanli *Hdf = nullptr;
@@ -649,8 +734,36 @@ void ASinaq::Gez(float Dt) {
 	static const TArray<FG> Baza = {
 		{ TEXT("b01_qurub_qapi"), -3, 0, 24, 0, .02, EGun::Qurub }, { TEXT("b02_qurub_heyet"), 6, 0, -12, .5, .02, EGun::Qurub }, { TEXT("b03_qurub_qerb"), 30, 0, -34, 1.5, .03, EGun::Qurub }, { TEXT("b04_seher"), -3, 0, 24, 0, .02, EGun::Seher }, { TEXT("b05_yagis"), -3, 0, 12, 0, .02, EGun::Yagis }, { TEXT("b06_gunduz"), -3, 0, 24, 0, .02, EGun::Gunduz },
 	};
+	static const TArray<FG> Susa = {
+		{ TEXT("s01_dere"), -74, 0, 108, -.6, .25, EGun::Seher }, { TEXT("s02_etek"), -56, 0, 66, -.9, .30, EGun::Seher }, { TEXT("s03_cigir"), -22, 0, 54, -1.35, .10, EGun::Seher }, { TEXT("s04_menzere"), 8, 0, 44, P * .9, -.12, EGun::Seher }, { TEXT("s05_pille"), 37, 0, 64, 0, .45, EGun::Seher },
+		{ TEXT("s06_duz"), 14, 0, 33, .15, .02, EGun::Seher }, { TEXT("s07_senger"), -20, 0, 14, 2.7, -.05, EGun::Seher }, { TEXT("s08_giris"), 3, 0, -6, .1, .03, EGun::Gunduz }, { TEXT("s09_kuce"), 24, 0, -35.5, P * .5, .02, EGun::Gunduz }, { TEXT("s10_meydan"), 16, 0, -55, .95, .08, EGun::Gunduz },
+		{ TEXT("s11_mescid"), -12, 0, -65, P * .5, .22, EGun::Gunduz }, { TEXT("s12_bulaq"), 12, 0, -63, -P * .5, .04, EGun::Gunduz }, { TEXT("s13_qapi"), 1, 0, -98, 0, .10, EGun::Gunduz }, { TEXT("s14_simal_kuce"), -24, 0, -94.5, P * .5, .03, EGun::Gunduz }, { TEXT("s15_heyet"), -31, 0, -21, .9, .02, EGun::Gunduz }, { TEXT("s16_ev_ic"), 16, 0, -23.5, .6, 0, EGun::Gunduz },
+	};
 	const FString Xr = GetWorld()->GetMapName();
-	const TArray<FG> &N = Xr.EndsWith(TEXT("Kend")) ? Kend : (Xr.EndsWith(TEXT("Korpu")) ? Korpu : Baza);
+	static const TArray<FG> N = [&] { // -Gez=k01,k17: yalnız adı bunlarla başlayan nöqtələr
+		TArray<FG> L = Xr.EndsWith(TEXT("Kend")) ? Kend : Xr.EndsWith(TEXT("Korpu")) ? Korpu : Xr.EndsWith(TEXT("Susa")) ? Susa : Baza;
+		FString S;
+		TArray<FString> A;
+		if (FParse::Value(FCommandLine::Get(), TEXT("GezYer="), S, false)) { // x,y,z,yaw,pitch,hava;...  istənilən nöqtədən baxış
+			static TArray<FString> Ad;
+			TArray<FG> Y;
+			S.ParseIntoArray(A, TEXT(";"));
+			Ad.Reserve(A.Num());
+			for (const FString &X : A) {
+				TArray<FString> E;
+				X.ParseIntoArray(E, TEXT(","));
+				if (E.Num() < 6) continue;
+				Ad.Add(FString::Printf(TEXT("c%02d"), Y.Num()));
+				Y.Add({ *Ad.Last(), FCString::Atod(*E[0]), FCString::Atod(*E[1]), FCString::Atod(*E[2]), FCString::Atod(*E[3]), FCString::Atod(*E[4]), EGun(FCString::Atoi(*E[5])) });
+			}
+			return Y;
+		}
+		if (FParse::Value(FCommandLine::Get(), TEXT("Gez="), S, false)) {
+			S.ParseIntoArray(A, TEXT(","));
+			L = L.FilterByPredicate([&](const FG &X) { return A.ContainsByPredicate([&](const FString &B) { return FString(X.Ad).StartsWith(B); }); });
+		}
+		return L;
+	}();
 	AOyuncu *O = G->Oyuncu();
 	const double Md = No <= 0 ? 7 : 3.2;
 	if (No >= 0) {
@@ -677,6 +790,41 @@ void ASinaq::Gez(float Dt) {
 	O->Sn.bNisan = X.bNisan;
 	O->Beden = FBeden();
 	O->SetActorLocation(G->YerTap(X.X, X.Z, X.Y) + FVector(0, 0, 92), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+/// Yol şəbəkəsi: -Yol=x,z;x,z;... hər nöqtədən sonrakına tam yol varmı, yoxdursa harada qırılır. -YolXerite: hər nöqtənin ətrafı (# yol yoxdur, . var)
+void ASinaq::Yol() {
+	if (T < 2) return;
+	FString S;
+	FParse::Value(FCommandLine::Get(), TEXT("Yol="), S, false);
+	TArray<FString> A;
+	S.ParseIntoArray(A, TEXT(";"));
+	TArray<FVector> N;
+	for (const FString &X : A) {
+		FString B, C;
+		if (X.Split(TEXT(","), &B, &C)) N.Add(G->YerTap(FCString::Atod(*B), FCString::Atod(*C)));
+	}
+	if (auto *Nv = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()); Nv && FParse::Param(FCommandLine::Get(), TEXT("YolXerite"))) {
+		if (const auto *R = Cast<ARecastNavMesh>(Nv->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))) UE_LOG(LogTaktiki, Display, TEXT("TOR xana %.1f x %.1f, radius %.0f, hündürlük %.0f, pillə %.0f, parça %.0f"), R->GetCellSize(ENavigationDataResolution::Default), R->GetCellHeight(ENavigationDataResolution::Default), R->AgentRadius, R->AgentHeight, R->GetAgentMaxStepHeight(ENavigationDataResolution::Default), R->TileSizeUU);
+		for (int32 I = 0; I < N.Num(); I++) {
+			UE_LOG(LogTaktiki, Display, TEXT("TOR %s, 20 x 12 m, sol yuxarı künc şimal-qərb"), *A[I]);
+			for (double Z = -6; Z <= 6; Z += .5) {
+				FString L;
+				for (double X = -10; X <= 10; X += .25) {
+					FNavLocation Nl;
+					L += Nv->ProjectPointToNavigation(N[I] + GV(X, 0, Z), Nl, FVector(8, 8, 120)) ? TEXT(".") : TEXT("#");
+				}
+				UE_LOG(LogTaktiki, Display, TEXT("TOR %s"), *L);
+			}
+		}
+	}
+	for (int32 I = 0; I + 1 < N.Num(); I++) {
+		const UNavigationPath *P = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), N[I], N[I + 1], G->Oyuncu());
+		const bool bV = P && P->IsValid();
+		const FVector E = bV && P->PathPoints.Num() ? P->PathPoints.Last() : N[I];
+		UE_LOG(LogTaktiki, Display, TEXT("YOL %s -> %s: %s, son (%.1f, %.1f, %.1f), uzunluq %.0f m, yer y %.1f"), *A[I], *A[I + 1], !bV ? TEXT("YOXDUR") : P->IsPartial() ? TEXT("YARIMÇIQ") : TEXT("tam"), E.X / METR, E.Z / METR, E.Y / METR, bV ? P->GetPathLength() / METR : 0, N[I].Z / METR);
+	}
+	Bitir();
 }
 
 /// Hava şəkli: 1.6 km hündürlükdən dar bucaqla, demək olar ki, ortoqonal
@@ -770,7 +918,7 @@ void ASinaq::Vitrin() {
 void ASinaq::Menyu() {
 	UTaktikiGi *Gi = G->GetGameInstance<UTaktikiGi>();
 	struct FA { double T; EMenyu S; int32 Sec; const TCHAR *Ad; };
-	static const FA A[] = { { 6, EMenyu::ANA, 0, TEXT("ana") }, { 8, EMenyu::SECIM, 0, TEXT("secim0") }, { 10, EMenyu::SECIM, 1, TEXT("secim1") }, { 12, EMenyu::SECIM, 2, TEXT("secim2") }, { 14, EMenyu::SECIM, 3, TEXT("secim3") }, { 16, EMenyu::AYAR, 0, TEXT("ayar") }, { 18, EMenyu::SILAHXANA, 1, TEXT("silahxana0") }, { 20, EMenyu::SILAHXANA, 1, TEXT("silahxana2") }, { 22, EMenyu::SILAHXANA, 1, TEXT("silahxana3") }, { 24, EMenyu::SILAHXANA, 1, TEXT("silahxana5") }, { 26, EMenyu::ONLAYN, 0, TEXT("onlayn1") }, { 28, EMenyu::ONLAYN, 100, TEXT("onlayn2") }, { 30, EMenyu::YUKLE, 1, TEXT("yukle") } };
+	static const FA A[] = { { 6, EMenyu::ANA, 0, TEXT("ana") }, { 8, EMenyu::SECIM, 0, TEXT("secim0") }, { 10, EMenyu::SECIM, 1, TEXT("secim1") }, { 12, EMenyu::SECIM, 2, TEXT("secim2") }, { 14, EMenyu::SECIM, 6, TEXT("secim6") }, { 16, EMenyu::AYAR, 0, TEXT("ayar") }, { 18, EMenyu::SILAHXANA, 1, TEXT("silahxana0") }, { 20, EMenyu::SILAHXANA, 1, TEXT("silahxana2") }, { 22, EMenyu::SILAHXANA, 1, TEXT("silahxana3") }, { 24, EMenyu::SILAHXANA, 1, TEXT("silahxana5") }, { 26, EMenyu::ONLAYN, 0, TEXT("onlayn1") }, { 28, EMenyu::ONLAYN, 100, TEXT("onlayn2") }, { 30, EMenyu::YUKLE, 1, TEXT("yukle") } };
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(A)); I++) {
 		if (I > No && T > A[I].T) {
 			No = I;
@@ -854,6 +1002,16 @@ void ASinaq::Doyus(float Dt) {
 		}
 	bool bDayanib = false; // karvan dayanıb, amma maşın görünmür: yanına get
 	for (const AMasin *X : G->Masinlar) bDayanib |= X && X->bDayandi;
+	// göz hədəfi görür, lülənin qabağı isə qaya kənarı ilə bağlıdır: 6 saniyə dəyməyibsə, bir az irəli get
+	const int32 Dy = GetWorld()->GetSubsystem<UGulleSistemi>()->Stat.Deyen;
+	if (Nis.IsZero() || Dy != SonD) NisT = 0;
+	else if ((NisT += Dt) > 6 && Uzaq > 4) NisT = 0, KecT = 3;
+	SonD = Dy;
+	if ((KecT -= Dt) > 0) Nis = FVector::ZeroVector;
+	if (bOlmez && !O->Patronda() && !O->Ehtiyat() && !O->Doldurur()) {
+		UE_LOG(LogTaktiki, Display, TEXT("BOT patronu bitdi: T %.0f, mərhələ %d"), T, G->Merhele);
+		O->KlientSursat();
+	}
 	if (!Nis.IsZero()) {
 		const double Ms = FVector::Dist(Nis, O->Goz()) / METR;
 		if (O->Silah.Optikali() && FMath::Abs(O->SifirM() - Ms) > 26) O->Sifirla(FMath::RoundToInt32(Ms / 50) * 50);
@@ -914,7 +1072,7 @@ void ASinaq::Doyus(float Dt) {
 			FVector Ist = Ht;
 			if (const TArray<FVector> Y = YolTap(GetWorld(), O->Ayaq(), Ht, O); Y.Num() > 1) Ist = Y[FVector::Dist2D(Y[1], O->Ayaq()) < 40 && Y.Num() > 2 ? 2 : 1];
 			const double Yw = (Ist - O->Ayaq()).Rotation().Yaw;
-			O->Bax(O->GetActorRotation().Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(O->GetActorRotation().Yaw, Yw), -Dt * 220.0, Dt * 220.0), Vz && (Vz->Nov == EHedef::SENED || Vz->Nov == EHedef::XILAS) && Uzaq < 4 ? -.45 : 0);
+			O->Bax(O->GetActorRotation().Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(O->GetActorRotation().Yaw, Yw), -Dt * 220.0, Dt * 220.0), Vz && (Vz->Nov == EHedef::SENED || Vz->Nov == EHedef::XILAS || Vz->Nov == EHedef::BAYRAQ) && Uzaq < 4 ? -.45 : 0);
 			S.Get = FVector2D(0, 1);
 			S.bQac = T > 1 && Uzaq > 25 && (!G->bHeyecan || G->Dusmen == 0);
 			{ // çiyinlərin qabağı bağlıdırsa boş tərəfə sürüş (qapı küncləri)
@@ -965,6 +1123,12 @@ void ASinaq::Doyus(float Dt) {
 			}
 		const auto &St = GetWorld()->GetSubsystem<UGulleSistemi>()->Stat;
 		UE_LOG(LogTaktiki, Display, TEXT("döyüş %3.0f s: yer (%.0f, %.0f) qan %.2f mərhələ %d hədəfə %.0f m düşmən %d [növbə %d şübhə %d döyüş %d yerdə %d] dost %d atış %d dəyən %d dalğa %d maşın %d"), T, O->GetActorLocation().X / 100, O->GetActorLocation().Y / 100, O->Beden.Qan, G->Merhele, Uzaq, G->Dusmen, Hl[0], Hl[1], Hl[2], Hl[3], Ds, St.Atis, St.Deyen, G->Dalga, G->Masinlar.Num());
+		if (G->Dusmen && G->Dusmen <= 3) { // kim qalıb, haradadır
+			FString L;
+			for (ACanli *K : ACanli::Hami(GetWorld()))
+				if (const AEsger *E = Cast<AEsger>(K); E && E->Teref != O->Teref && E->Doyuscu()) L += FString::Printf(TEXT("  (%.0f, %.0f, h %.1f) hal %d sabit %d görür %d sürət %.1f"), E->Ayaq().X / METR, E->Ayaq().Y / METR, E->Ayaq().Z / METR, int32(E->Hal()), E->Sabitdir(), E->Gorur(), E->GetVelocity().Size2D() / METR);
+			UE_LOG(LogTaktiki, Display, TEXT("qalanlar:%s"), *L);
+		}
 		if (bSeb) {
 			FString L;
 			for (const APlayerState *P : G->PlayerArray)

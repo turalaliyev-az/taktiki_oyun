@@ -263,7 +263,7 @@ void AMuhit::Ekspozisiya() {
 	if (!bGc) {
 		S.AutoExposureMinBrightness = -1.f;
 		S.AutoExposureMaxBrightness = 5.f;
-		S.AutoExposureBias = .65f;
+		S.AutoExposureBias = .38f;
 	} else if (bCihaz) {
 		S.AutoExposureMinBrightness = -9.5f;
 		S.AutoExposureMaxBrightness = 2.f;
@@ -282,9 +282,9 @@ void AMuhit::Ekspozisiya() {
 	S.bOverride_FilmGrainIntensity = true;
 	S.FilmGrainIntensity = bGc && !bCihaz ? .35f : .08f;
 	S.bOverride_ColorSaturation = true;
-	S.ColorSaturation = bGc ? FVector4(.82, .82, .82, 1) : FVector4(1.02, 1.02, 1.02, 1);
+	S.ColorSaturation = bGc ? FVector4(.82, .82, .82, 1) : FVector4(1.08, 1.08, 1.08, 1);
 	S.bOverride_ColorContrast = true;
-	S.ColorContrast = FVector4(1.05, 1.05, 1.05, 1);
+	S.ColorContrast = FVector4(1.10, 1.10, 1.10, 1);
 	S.bOverride_LumenSceneLightingQuality = S.bOverride_LumenFinalGatherQuality = true;
 	S.LumenSceneLightingQuality = 1;
 	S.LumenFinalGatherQuality = 1;
@@ -467,8 +467,8 @@ AYigim::AYigim() {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Kok"));
 	RootComponent->SetMobility(EComponentMobility::Static);
 }
-void AYigim::Elave(UStaticMesh *M, const TArray<FTransform> &T, bool bToqqusma, float UzaqM, bool bKolge) {
-	if (!M || !T.Num()) return;
+UInstancedStaticMeshComponent *AYigim::Elave(UStaticMesh *M, const TArray<FTransform> &T, bool bToqqusma, float UzaqM, bool bKolge) {
+	if (!M || !T.Num()) return nullptr;
 	auto *C = NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), M->GetFName()), RF_Transactional);
 	C->SetStaticMesh(M);
 	C->SetMobility(EComponentMobility::Static);
@@ -483,4 +483,5 @@ void AYigim::Elave(UStaticMesh *M, const TArray<FTransform> &T, bool bToqqusma, 
 	C->RegisterComponent();
 	C->AddInstances(T, false, true);
 	Hisse.Add(C);
+	return C;
 }

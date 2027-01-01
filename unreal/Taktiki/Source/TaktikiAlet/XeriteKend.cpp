@@ -60,10 +60,6 @@ FVector2D EvOlcu(int32 N) {
 }
 
 struct FKend : FQur {
-	struct FEv { TArray<FHisse> H; FVector2D O; };
-	TMap<int32, FEv> Nov;
-
-	void Mebelle(double X, double Z, UStaticMesh *Mm, double Yaw) { Qoy(Mm, GV(X, .03 + BinaY, Z), Yaw); }
 	void EvNumuneleri() {
 		for (int32 N = 1; N <= 5; N++) {
 			FEv &E = Nov.Add(N);
@@ -88,7 +84,7 @@ struct FKend : FQur {
 					Bina(TEXT("ev3"), 0, 0, En, Der, 2.6, .05, TEXT("agac"), { { { 3.6, 1.2, .9, 1.9, true } }, { { 1.3, 1.1, .9, 1.9, true }, { 3.9, 1.1, 0, 2.05 }, { 6.4, 1.1, .9, 1.9, true } }, { { 2.6, 1.2, .9, 1.9, true } }, {} }, TEXT("agac"), .04, true);
 					Mebelle(7.9, 1.5, Crm, 0), Mebelle(2.0, 1.2, Msm, .2);
 					break;
-				case 4: IkiMertebe(En, Der); break;
+				case 4: IkiMertebe(TEXT("ev4"), En, Der); break;
 				default:
 					CatiMt = TEXT("dam");
 					Bina(TEXT("ev5"), 0, 0, En, Der, 2.3, .04, TEXT("agac"), { {}, { { 1.8, 2.4, 0, 2.1 } }, {}, { { 1.6, .9, 1.2, 1.8 } } }, TEXT("agac"), 0, true);
@@ -98,52 +94,6 @@ struct FKend : FQur {
 		}
 		CatiMt = TEXT("dam");
 	}
-	/// Daş ev: cənub tərəfdə açıq qalereya və bayır pilləkəni
-	void IkiMertebe(double En, double Der) {
-		const double H1 = 2.8, Dq = .22, Y1 = H1 + Dq;
-		Bina(TEXT("ev4a"), 0, 0, En, Der, H1, .40, TEXT("das"), { { { 2, 1.1, 1.0, 2.0, true }, { 8.6, 1.1, 1.0, 2.0, true } }, { { 7.2, 1.3, 0, 2.1 }, { 9.6, 1.1, 1.0, 2.0, true } }, { { 3.5, 1.1, 1.0, 2.0, true } }, { { 3.5, 1.1, 1.0, 2.0, true } } }, TEXT("beton2"), Dq, false);
-		Mebelle(1.0, 2.0, Rfm, 0), Mebelle(5, 1.1, Msm, 0);
-		BinaY = Y1;
-		CatiMt = TEXT("dam_q");
-		Bina(TEXT("ev4b"), 0, 0, En, Der, 2.6, .25, TEXT("suvaq"), { { { 2, 1.2, .9, 2.0, true }, { 8.6, 1.2, .9, 2.0, true } }, { { 1.6, 1.3, .9, 2.0, true }, { 5.2, 1.1, 0, 2.1 }, { 8.8, 1.3, .9, 2.0, true } }, { { 3.6, 1.2, .9, 2.0, true } }, { { 3.6, 1.2, .9, 2.0, true } } }, TEXT("agac"), .05, true);
-		Divar(TEXT("ev4_ara"), GV(0, BinaY, 0), FVector(7.4, 0, 0), Der, 2.6, .12, false, TEXT("suvaq2"), { { 5.4, 1.1, 0, 2.1 } }, -.125);
-		Mebelle(9.8, 1.3, Crm, UE_DOUBLE_HALF_PI), Mebelle(3, 1.0, Msm, 0), Mebelle(1, 6.8, Crm, 0);
-		BinaY = 0;
-		FMeshQur Q;
-		const double Z0 = Der + .3, Z1 = Der + 1.9, Z2 = Der + 2.95;
-		Q3(Q, En * .5, H1 + Dq * .5, (Z0 + Z1) * .5, En + .6, Dq, Z1 - Z0, TEXT("beton2"));
-		Q3(Q, 5.5, H1 + Dq * .5, (Z1 + Z2) * .5, 1.3, Dq, Z2 - Z1, TEXT("beton2"));
-		const int32 N = 15;
-		for (int32 I = 0; I < N; I++) { // bütöv daş pillələr
-			const double Y = Y1 * (I + 1) / (N + 1), X = .75 + I * .28;
-			Q3(Q, X, Y * .5, (Z1 + Z2) * .5, .285, Y, Z2 - Z1, TEXT("das"), .5);
-		}
-		for (double X : { .05, 4.0, 8.0, En - .05 }) {
-			Q3(Q, X, H1 * .5, Z1 - .15, .22, H1, .22, TEXT("das"));
-			Q3(Q, X, Y1 + 1.35, Z1 - .15, .10, 2.7, .10, TEXT("agac"));
-		}
-		auto Mehecer = [&](double Xa, double Za, double Xb, double Zb) {
-			const double L = FVector2D(Xb - Xa, Zb - Za).Size();
-			const int32 K = FMath::Max(2, FMath::RoundToInt32(L / .28));
-			T3(Q, FVector(Xa, Y1 + 1.0, Za), FVector(Xb, Y1 + 1.0, Zb), .07, TEXT("agac"));
-			for (int32 I = 0; I <= K; I++) T3(Q, FVector(FMath::Lerp(Xa, Xb, double(I) / K), Y1, FMath::Lerp(Za, Zb, double(I) / K)), FVector(FMath::Lerp(Xa, Xb, double(I) / K), Y1 + 1.0, FMath::Lerp(Za, Zb, double(I) / K)), .04, TEXT("agac"));
-		};
-		Mehecer(-.25, Z1 - .08, 4.8, Z1 - .08);
-		Mehecer(6.2, Z1 - .08, En + .25, Z1 - .08);
-		Mehecer(-.25, Z0, -.25, Z1 - .08);
-		Mehecer(En + .25, Z0, En + .25, Z1 - .08);
-		Mehecer(6.12, Z1, 6.12, Z2 - .05);
-		Mehecer(4.9, Z2 - .05, 6.12, Z2 - .05);
-		Q.Qutu(GV(En * .5, Y1 + 2.62, (Z0 + Z1) * .5 + .05), FVector((En + .8) * METR, (Z1 - Z0 + .7) * METR, .12), TEXT("dam_q"), 0, FQuat(FVector(1, 0, 0), -.16)); // qalereyanın damı
-		Qoy(M(TEXT("ev4_qalereya"), Q), FVector::ZeroVector);
-	}
-	void EvQoy(const FEvYer &Y) {
-		const FEv &E = Nov[Y.Nov];
-		const FVector C = GV(E.O.X * .5, 0, E.O.Y * .5);
-		const FRotator R(0, -90.0 * Y.Don, 0);
-		for (const FHisse &H : E.H) Qoy(H.M, GV(Y.X, 0, Y.Z) + R.RotateVector(H.P - C), H.Yaw + Y.Don * UE_DOUBLE_HALF_PI, TEXT("Evler"));
-	}
-
 	void Mekteb() {
 		const double X = 4, Z = -40, En = 22, Der = 16, H = 3.4, Q = .35;
 		const TCHAR *S = TEXT("suvaq"), *I = TEXT("suvaq2");
@@ -178,29 +128,6 @@ struct FKend : FQur {
 		Qoy(M(TEXT("mekteb_xirda"), T), K, 0, TEXT("Binalar"));
 	}
 
-	/// Çay daşından alçaq hasar: A-dan B-yə
-	void DasHasar(double X0, double Z0, double X1, double Z1, double H = 1.25) {
-		const FVector2D A(X0, Z0), V = FVector2D(X1, Z1) - A;
-		const int32 N = FMath::Max(1, FMath::RoundToInt32(V.Size() / 3.2));
-		const double L = V.Size() / N;
-		const FString An = FString::Printf(TEXT("das_hasar_%d_%d"), FMath::RoundToInt32(L * 100), FMath::RoundToInt32(H * 100));
-		UStaticMesh **X = Anbar.Find(An);
-		if (!X) {
-			FMeshQur Q;
-			Q3(Q, L * .5, H * .5 - .15, 0, L, H + .3, .42, TEXT("das"), 1.5);
-			FRandomStream R(FMath::RoundToInt32(L * 1000));
-			for (double a = .18; a < L - .1;) { // üst sıranın ayrı daşları
-				const double E = FMath::Min(double(R.FRandRange(.28f, .55f)), L - a);
-				Q3(Q, a + E * .5 - .18, H + .05, R.FRandRange(-.03f, .03f), E - .02, R.FRandRange(.12f, .24f), R.FRandRange(.38f, .47f), TEXT("das"), 2.5);
-				a += E;
-			}
-			X = &Anbar.Add(An, M(An, Q));
-		}
-		for (int32 I = 0; I < N; I++) {
-			const FVector2D P = A + V * I / N;
-			Qoy(*X, GV(P.X, KKenar(P.X, P.Y) > 0 ? Yer(P.X, P.Y) : 0, P.Y), -FMath::Atan2(V.Y, V.X), TEXT("Hasar"));
-		}
-	}
 	/// Taxta çəpər
 	void Ceper(double X0, double Z0, double X1, double Z1) {
 		const FVector2D A(X0, Z0), V = FVector2D(X1, Z1) - A;
@@ -351,9 +278,10 @@ void KendQur(FQur &Q) {
 	K.W = Q.W;
 	K.XrAd = Q.XrAd;
 	K.Yerler();
+	K.Daglar(520, 11);
 	K.MebelQur();
 	K.EvNumuneleri();
-	for (const FEvYer &E : Evler) K.EvQoy(E);
+	for (const FEvYer &E : Evler) K.EvQoy(E.Nov, E.X, E.Z, E.Don);
 	K.Mekteb();
 	K.Heyetler();
 	K.Direkler();

@@ -108,6 +108,23 @@ public:
 	double NisanK() const { return nisan_k; }
 	double NisanXetasi(const FVector &P) const; ///< nişan xətti ilə P nöqtəsi arasındakı bucaq (rad)
 
+	// ---------- hərəkət (Hereket.cpp) ----------
+	enum class EHer : uint8 { Yer, Surus, Asma };
+	struct FHer {
+		EHer Hal = EHer::Yer;
+		FVector2D Get = FVector2D::ZeroVector; ///< istənilən istiqamət: x sağ, y irəli
+		bool bQac = false, bSakit = false, bUst = false;
+		double Hiz = 0, Faza = 0;                                  ///< üfüqi sürət (m/s); addım sayı, tam ədəd ayağın yerə dəydiyi andır
+		double TulT = -9, YerT = -9, AsTap = -9;                   ///< Boşluq basılan, axırıncı dəfə yerdə olunan vaxt
+		double SurT = 0, SurSes = 0;                               ///< sürüşmə
+		double AsU = 0, AsM = .6, AsH = 0, AsZ = 0, AsV = 0;       ///< maneədən aşma: gedişi 0..1, müddəti, hündürlük (m)
+		FVector A0 = FVector::ZeroVector, A1 = FVector::ZeroVector, Kn = FVector::ZeroVector; ///< ayaqların başlanğıc və son yeri, əlin tutduğu kənar (sm)
+		double HundV = 0, KamY = 0, KamV = 0, Pille = 0, PilleV = 0;   ///< kameranın yayları (m)
+		double Yel = 0, YanM = 0, SurM = 0, AsM_ = 0, HavaV = 0, Divar = 0;
+	} Her;
+	virtual void Landed(const FHitResult &Hit) override;
+	UFUNCTION(Server, Reliable) void ServerDus(float V); ///< hündürdən düşdü (m/s)
+
 	// avtomatik sınaq üçün idarə
 	struct FSinaq { bool bVar = false; FVector2D Get = FVector2D::ZeroVector; bool bQac = false, bNisan = false, bAtes = false, bEl = false; int32 Durus = -1; } Sn;
 	void Deyis(int32 I);      ///< silahı dəyiş
@@ -149,7 +166,16 @@ private:
 	FSlot &W() { return Slot[Sl]; }
 	const FSlot &W() const { return Slot[Sl]; }
 	void Sec(int32 I);
-	double HundHedef() const { return Durus == 0 ? 1.66 : (Durus == 1 ? 1.10 : .38); }
+	double HundHedef() const;
+	void HereketIsi(double Dt);
+	void KameraIsi(double Dt);
+	UFUNCTION() void HereketBitdi(float Dt, FVector EvYer, FVector EvSur);
+	bool AsmaTap();
+	void AsmaIsi(double Dt);
+	void SurusBasla(bool bUzan);
+	void SurusIsi(double Dt);
+	void AddimCal(double Db, double Ton);
+	bool bCtrl = false, bSurQ = false;
 	void Kapsul(double Dt); ///< kapsulun hündürlüyü duruşa görə
 	void GilzAt();
 	double DeyVaxt = 0, SurguT = -1, AtT = -1, OlcuM = -1, QoyT = -1;
@@ -180,10 +206,10 @@ private:
 	// silahın fizikası (Godot versiyasındakı adlarla)
 	struct FZrb { double t, om, g; };
 	TArray<FZrb> zrb;
-	double t = 0, ates_t = 0, son_at = -9, meyl = 0, yigi = 0, nisan_k = 0, sars = 0, teti_k = 0, surgu_g = 0, qk = 0, yan_e = 0, addim = 0, hund = 1.66, egil = 0;
-	double geri = 0, geri_v = 0, burul = 0, burul_v = 0, nefes_t = 0, nefes_borc = 0, sifir_b = 0, OtaqT = 0;
+	double t = 0, ates_t = 0, son_at = -9, meyl = 0, yigi = 0, nisan_k = 0, sars = 0, teti_k = 0, surgu_g = 0, qk = 0, yan_e = 0, hund = 1.66, egil = 0;
+	double FovQ = 0, geri = 0, geri_v = 0, burul = 0, burul_v = 0, nefes_t = 0, nefes_borc = 0, sifir_b = 0, OtaqT = 0;
 	int32 salvo = 0;
-	gd::Vector2 tepme, tepme_v, yer_, yer_v, sirg, gecik;
+	gd::Vector2 tepme, tepme_v, yer_, yer_v, sirg, gecik, gec_v;
 	gd::Vector3 mp, mr;
 	gd::Transform3D SilahM; ///< silahın kamera fəzasındakı yeri
 

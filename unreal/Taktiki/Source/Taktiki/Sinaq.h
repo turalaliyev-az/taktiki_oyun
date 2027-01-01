@@ -24,19 +24,22 @@ private:
 	TArray<double> Vaxtlar;
 	void Foto(float Dt);
 	void Gez(float Dt);   ///< cari xəritənin nöqtələri
-	void Plan();          ///< hava şəkli
+	void Plan();
+	void Yol();          ///< hava şəkli
 	void Menyu();         ///< menyu səhifələrinin şəkli
 	void Vitrin();        ///< hər silah modelinin yandan şəkli
 	UPROPERTY() TArray<TObjectPtr<AActor>> Vt;
 	TArray<FString> VtAd;
 	bool bOlmez = false;
 	double YukT = -1;
-	double TixT = 0, IlT = 0;
+	double TixT = 0, IlT = 0, NisT = 0, KecT = 0;
+	int32 SonD = 0;
 	static inline int32 Seans = 0; ///< proqram açılandan neçənci oyundur
 	bool bKecdi = false;
 	double NtT = 0; ///< nəticədən sonra keçən vaxt (oyun dayansa da gedir)
 	void Olum(float Dt);
 	void Giris();
+	void Hereketler(float Dt); ///< yerimə, qaçış, sürüşmə, maneədən aşma, pilləkən, düşmə: əsl düymələrlə, göydəki sınaq meydançasında
 	void DronAtesi(); ///< düşmənlər başlarının üstündəki dronu eşidib vururmu: -Hund= metr
 	void Cihazlar(float Dt); ///< istilik kamerası, lazer, dron, xəritə, topçu, işıq raketi: əsl düymələrlə
 	void Axin(float Dt); ///< əsl istifadəçi kimi: menyuda siçanla düymə basır, yeriyir, fasilə edir, menyuya qayıdır

@@ -188,6 +188,7 @@ void BazaQur(FQur &Q) {
 	B.W = Q.W;
 	B.XrAd = Q.XrAd;
 	B.Yerler();
+	B.Daglar(560, 5);
 	B.Baza();
 	B.Stansiya();
 	B.Lampalar();

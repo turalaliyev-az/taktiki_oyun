@@ -1,5 +1,10 @@
 #include "Menyu.h"
 
+#include "HAL/PlatformApplicationMisc.h"
+#include "Kanal.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
@@ -195,7 +200,7 @@ private:
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(110, 0, 0, 40)[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[Yazi(TEXT("TAKTİKİ"), 104, Ag, true)]
-				+ SVerticalBox::Slot().AutoHeight().Padding(6, 0, 0, 56)[Yazi(TEXT("Altı əməliyyat, bir dəstə"), 24, Boz)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(6, 0, 0, 56)[Yazi(TEXT("Yeddi əməliyyat, bir dəstə"), 24, Boz)]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Əməliyyatlar"), [this] { Gi->Rejim = 0; if (Ssenariler::Meydandir(Gi->Secilen)) Gi->Secilen = 0; Gi->Ac(EMenyu::SECIM); }, 28, true)]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Onlayn oyun"), [this] { Gi->Ac(EMenyu::ONLAYN); }, 28)]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Ayarlar"), [this] { Gi->Ac(EMenyu::AYAR); }, 28)]
@@ -332,19 +337,25 @@ private:
 	}
 	/// Hava şəkli: xəritənin yuxarıdan görünüşü, başlanğıc və vəzifə yerləri
 	TSharedRef<SWidget> Plan(const FSsenari &S) {
-		UTexture2D *T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Tekstur/plan_%s.plan_%s"), S.Xerite, S.Xerite), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!T) return SNew(SSpacer);
 		const FVector Py = Ssenariler::PlanYeri(S.Xerite);
 		const double En = 1120, Hn = 330, Gn = Py.Z; // kvadrat şəkildən əməliyyat yerinin zolağı göstərilir
-		Gi->Referans.AddUnique(T);
 		TArray<FVector2D> N = { S.Bas };
 		for (const FHedefT &H : S.Hedefler)
 			if (!H.Yer.IsZero()) N.Add(H.Yer);
+		if (S.Yol.Num()) N.Add({ 0, -40 });
+		// cənubdan şimala uzanan əməliyyatda şəkil yan çevrilir: şimal sağda
 		FBox2D Qb(N);
-		if (S.Yol.Num()) Qb += FVector2D(0, -40);
-		const double G = FMath::Clamp(FMath::Max((Qb.Max.X - Qb.Min.X) * 1.5, (Qb.Max.Y - Qb.Min.Y) * 1.5 * En / Hn), 150.0, Gn), B = G * Hn / En;
+		const FVector2D Ol = Qb.GetSize();
+		const bool bYan = FMath::Max(Ol.Y, Ol.X * En / Hn) < FMath::Max(Ol.X, Ol.Y * En / Hn) * .8;
+		auto Cv = [bYan](const FVector2D &P) { return bYan ? FVector2D(-P.Y, P.X) : P; };
+		UTexture2D *T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Tekstur/plan_%s%s.plan_%s%s"), S.Xerite, bYan ? TEXT("_yan") : TEXT(""), S.Xerite, bYan ? TEXT("_yan") : TEXT("")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!T) return SNew(SSpacer);
+		Gi->Referans.AddUnique(T);
+		for (FVector2D &P : N) P = Cv(P);
+		Qb = FBox2D(N);
+		const double G = FMath::Clamp(FMath::Max((Qb.Max.X - Qb.Min.X) * 1.5, (Qb.Max.Y - Qb.Min.Y) * (bYan ? 1.25 : 1.5) * En / Hn), 150.0, Gn), B = G * Hn / En;
 		FVector2D M = Qb.GetCenter();
-		const FVector2D Or(Py.X, Py.Y);
+		const FVector2D Or = Cv(FVector2D(Py.X, Py.Y));
 		M.X = FMath::Clamp(M.X, Or.X - Gn / 2 + G / 2, Or.X + Gn / 2 - G / 2);
 		M.Y = FMath::Clamp(M.Y, Or.Y - Gn / 2 + B / 2, Or.Y + Gn / 2 - B / 2);
 		TSharedPtr<FSlateImageBrush> Br = MakeShared<FSlateImageBrush>(static_cast<UObject *>(T), FVector2f(float(En), float(Hn)));
@@ -353,7 +364,7 @@ private:
 		Sekiller.Add(Br);
 		TSharedRef<SOverlay> Ov = SNew(SOverlay) + SOverlay::Slot()[SNew(SImage).Image(Br.Get())];
 		auto Qoy = [&](const FVector2D &P, const FString &Ad, const FLinearColor &C) {
-			const FVector2D Q = ((P - M) / FVector2D(G, B) + FVector2D(.5, .5)) * FVector2D(En, Hn);
+			const FVector2D Q = ((Cv(P) - M) / FVector2D(G, B) + FVector2D(.5, .5)) * FVector2D(En, Hn);
 			Ov->AddSlot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(float(FMath::Clamp(Q.X, 12.0, En - 190) - 9), float(FMath::Clamp(Q.Y, 14.0, Hn - 20) - 13), 0, 0))[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Yazi(TEXT("◆"), 20, C)]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(5, 0, 0, 0)[SNew(SBorder).BorderImage(Ag1()).BorderBackgroundColor(FLinearColor(0, 0, 0, .62f)).Padding(FMargin(7, 2))[Yazi(Ad + (Q.Y < 0 ? TEXT("  ↑") : Q.Y > Hn ? TEXT("  ↓") : TEXT("")), 14, Ag)]]];
@@ -362,8 +373,11 @@ private:
 		int32 I = 0;
 		for (const FHedefT &H : S.Hedefler) {
 			I++;
-			if (!H.Yer.IsZero()) Qoy(H.Yer, H.Nov == EHedef::CIX ? FString(TEXT("çıxış")) : FString::Printf(TEXT("vəzifə %d"), I), H.Nov == EHedef::CIX ? Yasil : Vurgu);
+			bool bUst = false; // eyni yerdə bir neçə vəzifə varsa, yalnız sonuncunun adı yazılır
+			for (int32 J = I; J < S.Hedefler.Num(); J++) bUst |= FVector2D::Distance(S.Hedefler[J].Yer, H.Yer) < 12;
+			if (!H.Yer.IsZero() && !bUst) Qoy(H.Yer, H.Nov == EHedef::CIX && I == S.Hedefler.Num() ? FString(TEXT("çıxış")) : H.Nov == EHedef::BAYRAQ ? FString(TEXT("bayraq")) : FString::Printf(TEXT("vəzifə %d"), I), H.Nov == EHedef::CIX && I == S.Hedefler.Num() ? Yasil : Vurgu);
 		}
+		Ov->AddSlot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0, 0, 10, 8)[SNew(SBorder).BorderImage(Ag1()).BorderBackgroundColor(FLinearColor(0, 0, 0, .62f)).Padding(FMargin(7, 2))[Yazi(bYan ? TEXT("şimal →") : TEXT("şimal ↑"), 14, Boz)]];
 		return SNew(SBox).WidthOverride(float(En)).HeightOverride(float(Hn)).HAlign(HAlign_Left)[Ov];
 	}
 
@@ -402,8 +416,9 @@ private:
 		if (!L->Otaqlar.Num()) Otaqlar->AddSlot().AutoHeight().Padding(2, 6)[Yazi(TEXT("Yerli şəbəkədə otaq axtarılır..."), 18, Boz)];
 		for (const auto &X : L->Otaqlar) {
 			const FSsenari *S = nullptr;
-			for (int32 I : { 0, 1, 2, 3, 4, 5, 100, 101, 102 })
-				if (const FSsenari *Y = Ssenariler::Nomre(I); Y && X.Kod == Y->Kod) S = Y;
+			for (const auto *Sy : { &Ssenariler::Hami(), &Ssenariler::Meydanlar() })
+				for (const FSsenari &Y : *Sy)
+					if (X.Kod == Y.Kod) S = &Y;
 			TSharedRef<SButton> B = SNew(SButton).ButtonStyle(&Bos()).ContentPadding(0).OnClicked_Lambda([this, U = X.Unvan] { AdSaxla(); Gi->Qosul(U); return FReply::Handled(); });
 			const TWeakPtr<SButton> Z = B;
 			B->SetContent(SNew(SBorder).BorderImage(Ag1()).Padding(FMargin(20, 12)).BorderBackgroundColor_Lambda([=]() -> FSlateColor { const auto P = Z.Pin(); return P && P->IsHovered() ? SetirUst : Setir; })[
@@ -441,14 +456,17 @@ private:
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[Yazi(FString::Printf(TEXT("%s  +  %s"), Es.Ad, Tp.Ad), 21, Ag, true)]
 				+ SHorizontalBox::Slot().AutoWidth()[Duyme(TEXT("Silahxana"), [this] { AdSaxla(); Gi->Sinif = 0; Gi->SilahdanGeri = EMenyu::ONLAYN; Gi->Ac(EMenyu::SILAHXANA); }, 17, false, 150)]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Duyme(TEXT("Otağı aç və başla"), [this] { AdSaxla(); Gi->Basla(Gi->Secilen); }, 24, true, 320)]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)[Yazi(FString::Printf(TEXT("Dostların bu ünvana qoşulur: %s\nEyni evdə otaq siyahıda özü görünür. İnternetdən qoşulmaq üçün routerdə UDP 7777 portu açılmalıdır."), *ULanAxtar::OzUnvan()), 15, Boz, false, true)];
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 26, 0, 6)[Bas(TEXT("İnternetdən gələn dost üçün kod"))]
+			+ SVerticalBox::Slot().AutoHeight()[KanalQutu()]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 0)[Yazi(FString::Printf(TEXT("Eyni evdə kod lazım deyil: otaq siyahıda özü görünür. Ünvan: %s"), *ULanAxtar::OzUnvan()), 15, Boz, false, true)];
 		TSharedRef<SVerticalBox> Sag = SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Bas(TEXT("Açıq otaqlar"))]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 26)[SAssignNew(Otaqlar, SVerticalBox)]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Bas(TEXT("Ünvanla qoşul"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Bas(TEXT("Kodla və ya ünvanla qoşul"))]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)[SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Sahe(UnvanQ, Gi->Sx->SonUnvan, TEXT("192.168.1.10"), 360, [this] { UnvanaQosul(); })]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Sahe(UnvanQ, Gi->Sx->SonUnvan, TEXT("dostunun göndərdiyi kod"), 440, [this] { UnvanaQosul(); })]
 				+ SHorizontalBox::Slot().AutoWidth()[Duyme(TEXT("Qoşul"), [this] { UnvanaQosul(); }, 20, false, 150)]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(Sr(18)).ColorAndOpacity(Vurgu).AutoWrapText(true).Text_Lambda([this] { return FText::FromString(Gi->Kanal && !Gi->Kanal->bEv ? Gi->Kanal->Yazi() : FString()); })]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[Yazi(Gi->Bildiris, 18, Qirmizi, false, true)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 26, 0, 6)[Bas(TEXT("Rabitə"))]
 			+ SVerticalBox::Slot().AutoHeight()[Yazi(TEXT("T (saxla): mikrofonla danış\nEnter: hamıya yaz\nY: öz komandana yaz\nTab: oyunçular və hesab"), 17, Ag, false, true)];
@@ -461,8 +479,25 @@ private:
 					+ SHorizontalBox::Slot().AutoWidth().Padding(70, 0, 0, 0)[SNew(SBox).WidthOverride(640)[Sag]]]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 18, 0, 0)[Duyme(TEXT("Geri"), [this] { OnlaynCix(); }, 20, false, 160)]];
 	}
+	/// Ev sahibinin internet otağı: kod al, köçür, vəziyyət
+	TSharedRef<SWidget> KanalQutu() {
+		auto Ev = [this] { return Gi->Kanal && Gi->Kanal->bEv ? Gi->Kanal.Get() : nullptr; };
+		auto Hz = [Ev] { const FKanal *K = Ev(); return K && K->Hal() == FKanal::EHal::HAZIR; };
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[SNew(SBorder).BorderImage(Ag1()).BorderBackgroundColor(Setir).Padding(FMargin(16, 10)).Visibility_Lambda([Hz] { return Hz() ? EVisibility::Visible : EVisibility::Collapsed; })[
+				SNew(STextBlock).Font(Sr(22, true)).ColorAndOpacity(Yasil).Text_Lambda([Ev] { const FKanal *K = Ev(); return FText::FromString(K ? K->Kod() : FString()); })]]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility_Lambda([Ev] { const FKanal *K = Ev(); return !K || K->Hal() == FKanal::EHal::XETA ? EVisibility::Visible : EVisibility::Collapsed; })[Duyme(TEXT("Kod al"), [this] { AdSaxla(); Gi->KanalAc(); }, 20, false, 190)]]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[SNew(SBox).Visibility_Lambda([Hz] { return Hz() ? EVisibility::Visible : EVisibility::Collapsed; })[Duyme(TEXT("Kodu köçür"), [Ev] { if (const FKanal *K = Ev()) FPlatformApplicationMisc::ClipboardCopy(*K->Kod()); }, 20, false, 190)]]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility_Lambda([Ev] { const FKanal *K = Ev(); return K && K->Hal() != FKanal::EHal::XETA ? EVisibility::Visible : EVisibility::Collapsed; })[Duyme(TEXT("Bağla"), [this] { Gi->KanalBagla(); }, 20, false, 120)]]]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[SNew(STextBlock).Font(Sr(16)).ColorAndOpacity(Boz).AutoWrapText(true).Text_Lambda([Ev] {
+				const FKanal *K = Ev();
+				if (!K) return FText::FromString(TEXT("Routerdə heç nə açmaq lazım deyil. Kodu dostuna göndər, sonra otağı aç."));
+				return FText::FromString(K->Yazi() + (K->Qonaq() ? FString::Printf(TEXT("  Qoşulan: %d, %s."), K->Qonaq(), K->Birbasa() ? *FString::Printf(TEXT("birbaşa, %d ms"), K->Gecikme()) : TEXT("kanal ilə")) : FString()));
+			})];
+	}
 	void UnvanaQosul() {
-		const FString U = UnvanQ ? UnvanQ->GetText().ToString().TrimStartAndEnd() : FString();
+		const FString U = UnvanQ ? FKanal::Koddur(UnvanQ->GetText().ToString()) ? FKanal::Temizle(UnvanQ->GetText().ToString()) : UnvanQ->GetText().ToString().TrimStartAndEnd() : FString();
 		AdSaxla();
 		if (U.IsEmpty()) return;
 		Gi->Sx->SonUnvan = U;
@@ -544,6 +579,10 @@ private:
 		if (Gi->Onlayn()) { // seçilən silah növbəti canlananda verilir
 			V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Silahı dəyiş"), [this] { Gi->Secilen = Oyun()->SNo; Gi->Sinif = 0; Gi->SilahdanGeri = EMenyu::FASILE; Gi->Ac(EMenyu::SILAHXANA); }, 26)];
 			V->AddSlot().AutoHeight().Padding(3, 0, 0, 12)[Yazi(TEXT("Yeni silah növbəti canlananda verilir"), 16, Boz)];
+			if (Gi->EvSahibi()) {
+				V->AddSlot().AutoHeight().Padding(3, 8, 0, 6)[Yazi(TEXT("İnternetdən gələn dost üçün kod"), 17, Vurgu, true)];
+				V->AddSlot().AutoHeight().Padding(0, 0, 0, 16).HAlign(HAlign_Left)[SNew(SBox).WidthOverride(560)[KanalQutu()]];
+			}
 		}
 		V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Ayarlar"), [this] { Gi->Ac(EMenyu::AYAR); }, 26)];
 		V->AddSlot().AutoHeight().HAlign(HAlign_Left)[Duyme(Gi->Onlayn() ? TEXT("Otaqdan çıx") : TEXT("Əsas menyu"), [this] { Gi->AnaMenyu(); }, 26)];
@@ -686,9 +725,47 @@ void UTaktikiGi::YaziBagla() {
 		return false;
 	}));
 }
+void UTaktikiGi::KanalAc() {
+	if (Kanal && Kanal->bEv && Kanal->Hal() != FKanal::EHal::XETA) return;
+	Kanal.Reset();
+	bKanalQos = false;
+	Kanal = FKanal::EvAc();
+}
+/// İnternet otağının gedişi: ev sahibində oyunun portu bildirilir, dostda kanal hazır olan kimi oyuna keçilir
+bool UTaktikiGi::KanalTik(float) {
+	if (static const bool bSn = FParse::Param(FCommandLine::Get(), TEXT("KanalEv")); bSn) { // sınaq: kod özü alınır və fayla yazılır
+		static bool bYz = false;
+		if (!Kanal) KanalAc();
+		if (Kanal && !bYz && Kanal->Hal() == FKanal::EHal::HAZIR) bYz = FFileHelper::SaveStringToFile(Kanal->Kod(), *(FPaths::ProjectSavedDir() / TEXT("Sinaq/kanal_kod.txt")));
+	}
+	if (!Kanal) return true;
+	if (Kanal->bEv) {
+		const ATaktikiOyun *G = ATaktikiOyun::Al(this);
+		Kanal->OyunPort = EvSahibi() && G && G->S && G->HasActorBegunPlay() ? GetWorld()->URL.Port : 0;
+	} else if (bKanalQos && Kanal->Hal() == FKanal::EHal::HAZIR) {
+		bKanalQos = false;
+		Qosul(FString::Printf(TEXT("127.0.0.1:%d"), Kanal->YerliPort()));
+	} else if (bKanalQos && Kanal->Hal() == FKanal::EHal::XETA) {
+		Bildiris = Kanal->Yazi();
+		KanalBagla();
+		if (Sh == EMenyu::ONLAYN) Ac(EMenyu::ONLAYN);
+	}
+	return true;
+}
+void UTaktikiGi::Shutdown() {
+	KanalBagla();
+	Super::Shutdown();
+}
 /// Başqasının otağına qoşul
 void UTaktikiGi::Qosul(const FString &Un) {
 	FString U = Un.TrimStartAndEnd();
+	if (FKanal::Koddur(U)) { // kod: əvvəl kanal qurulur, menyu açıq qalır
+		Bildiris.Reset();
+		Kanal.Reset();
+		Kanal = FKanal::Qosul(U);
+		bKanalQos = true;
+		return;
+	}
 	if (!U.Contains(TEXT(":"))) U += TEXT(":7777");
 	Bildiris.Reset();
 	bAnaya = true;
@@ -703,6 +780,7 @@ void UTaktikiGi::Qosul(const FString &Un) {
 }
 void UTaktikiGi::Init() {
 	Super::Init();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UTaktikiGi::KanalTik), .1f);
 	{
 		IAssetRegistry &R = FAssetRegistryModule::GetRegistry();
 		const TArray<FString> Q = { TEXT("/Game/Silah"), TEXT("/Game/Ses"), TEXT("/Game/Model"), TEXT("/Game/Esger") };
@@ -843,7 +921,8 @@ void UTaktikiGi::Basla(int32 No) {
 	Kec(S->Xerite, (Rejim ? FString::Printf(TEXT("listen?Rejim=%d?"), Rejim) : FString()) + FString::Printf(TEXT("Ssenari=%s"), S->Kod));
 }
 void UTaktikiGi::AnaMenyu() {
+	if (Kanal && !Kanal->bEv) KanalBagla();
 	bAnaya = true;
 	Rejim = 0;
-	Kec(TEXT("Baza"), TEXT("Menyu"));
+	Kec(TEXT("Susa"), TEXT("Menyu"));
 }

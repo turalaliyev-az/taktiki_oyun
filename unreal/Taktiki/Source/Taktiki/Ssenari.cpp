@@ -17,7 +17,9 @@ const TArray<FVector2D> &KorpuYolu() {
 	}();
 	return Y;
 }
+double SusaQirag(double X) { return 44 + 7 * FMath::Sin((X + 20) / 31) + 3.5 * FMath::Sin(X / 11 + 1); }
 FVector PlanYeri(const FString &X) {
+	if (X == TEXT("Susa")) return FVector(0, -6, 400);
 	if (X == TEXT("Kend")) return FVector(-12, 4, 250);
 	if (X == TEXT("Korpu")) return FVector(-70, 50, 380);
 	return FVector(0, -32, 250);
@@ -115,6 +117,34 @@ const TArray<FSsenari> &Hami() {
 			X.Obyektler = { { O::ANBAR, 23.5, -22.5, .2 }, { O::CEN, -12, -60, 1.1 } };
 			X.Deste = 4, X.Qumbara = 4, X.Tustu = 3, X.Yuk = 3, X.Topcu = 1, X.Dron = 2, X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
 		}
+		{
+			FSsenari &X = L.AddDefaulted_GetRef();
+			X.Kod = TEXT("susa"), X.Ad = TEXT("Şuşa"), X.AltAd = TEXT("Vətən müharibəsi"), X.Xerite = TEXT("Susa"), X.Gun = EGun::Seher, X.Vaxt = TEXT("Noyabr 2020, səhər, duman");
+			X.Tesvir = TEXT("Şuşa sıldırım qayanın üstündədir. Yollar minalanıb, texnika qalxa bilmir. Qalır bir yol: gecə meşə ilə gəlib, yüngül silahla qayaya dırmaşmaq.\n\nDərənin dibindəsən, duman hələ qalxmayıb. Yuxarıda Cıdır düzü, səngərlər və iki atəş nöqtəsi var, onun arxasında şəhər.");
+			X.Plan = TEXT("1. Qayadakı cığırla və ya kəndir asılmış pillələrlə (Boşluq) Cıdır düzünə qalx.\n2. Sursat və yanacaq həyətlərini partlat, meydana çıx.\n3. Əks-hücumu dəf et, meydanda bayrağı qaldır (F).");
+			X.Bas = { -74, 108 }, X.BasYaw = -.5;
+			X.Hedefler = {
+				{ .Nov = EHedef::CIX, .Metn = TEXT("Qayaya dırmaş, Cıdır düzünə çıx"), .Yer = { 14, 33 }, .R = 9, .Merhele = 0 },
+				{ .Nov = EHedef::DAGIT, .Metn = TEXT("Sursat yığınını və yanacağı partlat"), .Yer = { -36, -24 }, .Say = 2, .Merhele = 1 },
+				{ .Nov = EHedef::CIX, .Metn = TEXT("Şəhərin meydanına çat"), .Yer = { 1, -60 }, .R = 9, .Merhele = 2 },
+				{ .Nov = EHedef::MUDAFIE, .Metn = TEXT("Meydanı saxla: əks-hücumu dəf et"), .Yer = { 1, -63 }, .Say = 3, .Merhele = 3 },
+				{ .Nov = EHedef::BAYRAQ, .Metn = TEXT("Meydanda bayrağı qaldır"), .Yer = { 6, -65 }, .Merhele = 4 },
+			};
+			X.Dusmenler = {
+				{ .X = -20, .Z = 36.9, .Yaw = P, .Silah = TEXT("PKM"), .bSabit = true }, { .X = 53, .Z = 42.9, .Yaw = P, .Silah = TEXT("PKM"), .bSabit = true },
+				{ .X = -40, .Z = 31, .Marsrut = { { -40, 31 }, { -8, 33 }, { 4, 27 }, { -12, 26 } } }, { .X = 24, .Z = 33, .Marsrut = { { 24, 33 }, { 46, 36 }, { 62, 31 }, { 34, 28 } } },
+				{ .X = -22, .Z = 18.2, .Yaw = P }, { .X = -3, .Z = 20.7, .Yaw = P }, { .X = 43, .Z = 21.2, .Yaw = P, .Silah = TEXT("RPK") },
+				{ .X = 3, .Z = -8, .Marsrut = { { 3, -8 }, { 8, 6 }, { 11, 14 }, { -6, 4 } } },
+				{ .X = -33, .Z = -21, .Yaw = P }, { .X = -41, .Z = -29, .Yaw = P * .5 }, { .X = 29, .Z = -21, .Yaw = P }, { .X = 41, .Z = -28, .Yaw = -P * .5 },
+				{ .X = 17, .Z = -39.9, .Yaw = P, .Silah = TEXT("SVD"), .Y = 4.6, .bSabit = true },
+				{ .X = -50, .Z = -42, .Marsrut = { { -50, -42 }, { -50, -88 }, { -20, -94 }, { -4, -94 }, { -48, -92 } } }, { .X = 46, .Z = -42, .Marsrut = { { 46, -42 }, { 46, -88 }, { 12, -94 }, { 44, -92 } } },
+				{ .X = 6, .Z = -57, .Yaw = P }, { .X = -7, .Z = -74, .Yaw = P }, { .X = 2.5, .Z = -111, .Yaw = P },
+			};
+			X.Obyektler = { { O::ANBAR, -36, -24.5, .2 }, { O::CEN, 34, -25, 1.1 }, { O::SURSAT, 10.5, 19, .3 }, { O::SURSAT, -10, -56, .2 }, { O::SURSAT, 11.5, -69, -.3 }, { O::BAYRAQ, 6, -65 } };
+			X.Merkez = { 1, -63 };
+			X.Dalgalar = { { 25, 7, { { 2, -130 }, { -41, -128 } } }, { 30, 9, { { 76, -34 }, { -76, -96 } }, 1 }, { 30, 11, { { 2, -130 }, { 76, -34 }, { -41, -128 } }, 2 } };
+			X.Silah = TEXT("HK416"), X.bSusdurucu = true, X.Deste = 4, X.Qumbara = 4, X.Tustu = 3, X.Yuk = 3, X.Topcu = 1, X.Dron = 2, X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
+		}
 		// silahı göstərilməyən düşmənlər qarışıq silahlanır
 		static const TCHAR *Qr[8] = { TEXT("AK-74"), TEXT("AKM"), TEXT("AK-74"), TEXT("AKS-74U"), TEXT("RPK"), TEXT("AK-74"), TEXT("Vityaz"), TEXT("Saiga-12") };
 		for (int32 N = 0; N < L.Num(); N++)
@@ -138,6 +168,7 @@ const TArray<FSsenari> &Meydanlar() {
 		E(TEXT("m_kend"), TEXT("Kənd döyüşü"), TEXT("Kend"), EGun::Gunduz, TEXT("Gündüz, 13:20"), TEXT("İki komanda kəndin əks uclarından girir. Dar küçələr, həyət divarları və iki mərtəbəli evlər yaxın döyüş üçündür."), { -84, 12 }, -P * .5, { 84, -4 });
 		E(TEXT("m_baza"), TEXT("Baza döyüşü"), TEXT("Baza"), EGun::Qurub, TEXT("Qürub, 19:40"), TEXT("Cənub yolu və şimal meşəsi üz-üzə. Ortada anbar, kazarma və qüllələr var."), { -3, 46 }, 0, { 6, -84 });
 		E(TEXT("m_korpu"), TEXT("Körpü döyüşü"), TEXT("Korpu"), EGun::Gunduz, TEXT("Gündüz, 10:30"), TEXT("Çayın iki sahili. Körpü qısadır, amma açıqdır: uzaq silah burada güclüdür."), { -66, -14 }, -P * .5, { 62, -40 });
+		E(TEXT("m_susa"), TEXT("Şuşa döyüşü"), TEXT("Susa"), EGun::Gunduz, TEXT("Gündüz, 12:10"), TEXT("Bir komanda Cıdır düzündən, o biri qala qapısından girir. Ortada daş küçələr və şəhərin meydanı var."), { 14, 30 }, 0, { 0, -108 });
 		return R;
 	}();
 	return L;

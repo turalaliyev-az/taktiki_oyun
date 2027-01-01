@@ -1,0 +1,35 @@
+TAKTİKİ: dostla internetdən oynamaq
+
+KOMPÜTER
+  Linux (64 bit, Ubuntu 22.04 və ya daha yeni). Bu paket Windows-da açılmır.
+  Videokart: ən azı GTX 1660 / RTX 2060 və ya RX 5600 (6 GB), təzə drayver (Vulkan 1.3).
+  Yaddaş 16 GB, diskdə 3 GB boş yer.
+
+AÇMAQ
+  1. Arxivi aç (sağ düymə, "Buraya çıxar").
+  2. "Taktiki" qovluğunda terminal aç və yaz:   ./Taktiki.sh
+     İlk açılış bir-iki dəqiqə çəkə bilər, videokart hazırlıq görür.
+
+DOSTUNUN OTAĞINA GİRMƏK
+  1. Menyuda "Onlayn oyun".
+  2. Adını yaz.
+  3. Sağda "Kodla və ya ünvanla qoşul" sahəsinə dostunun göndərdiyi kodu yapışdır (Ctrl+V), "Qoşul" bas.
+  Dostun oyunu hələ başlatmayıbsa, gözləyir və oyun başlayan kimi özü girir.
+
+ÖZÜN OTAQ AÇMAQ
+  1. Menyuda "Onlayn oyun", missiyanı və ya komanda döyüşünü seç.
+  2. "Kod al" bas, 10-20 saniyə gözlə, "Kodu köçür" bas və dostuna göndər (WhatsApp, Telegram, fərqi yoxdur).
+  3. "Otağı aç və başla".
+  Kod oyun açıq olduğu müddətdə işləyir. Routerdə heç nə açmaq lazım deyil.
+  Oyunun içində kodu yenidən görmək üçün Esc.
+
+OYUNDA
+  F1 bütün düymələri göstərir. T (saxla) mikrofonla danış, Enter hamıya yaz, Tab oyunçular.
+
+ALINMASA
+  "Belə otaq yoxdur": kodda səhv var, ya da dostun oyunu bağlayıb.
+  "Qısa müddətdə çox otaq açılıb": 10-15 dəqiqə gözlə, sonra yenidən "Kod al".
+  Oyun açılmırsa videokartın drayverini yenilə.
+
+Otağın tanışlıq kanalı Cloudflare-in pulsuz xidmətindən keçir (cloudflared, Apache-2.0, https://github.com/cloudflare/cloudflared).
+Tanışlıqdan sonra iki kompüter imkan olanda birbaşa bağlanır, bunun üçün bir-birinin internet ünvanını görürlər.

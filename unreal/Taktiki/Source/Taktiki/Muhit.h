@@ -157,5 +157,5 @@ class TAKTIKI_API AYigim : public AActor {
 public:
 	AYigim();
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Hisse;
-	void Elave(UStaticMesh *M, const TArray<FTransform> &T, bool bToqqusma, float UzaqM, bool bKolge);
+	UInstancedStaticMeshComponent *Elave(UStaticMesh *M, const TArray<FTransform> &T, bool bToqqusma, float UzaqM, bool bKolge);
 };

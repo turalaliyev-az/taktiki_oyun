@@ -1,5 +1,6 @@
 #pragma once
 // Xəritə qurucusunun ortaq hissəsi: relyef, divarlar, binalar, əşyalar, bitki. Hər xəritə FQur-dan törəyir.
+#include "Async/ParallelFor.h"
 #include "Hazirliq.h"
 #include "MeshQur.h"
 
@@ -94,6 +95,7 @@ struct FQur {
 	const TCHAR *CatiMt = TEXT("dam");      ///< çatının dəmiri
 	double SuY = -1e6;                      ///< çayın səthi (m)
 	TArray<FTransform> Qaya;                ///< əllə qoyulan iri daşlar
+	TArray<FTransform> Cinar;               ///< əllə qoyulan iri ağaclar
 
 	UStaticMesh *M(const FString &Ad, FMeshQur &Q, bool bToqqusma = true, bool bNanite = true) {
 		FMeshQur::FSecim S;
@@ -184,6 +186,25 @@ struct FQur {
 		Qoy(M(Ad, Q), Kunc, 0, TEXT("Binalar"));
 		if (!Sz.Bos()) Qoy(M(Ad + TEXT("_suse"), Sz, true, false), Kunc, 0, TEXT("Binalar"));
 	}
+	/// Maili dam lövhəsi (sm). Kirəmitin sıraları yamac boyu düzülür, ona görə üst səthin öz uv-si var
+	void DamLovhe(FMeshQur &Q, const FVector &Mk, double En, double Uz, const FQuat &D) {
+		if (FString(CatiMt) != TEXT("kiremit")) {
+			Q.Qutu(Mk, FVector(En, Uz, .12), CatiMt, 0, D);
+			return;
+		}
+		Q.Qutu(Mk - D.RotateVector(FVector(0, 0, 3)), FVector(En, Uz, 5), TEXT("agac"), 0, D);
+		const double S = D.RotateVector(FVector(0, 1, 0)).Z > 0 ? 1 : -1; // yuxarı tərəf
+		auto N = [&](double A, double B) { return Mk + D.RotateVector(FVector(A * En * .5, B * Uz * .5, 2.5)); };
+		const FVector Nr = D.RotateVector(FVector::UpVector), P[4] = { N(-1, -S), N(1, -S), N(1, S), N(-1, S) };
+		const double U = En / 190, V = Uz / 190;
+		Q.Ucbucaq({ P[0], P[1], P[2] }, { Nr, Nr, Nr }, { { 0, V }, { U, V }, { U, 0 } }, TEXT("kiremit"));
+		Q.Ucbucaq({ P[0], P[2], P[3] }, { Nr, Nr, Nr }, { { 0, V }, { U, 0 }, { 0, 0 } }, TEXT("kiremit"));
+		for (double X = -.5; X <= .5; X += .5) { // kənar taxtaları
+			if (X == 0) continue;
+			Q.Qutu(Mk + D.RotateVector(FVector(X * En, 0, -2)), FVector(4, Uz, 14), TEXT("agac"), .4, D);
+		}
+		Q.Qutu(Mk + D.RotateVector(FVector(0, -S * Uz * .5, -2)), FVector(En, 4, 12), TEXT("agac"), .4, D);
+	}
 	struct FTerefler { FBosluqlar N, S, W, E; };
 	void Bina(const FString &Ad, double X, double Z, double En, double Der, double Hun, double Qal, const TCHAR *Mt, const FTerefler &B, const TCHAR *DamMt, double DamQal, bool bCati) {
 		const FVector K = GV(X, BinaY, Z);
@@ -216,7 +237,7 @@ struct FQur {
 			for (int32 I = -1; I <= 1; I += 2) {
 				const FQuat Qr(FVector(1, 0, 0), -I * Al);
 				const double Oz = Der * .5 + I * (Der * .5 + Cx) * .5, Oy = Y0 + Yk - (Der * .5 + Cx) * .5 * FMath::Tan(Al) + .02;
-				Q.Qutu(GV(En * .5, Oy, Oz), FVector((En + .8) * METR, Uz * METR, .12), CatiMt, 0, Qr);
+				DamLovhe(Q, GV(En * .5, Oy, Oz), (En + .8) * METR, Uz * METR, Qr);
 				Q3(Q, En * .5, Y0 + .02, Der * .5 + I * (Der * .5 + .02), En, .12, .05, TEXT("agac"));
 				const double Xk = I < 0 ? 0 : En; // alın üçbucağı
 				for (int32 S = -1; S <= 1; S += 2) {
@@ -224,6 +245,7 @@ struct FQur {
 					Q.Ucbucaq(T, { N, N, N }, { { 0, 0 }, { Der, 0 }, { Der * .5, Yk } }, bAgac ? TEXT("agac") : (Qal < .01 ? TEXT("anbar") : Mt));
 				}
 			}
+			if (FString(CatiMt) == TEXT("kiremit")) Q.Silindr(GV(-.4, Y0 + Yk + .06, Der * .5), GV(En + .4, Y0 + Yk + .06, Der * .5), 11, 11, 8, TEXT("kiremit"), 1.9); // at beli
 			for (double A = 0; A <= En + .01; A += En / FMath::RoundToDouble(En / 2.5)) // fermalar
 				for (int32 I = -1; I <= 1; I += 2) T3(Q, FVector(A, Y0 + .03, Der * .5 + I * Der * .5), FVector(A, Y0 + Yk - .05, Der * .5), .06, bAgac ? TEXT("agac") : TEXT("cerceve"));
 			if (DamQal <= 0)
@@ -315,11 +337,118 @@ struct FQur {
 		Qoy(*V, GV(X, 0, Z), bX ? 0 : -UE_DOUBLE_HALF_PI);
 	}
 
+	// ---------- evlər ----------
+	struct FEv { TArray<FHisse> H; FVector2D O; };
+	TMap<int32, FEv> Nov; ///< ev nümunələri: bir dəfə qurulur, çox yerə qoyulur
+	void EvQoy(int32 Tip, double X, double Z, int32 Don) {
+		const FEv &E = Nov[Tip];
+		const FVector C = GV(E.O.X * .5, 0, E.O.Y * .5);
+		const FRotator R(0, -90.0 * Don, 0);
+		for (const FHisse &H : E.H) Qoy(H.M, GV(X, 0, Z) + R.RotateVector(H.P - C), H.Yaw + Don * UE_DOUBLE_HALF_PI, TEXT("Evler"));
+	}
+	void Mebelle(double X, double Z, UStaticMesh *Mm, double Yaw) { Qoy(Mm, GV(X, .03 + BinaY, Z), Yaw); }
+	/// Daş ev: cənub tərəfdə açıq qalereya və bayır pilləkəni
+	void IkiMertebe(const FString &Ad, double En, double Der, const TCHAR *Ms = TEXT("das"), const TCHAR *Us = TEXT("suvaq"), const TCHAR *Dam = TEXT("dam_q")) {
+		const double H1 = 2.8, Dq = .22, Y1 = H1 + Dq;
+		Bina(Ad + TEXT("a"), 0, 0, En, Der, H1, .40, Ms, { { { 2, 1.1, 1.0, 2.0, true }, { 8.6, 1.1, 1.0, 2.0, true } }, { { 7.2, 1.3, 0, 2.1 }, { 9.6, 1.1, 1.0, 2.0, true } }, { { 3.5, 1.1, 1.0, 2.0, true } }, { { 3.5, 1.1, 1.0, 2.0, true } } }, TEXT("beton2"), Dq, false);
+		Mebelle(1.0, 2.0, Rfm, 0), Mebelle(5, 1.1, Msm, 0);
+		BinaY = Y1;
+		CatiMt = Dam;
+		Bina(Ad + TEXT("b"), 0, 0, En, Der, 2.6, .25, Us, { { { 2, 1.2, .9, 2.0, true }, { 8.6, 1.2, .9, 2.0, true } }, { { 1.6, 1.3, .9, 2.0, true }, { 5.2, 1.1, 0, 2.1 }, { 8.8, 1.3, .9, 2.0, true } }, { { 3.6, 1.2, .9, 2.0, true } }, { { 3.6, 1.2, .9, 2.0, true } } }, TEXT("agac"), .05, true);
+		Divar(Ad + TEXT("_ara"), GV(0, BinaY, 0), FVector(7.4, 0, 0), Der, 2.6, .12, false, TEXT("suvaq2"), { { 5.4, 1.1, 0, 2.1 } }, -.125);
+		Mebelle(9.8, 1.3, Crm, UE_DOUBLE_HALF_PI), Mebelle(3, 1.0, Msm, 0), Mebelle(1, 6.8, Crm, 0);
+		BinaY = 0;
+		FMeshQur Q;
+		const double Z0 = Der + .3, Z1 = Der + 1.9, Z2 = Der + 2.95;
+		Q3(Q, En * .5, H1 + Dq * .5, (Z0 + Z1) * .5, En + .6, Dq, Z1 - Z0, TEXT("beton2"));
+		Q3(Q, 5.5, H1 + Dq * .5, (Z1 + Z2) * .5, 1.3, Dq, Z2 - Z1, TEXT("beton2"));
+		const int32 N = 15;
+		for (int32 I = 0; I < N; I++) { // bütöv daş pillələr
+			const double Y = Y1 * (I + 1) / (N + 1), X = .75 + I * .28;
+			Q3(Q, X, Y * .5, (Z1 + Z2) * .5, .285, Y, Z2 - Z1, Ms, .5);
+		}
+		for (double X : { .05, 4.0, 8.0, En - .05 }) {
+			Q3(Q, X, H1 * .5, Z1 - .15, .22, H1, .22, Ms);
+			Q3(Q, X, Y1 + 1.35, Z1 - .15, .10, 2.7, .10, TEXT("agac"));
+		}
+		auto Mehecer = [&](double Xa, double Za, double Xb, double Zb) {
+			const double L = FVector2D(Xb - Xa, Zb - Za).Size();
+			const int32 K = FMath::Max(2, FMath::RoundToInt32(L / .28));
+			T3(Q, FVector(Xa, Y1 + 1.0, Za), FVector(Xb, Y1 + 1.0, Zb), .07, TEXT("agac"));
+			for (int32 I = 0; I <= K; I++) T3(Q, FVector(FMath::Lerp(Xa, Xb, double(I) / K), Y1, FMath::Lerp(Za, Zb, double(I) / K)), FVector(FMath::Lerp(Xa, Xb, double(I) / K), Y1 + 1.0, FMath::Lerp(Za, Zb, double(I) / K)), .04, TEXT("agac"));
+		};
+		Mehecer(-.25, Z1 - .08, 4.8, Z1 - .08);
+		Mehecer(6.2, Z1 - .08, En + .25, Z1 - .08);
+		Mehecer(-.25, Z0, -.25, Z1 - .08);
+		Mehecer(En + .25, Z0, En + .25, Z1 - .08);
+		Mehecer(6.12, Z1, 6.12, Z2 - .05);
+		Mehecer(4.9, Z2 - .05, 6.12, Z2 - .05);
+		DamLovhe(Q, GV(En * .5, Y1 + 2.62, (Z0 + Z1) * .5 + .05), (En + .8) * METR, (Z1 - Z0 + .7) * METR, FQuat(FVector(1, 0, 0), -.16)); // qalereyanın damı
+		Qoy(M(Ad + TEXT("_qalereya"), Q), FVector::ZeroVector);
+	}
+	/// Dağılmış daş ev: divarların qalığı
+	void Xaraba(double X, double Z, double En, double Der, int32 Tx, double Yaw, const TCHAR *Mt = TEXT("das")) {
+		FRandomStream R(Tx);
+		FMeshQur Q;
+		auto Dv = [&](FVector2D A, FVector2D B) {
+			const double U = (B - A).Size();
+			double H = R.FRandRange(1.2f, 2.6f);
+			const bool bX = FMath::Abs(B.X - A.X) > FMath::Abs(B.Y - A.Y);
+			TArray<double> Hd; // divarın sınıq üst xətti
+			for (double a = 0; a <= U + .5; a += .5) Hd.Add(H = FMath::Clamp(H + R.FRandRange(-.5f, .46f), .3, 2.7));
+			for (double Y = -.4; Y < 2.7;) { // daş cərgələri
+				const double Sh = R.FRandRange(.20f, .32f);
+				for (double a = R.FRandRange(-.3f, 0.f); a < U;) {
+					const double Sw = R.FRandRange(.32f, .68f), A0 = FMath::Max(a, 0.0), A1 = FMath::Min(a + Sw, U), Or = (A0 + A1) * .5;
+					a += Sw;
+					if (A1 - A0 < .08 || Y + Sh * .4 > FMath::Lerp(Hd[int32(Or / .5)], Hd[int32(Or / .5) + 1], FMath::Frac(Or / .5))) continue;
+					const FVector2D P = A + (B - A) * (Or / U);
+					const double Ql = .46 + R.FRandRange(-.035f, .035f), Lx = A1 - A0 + .012;
+					Q3(Q, P.X, Y + Sh * .5, P.Y, bX ? Lx : Ql, Sh + .012, bX ? Ql : Lx, Mt, 2.2);
+				}
+				Y += Sh;
+			}
+		};
+		Dv({ 0, 0 }, { En, 0 }), Dv({ 0, 0 }, { 0, Der }), Dv({ En, 0 }, { En, Der * .7 }), Dv({ 0, Der }, { En * .35, Der }), Dv({ En * .62, Der }, { En, Der }), Dv({ En * .55, 0 }, { En * .55, Der * .5 });
+		for (int32 I = 0; I < 26; I++) { // uçqun
+			const double S = R.FRandRange(.18f, .5f);
+			Q.Qutu(GV(R.FRandRange(-.8f, float(En) + .8f), S * .2, R.FRandRange(-.8f, float(Der) + .8f)), GV(S, S * .7, S * .8), Mt, 3, FQuat(FRotator(R.FRandRange(-25, 25), R.FRandRange(0, 360), R.FRandRange(-25, 25))));
+		}
+		for (int32 I = 0; I < 4; I++) Q.Tir(GV(R.FRandRange(0, float(En)), .2, R.FRandRange(0, float(Der))), GV(R.FRandRange(0, float(En)), R.FRandRange(.5f, 2.2f), R.FRandRange(0, float(Der))), 14, TEXT("agac"));
+		Qoy(M(FString::Printf(TEXT("xaraba_%d"), Tx), Q), GV(X, Yer(X + En * .5, Z + Der * .5) - .05, Z), Yaw, TEXT("Xaraba"));
+	}
+	void Das(double X, double Z, double B, FRandomStream &R, double Bat = .25) {
+		Qaya.Add(FTransform(FRotator(R.FRandRange(-16, 16), R.FRandRange(0, 360), R.FRandRange(-16, 16)), GV(X, Yer(X, Z) - Bat * B, Z), FVector(B * R.FRandRange(.85f, 1.2f), B * R.FRandRange(.85f, 1.2f), B * R.FRandRange(.8f, 1.15f))));
+	}
+
+	/// Çay daşından alçaq hasar: A-dan B-yə
+	void DasHasar(double X0, double Z0, double X1, double Z1, double H = 1.25, const TCHAR *Mt = TEXT("das")) {
+		const FVector2D A(X0, Z0), V = FVector2D(X1, Z1) - A;
+		const int32 N = FMath::Max(1, FMath::RoundToInt32(V.Size() / 3.2));
+		const double L = V.Size() / N;
+		const FString An = FString::Printf(TEXT("%s_hasar_%d_%d"), Mt, FMath::RoundToInt32(L * 100), FMath::RoundToInt32(H * 100));
+		UStaticMesh **X = Anbar.Find(An);
+		if (!X) {
+			FMeshQur Q;
+			Q3(Q, L * .5, H * .5 - .15, 0, L, H + .3, .42, Mt, 1.5);
+			FRandomStream R(FMath::RoundToInt32(L * 1000));
+			for (double a = .18; a < L - .1;) { // üst sıranın ayrı daşları
+				const double E = FMath::Min(double(R.FRandRange(.28f, .55f)), L - a);
+				Q3(Q, a + E * .5 - .18, H + .05, R.FRandRange(-.03f, .03f), E - .02, R.FRandRange(.12f, .24f), R.FRandRange(.38f, .47f), Mt, 2.5);
+				a += E;
+			}
+			X = &Anbar.Add(An, M(An, Q));
+		}
+		for (int32 I = 0; I < N; I++) {
+			const FVector2D P = A + V * I / N;
+			Qoy(*X, GV(P.X, Kenar(P.X, P.Y) > 0 ? Yer(P.X, P.Y) : 0, P.Y), -FMath::Atan2(V.Y, V.X), TEXT("Hasar"));
+		}
+	}
 	// ---------- əşyalar ----------
 	void Esya(const TCHAR *Ad, double X, double Z, double Yaw, double Ust = 0, double B = 1) { Qoy(Model(Ad), GV(X, Kenar(X, Z) > 0 ? Yer(X, Z) + Ust : Ust, Z), Yaw, TEXT("Esya"), B); }
 	TArray<FTransform> Kiseler;
 	void QumKisesi(double X, double Z, double Uz, bool bX, FRandomStream &R, int32 Sira = 5) {
-		const double Hund = Sira * .19 + .01;
+		const double Hund = Sira * .19 + .01, Y0 = Kenar(X, Z) > 0 ? Yer(X, Z) - .03 : 0;
 		const FString Ad = FString::Printf(TEXT("qum_qab_%d"), FMath::RoundToInt32(Uz * 10));
 		UStaticMesh **V = Anbar.Find(Ad);
 		if (!V) {
@@ -327,13 +456,13 @@ struct FQur {
 			Q3(Q, 0, Hund * .5, 0, Uz - .06, Hund, .42, TEXT("qum"), 0);
 			V = &Anbar.Add(Ad, M(Ad, Q));
 		}
-		Gizli(*V, GV(X, 0, Z), bX ? 0 : -UE_DOUBLE_HALF_PI);
+		Gizli(*V, GV(X, Y0, Z), bX ? 0 : -UE_DOUBLE_HALF_PI);
 		const int32 Nk = FMath::RoundToInt32(Uz / .60);
 		for (int32 J = 0; J < Sira; J++)
 			for (int32 I = 0; I < Nk + 1 - J % 2; I++) {
 				const double A = (I - Nk * .5 + (J % 2) * .5) * Uz / (Nk + .3);
 				for (int32 K = -1; K <= 1; K += 2)
-					Kiseler.Add(FTransform(FQuat(FVector::UpVector, (bX ? 0 : UE_DOUBLE_HALF_PI) + R.FRandRange(-.07f, .07f)), bX ? GV(X + A, .105 + J * .19, Z + K * .11) : GV(X + K * .11, .105 + J * .19, Z + A), FVector(1, 1, R.FRandRange(.95f, 1.1f))));
+					Kiseler.Add(FTransform(FQuat(FVector::UpVector, (bX ? 0 : UE_DOUBLE_HALF_PI) + R.FRandRange(-.07f, .07f)), bX ? GV(X + A, Y0 + .105 + J * .19, Z + K * .11) : GV(X + K * .11, Y0 + .105 + J * .19, Z + A), FVector(1, 1, R.FRandRange(.95f, 1.1f))));
 			}
 	}
 	void Masin(double X, double Z, bool bX) {
@@ -493,12 +622,128 @@ struct FQur {
 			}
 		UE_LOG(LogTaktiki, Display, TEXT("yer: %d xətt, %d üçbucaq"), N, Uc);
 	}
+	/// Xəritənin ətrafında uzaq dağlar: relyefin kənarından 5 km-ə qədər. Hmax: zirvələr (m), Tox: naxışın toxumu
+	/// Uzaq dağların hündürlük toru: suayrıcılar, üstündən axan su damcıları dərələri yarır, sonra dik yerlər uçub yatır
+	static constexpr int32 DT = 900; ///< torun tərəfi
+	static constexpr double DX = 12; ///< xananın ölçüsü (m)
+	TArray<float> DagToru(double Hmax, double Tox) {
+		TArray<float> H;
+		H.SetNumZeroed(DT * DT);
+		ParallelFor(DT, [&](int32 J) {
+			for (int32 I = 0; I < DT; I++) {
+				const double X = (I - DT / 2) * DX, Z = (J - DT / 2) * DX, R = FVector2D(X, Z).Size(), Zr = Hamar(560, 3900, R);
+				const double Ex = Kuy(X, Z, 1300, 2, Tox + 60) * 520, Ez = Kuy(X, Z, 1300, 2, Tox + 75) * 520;
+				double Sl = 0, Cm = 0, Am = 1;
+				for (int32 K = 0; K < 3; K++) { // suayrıcılar: yuvarlaq belli
+					const double Q = Kuy(X + Ex, Z + Ez, 2700 / FMath::Pow(2.15, K), 1, Tox + K * 13);
+					Sl += Am * FMath::Max(1 - FMath::Sqrt(Q * Q * 5.2 + .012), 0.0), Cm += Am, Am *= .46;
+				}
+				Sl = Sl / Cm * .78 + (Kuy(X, Z, 520, 5, Tox + 90) + .5) * .30;
+				H[J * DT + I] = float((.05 + .95 * Zr) * FMath::Max(Sl, 0.0));
+			}
+		});
+		// su aşınması
+		constexpr int32 RD = 3;
+		TArray<TPair<FIntPoint, float>> Fr;
+		float Ck = 0;
+		for (int32 Y = -RD; Y <= RD; Y++)
+			for (int32 X = -RD; X <= RD; X++)
+				if (const float Cq = RD - FMath::Sqrt(float(X * X + Y * Y)); Cq > 0) Fr.Add({ FIntPoint(X, Y), Cq }), Ck += Cq;
+		for (auto &F : Fr) F.Value /= Ck;
+		FRandomStream R(int32(Tox) * 7 + 3);
+		for (int32 D = 0; D < 850000; D++) {
+			FVector2f P(R.FRandRange(4.f, DT - 6.f), R.FRandRange(4.f, DT - 6.f)), Y(0, 0);
+			float V = 1, Su = 1, Yk = 0;
+			for (int32 K = 0; K < 46; K++) {
+				const int32 X0 = int32(P.X), Y0 = int32(P.Y), Ix = Y0 * DT + X0;
+				const float u = P.X - X0, v = P.Y - Y0, a = H[Ix], b = H[Ix + 1], c = H[Ix + DT], d = H[Ix + DT + 1], h0 = a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+				const FVector2f Gr((b - a) * (1 - v) + (d - c) * v, (c - a) * (1 - u) + (d - b) * u);
+				Y = Y * .06f - Gr * .94f;
+				if (!Y.Normalize(1e-12f)) break;
+				P += Y;
+				if (P.X < 4 || P.Y < 4 || P.X > DT - 6 || P.Y > DT - 6) break;
+				const int32 X1 = int32(P.X), Y1 = int32(P.Y), Jx = Y1 * DT + X1;
+				const float s = P.X - X1, t = P.Y - Y1, Dh = H[Jx] * (1 - s) * (1 - t) + H[Jx + 1] * s * (1 - t) + H[Jx + DT] * (1 - s) * t + H[Jx + DT + 1] * s * t - h0;
+				const float Tt = FMath::Max(-Dh * V * Su * 4.f, .0008f);
+				if (Yk > Tt || Dh > 0) { // çökür
+					const float Q = Dh > 0 ? FMath::Min(Dh, Yk) : (Yk - Tt) * .3f;
+					Yk -= Q;
+					H[Ix] += Q * (1 - u) * (1 - v), H[Ix + 1] += Q * u * (1 - v), H[Ix + DT] += Q * (1 - u) * v, H[Ix + DT + 1] += Q * u * v;
+				} else { // yuyur
+					const float Q = FMath::Min((Tt - Yk) * .3f, -Dh);
+					for (const auto &F : Fr) H[(Y0 + F.Key.Y) * DT + X0 + F.Key.X] -= Q * F.Value;
+					Yk += Q;
+				}
+				V = FMath::Sqrt(FMath::Max(V * V - Dh * 4, .01f));
+				Su *= .985f;
+			}
+		}
+		// uçqun: 41 dərəcədən dik yamac qalmır
+		const float Hd = float(.87 * DX / Hmax);
+		for (int32 K = 0; K < 40; K++)
+			for (int32 J = 1; J + 1 < DT; J++)
+				for (int32 I = 1; I + 1 < DT; I++) {
+					const int32 C = J * DT + I;
+					int32 En = C;
+					for (const int32 Q : { C - 1, C + 1, C - DT, C + DT })
+						if (H[Q] < H[En]) En = Q;
+					if (const float F = H[C] - H[En] - Hd; F > 0) H[C] -= F * .3f, H[En] += F * .3f;
+				}
+		for (float &X : H) X *= float(Hmax);
+		return H;
+	}
+	void Daglar(double Hmax, double Tox, const TCHAR *Mt = TEXT("dag")) {
+		const TArray<float> Tr = DagToru(Hmax, Tox);
+		TArray<double> Hl = { 322, 332, 348 };
+		for (double A = 364, Ad = 14; A < 5250; A += Ad, Ad *= 1.018) Hl.Add(A);
+		const int32 N = 1080;
+		auto Nq = [&](double S, int32 I) { // kvadrat halqadan dairəyə keçir
+			const double A = PI2 * (I % N) / N, C = FMath::Cos(A), D = FMath::Sin(A), Kv = S / FMath::Max(FMath::Abs(C), FMath::Abs(D)), R = FMath::Lerp(Kv, S, Hamar(400, 900, S));
+			return FVector2D(C * R, D * R - 40);
+		};
+		auto Hnd = [&](const FVector2D &P) {
+			const double K = Hamar(360, 1000, FVector2D(P.X, P.Y + 40).Size()), X = FMath::Clamp(P.X / DX + DT / 2, 1.0, DT - 3.0), Z = FMath::Clamp((P.Y + 40) / DX + DT / 2, 1.0, DT - 3.0);
+			const int32 I = int32(X), J = int32(Z), C = J * DT + I;
+			const double Dg = FMath::BiLerp(double(Tr[C]), double(Tr[C + 1]), double(Tr[C + DT]), double(Tr[C + DT + 1]), X - I, Z - J);
+			return (K < 1 ? FMath::Lerp(Yer(P.X, P.Y), Dg, K) : Dg) - 1.2 * (1 - Hamar(324, 346, FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y + 40))));
+		};
+		TArray<FVector> P, Nr;
+		for (double S : Hl)
+			for (int32 I = 0; I < N; I++) {
+				const FVector2D V = Nq(S, I);
+				P.Add(GV(V.X, Hnd(V), V.Y));
+			}
+		const int32 L = Hl.Num();
+		for (int32 J = 0; J < L; J++)
+			for (int32 I = 0; I < N; I++) {
+				const FVector A = P[J * N + (I + 1) % N] - P[J * N + (I + N - 1) % N], B = P[FMath::Min(J + 1, L - 1) * N + I] - P[FMath::Max(J - 1, 0) * N + I];
+				FVector X = FVector::CrossProduct(A, B).GetSafeNormal();
+				Nr.Add(X.Z < 0 ? -X : X);
+			}
+		FMeshQur Q;
+		for (int32 J = 0; J + 1 < L; J++)
+			for (int32 I = 0; I < N; I++) {
+				const int32 V[4] = { J * N + I, J * N + (I + 1) % N, (J + 1) * N + (I + 1) % N, (J + 1) * N + I };
+				const FVector2D U(0, 0);
+				Q.Ucbucaq({ P[V[0]], P[V[1]], P[V[2]] }, { Nr[V[0]], Nr[V[1]], Nr[V[2]] }, { U, U, U }, Mt);
+				Q.Ucbucaq({ P[V[0]], P[V[2]], P[V[3]] }, { Nr[V[0]], Nr[V[2]], Nr[V[3]] }, { U, U, U }, Mt);
+			}
+		AStaticMeshActor *A = Qoy(M(TEXT("dag_") + XrAd, Q, false), FVector::ZeroVector, 0, TEXT("Dag"));
+		UStaticMeshComponent *C = A->GetStaticMeshComponent();
+		C->SetCastShadow(false);
+		C->bAffectDistanceFieldLighting = C->bAffectDynamicIndirectLighting = false;
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCanEverAffectNavigation(false);
+	}
 	AYigim *Yigim(const TCHAR *Ad) {
 		AYigim *Y = W->SpawnActor<AYigim>();
 		Y->SetActorLabel(Ad);
 		return Y;
 	}
-	struct FBitki { int32 Agac = 2300, Kol = 1400, Ot = 9000, Cemen = 330000, Das = 75; FBox2D AgacS{ { -255, -295 }, { 255, 215 } }, KolS{ { -170, -210 }, { 170, 140 } }, OtS{ { -135, -165 }, { 135, 95 } }, CemenS{ { -150, -180 }, { 150, 125 } }; };
+	struct FBitki { int32 Agac = 2300, Kol = 1400, Ot = 9000, Cemen = 330000, Das = 75; FBox2D AgacS{ { -255, -295 }, { 255, 215 } }, KolS{ { -170, -210 }, { 170, 140 } }, OtS{ { -135, -165 }, { 135, 95 } }, CemenS{ { -150, -180 }, { 150, 125 } };
+		double Yarpaqli = .62; ///< meşədə yarpaqlı ağacların payı
+		bool bPayiz = false;
+	};
 	TArray<FTransform> Meyve[2]; ///< yarpaqlı ağaclar: xəritə özü yerləşdirir
 	void MeyveQoy(double X, double Z, FRandomStream &R, double B0 = .85, double B1 = 1.25) {
 		const double B = R.FRandRange(float(B0), float(B1));
@@ -508,7 +753,7 @@ struct FQur {
 		FRandomStream R(4107);
 		auto Rr = [&](double A, double B) { return A + (B - A) * R.FRand(); };
 		auto Nq = [&](const FBox2D &B) { return FVector2D(Rr(B.Min.X, B.Max.X), Rr(B.Min.Y, B.Max.Y)); };
-		TArray<FTransform> Ag[3], Kl[3], Qj[2], Ot[5], Cm[3], Ds, Kt, Ort;
+		TArray<FTransform> Ag[3], Yr[4], Kl[5], Qj[2], Ot[5], Cm[3], Ds[8], Kt, Kt2, Cp[3], Ort;
 		TMap<FIntPoint, TArray<FVector2D>> Tor;
 		auto Yaxin = [&](double X, double Z, double M) {
 			const FIntPoint C(FMath::FloorToInt(X / 4), FMath::FloorToInt(Z / 4));
@@ -524,11 +769,23 @@ struct FQur {
 		for (int32 C = 0; C < 40000 && Sy < Q.Agac; C++) {
 			const FVector2D P = Nq(Q.AgacS);
 			const double X = P.X, Z = P.Y;
-			if (R.FRand() > Rl.Ehtimal(X, Z, 0) || Yaxin(X, Z, 2.4)) continue;
+			// küknar və yarpaqlı ağac topa-topa bitir, sərhəddə qarışır
+			const bool bYr = FMath::Clamp((Kuy(X, Z, 70, 2, 900) + .5) * .7 + R.FRand() * .3, 0.0, 1.0) < Q.Yarpaqli;
+			if (R.FRand() > Rl.Ehtimal(X, Z, 0) || Yaxin(X, Z, bYr ? 3.9 : 2.4)) continue;
 			Tor.FindOrAdd(FIntPoint(FMath::FloorToInt(X / 4), FMath::FloorToInt(Z / 4))).Add(P);
-			const double B = Rr(.75, 1.5);
-			Ag[Sy++ % 3].Add(Tr(X, Z, B, B * Rr(.92, 1.2), .12));
-			Ort.Add(FTransform(FQuat::Identity, GV(X, Yer(X, Z), Z), FVector(B)));
+			Sy++;
+			if (bYr) {
+				const double B = Rr(.72, 1.25), N = R.FRand();
+				Yr[N < .34 ? 0 : N < .62 ? 1 : N < .95 ? 2 : 3].Add(Tr(X, Z, B, B * Rr(.90, 1.15), .10));
+			} else {
+				const double B = Rr(.70, 1.35);
+				Ag[Sy % 3].Add(Tr(X, Z, B, B * Rr(.92, 1.2), .12));
+				Ort.Add(FTransform(FQuat::Identity, GV(X, Yer(X, Z), Z), FVector(B)));
+			}
+			if (R.FRand() < .30 && Kenar(X, Z) < 130) { // budaq-çırpı
+				const double A = R.FRand() * PI2, M = Rr(.8, 3.5), Xx = X + FMath::Cos(A) * M, Zz = Z + FMath::Sin(A) * M;
+				Cp[R.RandRange(0, 2)].Add(Tr(Xx, Zz, Rr(1.0, 1.8), 1.2, .01));
+			}
 			if (R.FRand() < .55 && Kenar(X, Z) < 130) {
 				const double A = R.FRand() * PI2, M = Rr(1.2, 4.0);
 				Qj[R.RandRange(0, 1)].Add(Tr(X + FMath::Cos(A) * M, Z + FMath::Sin(A) * M, Rr(1.0, 1.9), Rr(1.0, 1.9), .02));
@@ -538,7 +795,7 @@ struct FQur {
 			const FVector2D P = Nq(Q.KolS);
 			if (R.FRand() > Rl.Ehtimal(P.X, P.Y, 1)) continue;
 			const double B = Rr(.7, 1.35);
-			Kl[I % 3].Add(Tr(P.X, P.Y, B, B, .05));
+			Kl[I % 5].Add(Tr(P.X, P.Y, B * (I % 5 > 2 ? 1.5 : 1.05), B * (I % 5 > 2 ? 1.5 : 1.0), .06));
 		}
 		for (int32 I = 0; I < Q.Ot; I++) {
 			const FVector2D P = Nq(Q.OtS);
@@ -558,16 +815,26 @@ struct FQur {
 			if (R.FRand() > Rl.Ehtimal(X, Z, 4) || Yaxin(X, Z, 1.2)) continue;
 			const double B = Rr(.6, 1.9);
 			S++;
-			(S % 6 ? Ds : Kt).Add(FTransform(FRotator(Rr(-10, 10), Rr(0, 360), Rr(-10, 10)), GV(X, Yer(X, Z) - (S % 6 ? .22 * B : .03), Z), FVector(S % 6 ? B : Rr(.8, 1.2))));
+			if (S % 9 == 4) Kt2.Add(FTransform(FRotator(Rr(-4, 4), Rr(0, 360), 0), GV(X, Yer(X, Z) - .12, Z), FVector(Rr(.8, 1.3))));
+			else (S % 6 ? Ds[S % 8] : Kt).Add(FTransform(FRotator(Rr(-10, 10), Rr(0, 360), Rr(-10, 10)), GV(X, Yer(X, Z) - (S % 6 ? .20 * B : .03), Z), FVector(S % 6 ? B : Rr(.8, 1.2))));
 		}
-		Ds.Append(Qaya);
+		for (int32 I = 0; I < Qaya.Num(); I++) Ds[I % 8].Add(Qaya[I]);
 		AYigim *Ms = Yigim(TEXT("Mese")), *Al = Yigim(TEXT("Ot")), *Dg = Yigim(TEXT("Dash"));
 		for (int32 I = 0; I < 3; I++) Ms->Elave(Model(FString::Printf(TEXT("kuknar%d"), I)), Ag[I], true, 0, true);
-		for (int32 I = 0; I < 3; I++) Al->Elave(Model(FString::Printf(TEXT("kol%d"), I)), Kl[I], false, 130, true);
+		Yr[0].Append(Cinar);
+		for (int32 I = 0; I < 4; I++) {
+			UStaticMesh *X = Model(FString::Printf(TEXT("palid%d"), I));
+			if (auto *C = Ms->Elave(X, Yr[I], true, 0, true); C && Q.bPayiz) C->SetMaterial(C->GetMaterialIndex(TEXT("yarpaq_y")), Mat(TEXT("yarpaq_p")));
+		}
+		for (int32 I = 0; I < 5; I++)
+			if (auto *C = Al->Elave(Model(FString::Printf(TEXT("kolb%d"), I)), Kl[I], false, 150, true); C && Q.bPayiz) C->SetMaterial(0, Mat(TEXT("kolb_p")));
 		for (int32 I = 0; I < 2; I++) Al->Elave(Model(FString::Printf(TEXT("qiji%d"), I)), Qj[I], false, 70, false);
 		for (int32 I = 0; I < 5; I++) Al->Elave(Model(FString::Printf(TEXT("ot%d"), I)), Ot[I], false, 48, false);
 		for (int32 I = 0; I < 3; I++) Al->Elave(Model(FString::Printf(TEXT("cemen%d"), I)), Cm[I], false, 62, false);
-		Dg->Elave(Model(TEXT("das0")), Ds, true, 0, true);
+		Dg->Elave(Model(TEXT("das0")), Ds[7], true, 0, true);
+		for (int32 I = 0; I < 7; I++) Dg->Elave(Model(FString::Printf(TEXT("dasb%d"), I)), Ds[I], true, 0, true);
+		Dg->Elave(Model(TEXT("kutuk2")), Kt2, true, 0, true);
+		for (int32 I = 0; I < 3; I++) Dg->Elave(Model(FString::Printf(TEXT("cirpi%d"), I)), Cp[I], false, 40, false);
 		Dg->Elave(Model(TEXT("kotuk")), Kt, true, 0, true);
 		Dg->Elave(Model(TEXT("kise")), Kiseler, false, 0, true);
 		{ // yarpaq örtüyü görüşü bağlayır, gülləni yox
@@ -585,7 +852,11 @@ struct FQur {
 			YalnizBaxis(G->Hisse.Last());
 		}
 		if (Meyve[0].Num() + Meyve[1].Num()) {
-			for (int32 I = 0; I < 2; I++) Ms->Elave(Model(FString::Printf(TEXT("agac%d"), I)), Meyve[I], true, 0, true);
+			for (int32 I = 0; I < 2; I++) { // cavan ağac kiçildilir: yarpağı da xırdalaşır
+				TArray<FTransform> Tm = Meyve[I];
+				for (FTransform &X : Tm) X.SetScale3D(X.GetScale3D() * .62);
+				if (auto *C = Ms->Elave(Model(TEXT("palid2")), Tm, true, 0, true); C && I) C->SetMaterial(C->GetMaterialIndex(TEXT("yarpaq_y")), Mat(TEXT("yarpaq_p")));
+			}
 			FMeshQur M;
 			M.Silindr(FVector(0, 0, 150), FVector(0, 0, 430), 150, 110, 8, TEXT("qabiq"));
 			FMeshQur::FSecim S;
@@ -603,7 +874,7 @@ struct FQur {
 		}
 		int32 O = 0;
 		for (const auto &X : Ot) O += X.Num();
-		UE_LOG(LogTaktiki, Display, TEXT("bitki: ağac %d, kol %d, qıjı %d, ot %d, çəmən %d, daş %d, kisə %d"), Sy, Kl[0].Num() + Kl[1].Num() + Kl[2].Num(), Qj[0].Num() + Qj[1].Num(), O, Cm[0].Num() + Cm[1].Num() + Cm[2].Num(), Ds.Num(), Kiseler.Num());
+		UE_LOG(LogTaktiki, Display, TEXT("bitki: ağac %d, kol %d, qıjı %d, ot %d, çəmən %d, daş %d, kisə %d"), Sy, Kl[0].Num() * 5, Qj[0].Num() + Qj[1].Num(), O, Cm[0].Num() + Cm[1].Num() + Cm[2].Num(), Ds[0].Num() * 8, Kiseler.Num());
 	}
 };
 
@@ -611,4 +882,5 @@ struct FQur {
 void BazaQur(FQur &Q);
 void KendQur(FQur &Q);
 void KorpuQur(FQur &Q);
+void SusaQur(FQur &Q);
 } // namespace Hazirliq::Xr

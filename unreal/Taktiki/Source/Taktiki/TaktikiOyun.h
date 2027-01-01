@@ -11,6 +11,7 @@ class AEsger;
 class AMasin;
 class AAnbar;
 class AEsyaEl;
+class ABayraq;
 
 /// Əməliyyatın müştərilərə göndərilən halı
 USTRUCT()
@@ -102,6 +103,7 @@ public:
 	UPROPERTY(Replicated) TArray<TObjectPtr<AMasin>> Masinlar;
 	UPROPERTY(Replicated) TObjectPtr<AEsyaEl> Sened;
 	UPROPERTY(Replicated) TArray<TObjectPtr<AAnbar>> Anbarlar;
+	UPROPERTY(Replicated) TObjectPtr<ABayraq> Direk;
 	AStansiya *Stansiya() const { return St.Get(); }
 
 	// kəşfiyyat: dronun gördüyü düşmənlər bir müddət xəritədə və ekranda qalır

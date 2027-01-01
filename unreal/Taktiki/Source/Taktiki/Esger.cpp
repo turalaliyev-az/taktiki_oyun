@@ -173,8 +173,15 @@ void AEsger::Xeber(const FVector &P, double Xeta) {
 		}
 	}
 }
+void AEsger::HucumaKec(const FVector &P) {
+	if (bHucum || bSabit || bGirov || bDeste) return;
+	bHucum = true;
+	HucumYer = P;
+	Xeber(P, 12);
+}
 void AEsger::SesEsitdi(const FVector &P, double Guc) {
 	const double M = Mes(P);
+	if (bHucum && Hl == NOVBE && Mes(HucumYer) > 30) return; // hücuma qaçan səsə görə dayanmır
 	if (M < Guc && !bDeste) Xeber(P, FMath::Max(M * (Hl == NOVBE ? .30 : .10), 2.0));
 }
 void AEsger::DronEsitdi(ADron *D) {
@@ -300,7 +307,7 @@ void AEsger::Bax(double Dt) {
 	Hedef = Yax;
 	SonYer = Yax->Ayaq();
 	bSonYer = true;
-	SonVaxt = Vaxt();
+	SonVaxt = GorVaxt = Vaxt();
 	if (!bDeste && Hl != DOYUS) {
 		Hl = DOYUS;
 		Kec(YOX, 0);
@@ -368,6 +375,24 @@ void AEsger::Tick(float Dt) {
 	}
 	FVector Ist = Dusun(Dt);
 	DronaBax(Dt, Ist);
+	// ilişib: getmək istəyir, yerindən tərpənmir. Yana addım atır, yolu təzədən axtarır, alınmasa maneəni keçir
+	if (FVector::Dist2D(TixYer, Ayaq()) > 250) TixYer = Ayaq(), TixSay = 0;
+	TixT = Ist.Size2D() > .6 && GetVelocity().Size2D() < 30 ? TixT + Dt : 0;
+	if (YanT > 0) {
+		if ((YanT -= Dt) <= 0) YolHedef = FVector(1e9);
+		Ist = FRotator(0, 80 * YanI, 0).RotateVector(Ist);
+	} else if (TixT > 1.1) {
+		TixT = 0;
+		YanT = .7;
+		YanI = -YanI;
+		bool bYaxin = false;
+		for (const ACanli *K : Hami(GetWorld())) bYaxin |= K->bOyuncu && Mes(K->Ayaq()) < 14;
+		if (++TixSay > 4 && !bYaxin && Yol.IsValidIndex(Yi)) {
+			TixSay = 0;
+			SetActorLocation(Yol[FMath::Min(Yi + 1, Yol.Num() - 1)] + FVector(0, 0, 92), false, nullptr, ETeleportType::TeleportPhysics);
+			UE_LOG(LogTaktiki, Display, TEXT("əsgər ilişmişdi: (%.1f, %.1f)"), TixYer.X / METR, TixYer.Y / METR);
+		}
+	}
 	// nişan bucağı
 	double M = 0;
 	if (bDrn) {
@@ -433,7 +458,8 @@ FVector AEsger::Dusun(double Dt) {
 		case NOVBE: return Novbe();
 		case SUBHE: return Subhe();
 		case DOYUS:
-			if (bHucum && Vaxt() - SonVaxt > 9 && Basqi < .3 && (Fz == GIZLI || Fz == YOXLA || Fz == DIKS)) { // dalğa dayanmır
+			// dalğa dayanmır: uzaqdan gələn atəş səsinə görə divarın dalında gözləmir
+			if (bHucum && (Vaxt() - SonVaxt > 9 || (!bGorur && Vaxt() - GorVaxt > 9 && Mes(HucumYer) > 30)) && Basqi < .3 && (Fz == GIZLI || Fz == YOXLA || Fz == DIKS)) {
 				Hl = NOVBE;
 				Kec(YOX, 0);
 				YolHedef = FVector(1e9);

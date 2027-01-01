@@ -47,66 +47,6 @@ void Esya(const TCHAR *Ad, const TCHAR *Mt, bool bToqqusma = true, bool bUcRengi
 	Q.Yaz(FString(TEXT("/Game/Model/")) + Ad, [&](FName) { return Mat(M); }, S);
 }
 
-/// Küknar: gövdə və budaq kartları (Godot versiyasındakı `Muhit::kuknar`)
-void Kuknar(int32 No, double H, double En) {
-	FRandomStream R(No * 7919 + 13);
-	FMeshQur Q;
-	auto Rr = [&](double A, double B) { return A + (B - A) * R.FRand(); };
-	const int32 Bol = 6;
-	FVector Bas(0, 0, -30);
-	for (int32 I = 0; I < Bol; I++) { // gövdə bir az əyri olur
-		const double T1 = double(I + 1) / Bol;
-		const FVector Son(FMath::Sin(T1 * 3 + No) * 6, FMath::Cos(T1 * 2.2 + No) * 5, H * 100 * T1);
-		Q.Silindr(Bas, Son, FMath::Lerp(17.0, 2.5, double(I) / Bol), FMath::Lerp(17.0, 2.5, T1), 10, TEXT("qabiq"), .6);
-		Bas = Son;
-	}
-	const FName B(*FString::Printf(TEXT("budaq%d"), No % 3));
-	double Y = 1.1 + R.FRand() * .3;
-	while (Y < H - .15) {
-		const double T = Y / H, A0 = R.FRand() * 2 * UE_DOUBLE_PI;
-		const int32 Say = T < .75 ? 7 : 5;
-		for (int32 I = 0; I < Say; I++) {
-			const double A = A0 + 2 * UE_DOUBLE_PI * I / Say + Rr(-.25, .25), L = FMath::Lerp(En, .30, FMath::Pow(T, .85)) * Rr(.80, 1.18);
-			const FVector O(FMath::Cos(A), FMath::Sin(A), 0), Yan(-FMath::Sin(A), FMath::Cos(A), 0), Ust(0, 0, 1);
-			const double Meyl = FMath::Lerp(-.10, .55, T) + Rr(-.10, .10), Yy = Y + Rr(-.15, .15);
-			const double Ks[2] = { Rr(-.25, .25), Rr(.9, 1.2) * (I % 2 ? 1 : -1) };
-			for (double K : Ks) {
-				const bool bYasti = FMath::Abs(K) < .5;
-				const FVector E = Yan * FMath::Cos(K) + Ust * FMath::Sin(K);
-				const double W = L * (bYasti ? .52 : .42), X0 = bYasti ? .10 : .20;
-				FVector P[3][2], N[3][2];
-				FVector2D U[3][2];
-				float C[3];
-				for (int32 J = 0; J < 3; J++) {
-					const double S = J * .5;
-					const FVector Pp = Ust * (Yy + L * (Meyl * S - .30 * S * S)) + O * L * S;
-					C[J] = float(FMath::Lerp(.38, 1.0, Hamar(0, .75, S)) * FMath::Lerp(.82, 1.0, T));
-					for (int32 Z = 0; Z < 2; Z++) {
-						const double Zz = Z * 2 - 1;
-						P[J][Z] = (Pp + E * W * Zz) * METR;
-						U[J][Z] = FVector2D(FMath::Lerp(X0, 1 - X0, double(Z)), FMath::Lerp(.97, .04, S));
-						N[J][Z] = (O * (.35 + .4 * S) + Ust * .75 + E * Zz * .25).GetSafeNormal();
-					}
-				}
-				for (int32 J = 0; J < 2; J++) {
-					const FVector4f Rn(C[J], C[J], C[J], 1);
-					Q.Ucbucaq({ P[J][0], P[J][1], P[J + 1][0] }, { N[J][0], N[J][1], N[J + 1][0] }, { U[J][0], U[J][1], U[J + 1][0] }, B, Rn);
-					Q.Ucbucaq({ P[J][1], P[J + 1][1], P[J + 1][0] }, { N[J][1], N[J + 1][1], N[J + 1][0] }, { U[J][1], U[J + 1][1], U[J + 1][0] }, B, Rn);
-				}
-			}
-		}
-		Y += FMath::Lerp(.52, .34, T);
-	}
-	FMeshQur::FSecim S;
-	S.Forma = [](UBodySetup *Bs) { // güllə yalnız gövdəyə dəyir, budaqdan keçir
-		FKSphylElem E(12.f, 640.f);
-		E.Center = FVector(0, 0, 320);
-		Bs->AggGeom.SphylElems.Add(E);
-		Bs->PhysMaterial = FizMat(EMat::Agac);
-	};
-	Q.Yaz(FString::Printf(TEXT("/Game/Model/kuknar%d"), No), Ozu, S);
-}
-
 /// Yarpaqlı ağac (bağ, həyət): alçaq gövdə, haçalanan budaqlar, həndəsi yarpaqlar
 void Agac(int32 No) {
 	FRandomStream R(No * 977 + 51);
@@ -158,6 +98,127 @@ void Agac(int32 No) {
 	};
 	UE_LOG(LogTaktiki, Display, TEXT("agac%d: %d üçbucaq"), No, Q.Say());
 	Q.Yaz(FString::Printf(TEXT("/Game/Model/agac%d"), No), Ozu, S);
+}
+
+/// Meşə ağacı: bütöv gövdə, üç səviyyəli budaq, 25-30 min həndəsi yarpaq. Çətir ellipsoiddir: Mk mərkəzi, Ol yarımoxları (sm)
+struct FAgacT { int32 No; double H, Alt; FVector Ol; double Q0; int32 Bud, Iki, Uc, Yrp; double Yb; double Dik; };
+void Boyuk(const FAgacT &T) {
+	FRandomStream R(T.No * 1319 + 77);
+	auto Rr = [&](double A, double B) { return A + (B - A) * R.FRand(); };
+	FMeshQur Q;
+	const FName Gv = TEXT("qabiq2"), Yp = TEXT("yarpaq_y");
+	const FVector Mk(0, 0, (T.Alt + T.H) * 50);
+	auto Oz = [&](const FVector &P) { return ((P - Mk) / T.Ol).Size(); }; // 1: çətirin səthi
+	auto Yarpaqla = [&](const FVector &P, const FVector &Yon) {
+		for (int32 I = 0; I < T.Yrp; I++) {
+			const FVector D = (Yon * .5 + FVector(Rr(-1, 1), Rr(-1, 1), Rr(-.7, .5))).GetSafeNormal(), K = P + FVector(Rr(-26, 26), Rr(-26, 26), Rr(-20, 20));
+			const FVector Yan = FVector::CrossProduct(D, FVector(Rr(-.5, .5), Rr(-.5, .5), 1)).GetSafeNormal(), Ust = FVector::CrossProduct(Yan, D).GetSafeNormal();
+			const double L = T.Yb * Rr(.75, 1.25), W = L * .30;
+			const FVector Uc = K + D * L - Ust * L * .20, Or = K + D * L * .5;
+			const FVector N = ((P - Mk) / T.Ol * .8 + FVector(0, 0, .50) + Ust * .45).GetSafeNormal(); // kölgələnmə çətir kimi
+			const float C = float(FMath::Clamp(.30 + .75 * FMath::Pow(FMath::Min(Oz(P), 1.0), 1.5) + .15 * (P.Z - Mk.Z) / T.Ol.Z, .25, 1.05) * Rr(.82, 1.12));
+			const FVector4f Rn(C, C, C, 1);
+			Q.Ucbucaq({ K, Or - Yan * W, Uc }, { N, N, N }, { { .566, .835 }, { .525, .56 }, { .563, .33 } }, Yp, Rn);
+			Q.Ucbucaq({ K, Or + Yan * W, Uc }, { N, N, N }, { { .566, .835 }, { .614, .56 }, { .563, .33 } }, Yp, Rn);
+		}
+	};
+	// gövdə: kök hissəsi genişdir, yuxarı nazilir və əyilir
+	const int32 N = 9;
+	TArray<FVector> G;
+	TArray<double> Qn;
+	const double Tp = T.H * 100 * .90, Fa = R.FRand() * 6.28;
+	for (int32 I = 0; I <= N; I++) {
+		const double U = double(I) / N;
+		G.Add(FVector(FMath::Sin(U * 3.1 + Fa) * 22 * U, FMath::Cos(U * 2.3 + Fa) * 20 * U, -25 + Tp * U));
+		Qn.Add(T.Q0 * (FMath::Pow(1 - U, .8) * .94 + .06) * (I ? 1 : 1.45));
+	}
+	for (int32 I = 0; I < N; I++) Q.Silindr(G[I], G[I + 1], Qn[I], Qn[I + 1], 12, Gv, .9);
+	auto Govdede = [&](double Z, double &Q_) { const double U = FMath::Clamp((Z + 25) / Tp, 0.0, .999) * N; const int32 I = int32(U); Q_ = FMath::Lerp(Qn[I], Qn[I + 1], U - I); return FMath::Lerp(G[I], G[I + 1], U - I); };
+	for (int32 B = 0; B < T.Bud; B++) {
+		const double U = (B + .5) / T.Bud, Z = FMath::Lerp(T.Alt * 100 * .92, T.H * 100 * .84, U), A = B * 2.39996 + Rr(-.3, .3), Yx = FMath::Lerp(T.Dik, 1.25, U * U);
+		double Qg;
+		FVector P = Govdede(Z, Qg), D = FVector(FMath::Cos(A) * FMath::Cos(Yx), FMath::Sin(A) * FMath::Cos(Yx), FMath::Sin(Yx));
+		double L = 0; // çətirin kənarına qədər
+		while (L < 900 && Oz(P + D * L) < .86) L += 20;
+		L = FMath::Max(L, 60.0) * Rr(.85, 1.02);
+		double Qb = FMath::Min(Qg * .62, 3.0 + L * .018);
+		TArray<FVector> Xt = { P };
+		const int32 Bl = 5;
+		for (int32 I = 0; I < Bl; I++) { // budaq əvvəl yana, sonra yuxarı qalxır
+			D = (D + FVector(Rr(-.16, .16), Rr(-.16, .16), Rr(-.02, .16))).GetSafeNormal();
+			const FVector S = P + D * L / Bl;
+			Q.Silindr(P, S, Qb, Qb * .74, 7, Gv, .6);
+			P = S, Qb *= .74;
+			Xt.Add(P);
+		}
+		for (int32 I = 0; I < T.Iki; I++) {
+			const double V = FMath::Lerp(.28, 1.0, (I + Rr(0, .8)) / T.Iki) * Bl;
+			const int32 K = FMath::Min(int32(V), Bl - 1);
+			const FVector P0 = FMath::Lerp(Xt[K], Xt[K + 1], V - K), Ox = (Xt[K + 1] - Xt[K]).GetSafeNormal();
+			FVector Y = (Ox * .55 + FVector(Rr(-1, 1), Rr(-1, 1), Rr(-.35, .75))).GetSafeNormal();
+			const double L2 = Rr(.28, .45) * L + 30;
+			if (Oz(P0 + Y * L2) > 1.02) Y = (Y + (Mk - P0).GetSafeNormal() * .9).GetSafeNormal();
+			const FVector P1 = P0 + Y * L2;
+			Q.Silindr(P0, P1, 1.9, .8, 5, Gv, .5);
+			Yarpaqla(P1, Y);
+			for (int32 J = 0; J < T.Uc; J++) {
+				const FVector P2 = FMath::Lerp(P0, P1, Rr(.35, 1.0));
+				const FVector Y2 = (Y * .5 + FVector(Rr(-1, 1), Rr(-1, 1), Rr(-.5, .6))).GetSafeNormal(), P3 = P2 + Y2 * Rr(35, 75);
+				Q.Silindr(P2, P3, .8, .35, 3, Gv, .5);
+				Yarpaqla(FMath::Lerp(P2, P3, .55), Y2);
+				Yarpaqla(P3, Y2);
+			}
+		}
+	}
+	FMeshQur::FSecim S;
+	S.bNazik = true;
+	const double Q1 = T.Q0, Hg = T.Alt * 100;
+	S.Forma = [Q1, Hg](UBodySetup *B) { // güllə yalnız gövdəyə dəyir
+		FKSphylElem E(float(Q1 * .92), float(Hg + 60));
+		E.Center = FVector(0, 0, Hg * .5);
+		B->AggGeom.SphylElems.Add(E);
+		B->PhysMaterial = FizMat(EMat::Agac);
+	};
+	UE_LOG(LogTaktiki, Display, TEXT("palid%d: %d üçbucaq"), T.No, Q.Say());
+	Q.Yaz(FString::Printf(TEXT("/Game/Model/palid%d"), T.No), Ozu, S);
+}
+/// xam/ph2/glb qovluğundakı skanlar (xam/tebiet.py hazırlayır)
+void Tebiet(const TCHAR *Ad, TFunctionRef<FString(const FString &)> Mt, const FMeshQur::FSecim &S) {
+	FGlb G;
+	if (!G.Oxu(FPaths::ProjectDir() / FString::Printf(TEXT("../xam/ph2/glb/%s.glb"), Ad))) {
+		UE_LOG(LogTaktiki, Error, TEXT("Model oxunmadı: %s"), Ad);
+		return;
+	}
+	FMeshQur Q;
+	for (const auto &N : G.Duyunler) G.Elave(Q, N, false);
+	UE_LOG(LogTaktiki, Display, TEXT("%s: %d üçbucaq"), Ad, Q.Say());
+	Q.Yaz(FString(TEXT("/Game/Model/")) + Ad, [&](FName N) { return Mat(Mt(N.ToString())); }, S);
+}
+void TebietHamisi() {
+	FMeshQur::FSecim S;
+	S.bNazik = true;
+	S.Forma = [](UBodySetup *B) {
+		FKSphylElem E(12.f, 640.f);
+		E.Center = FVector(0, 0, 320);
+		B->AggGeom.SphylElems.Add(E);
+		B->PhysMaterial = FizMat(EMat::Agac);
+	};
+	for (int32 I = 0; I < 3; I++) Tebiet(*FString::Printf(TEXT("kuknar%d"), I), [](const FString &N) { return FString(N.EndsWith(TEXT("twigs")) ? TEXT("kuknar_t") : TEXT("kuknar_g")); }, S);
+	FMeshQur::FSecim K;
+	K.bNazik = true;
+	K.bToqqusma = false;
+	for (int32 I = 0; I < 5; I++) Tebiet(*FString::Printf(TEXT("kolb%d"), I), [](const FString &) { return FString(TEXT("kolb")); }, K);
+	FMeshQur::FSecim D;
+	for (int32 I = 0; I < 4; I++) Tebiet(*FString::Printf(TEXT("qaya%d"), I), [I](const FString &) { return FString::Printf(TEXT("qaya%d"), I); }, D);
+	for (int32 I = 0; I < 7; I++) Tebiet(*FString::Printf(TEXT("dasb%d"), I), [](const FString &) { return FString(TEXT("dasb")); }, D);
+	Tebiet(TEXT("kutuk2"), [](const FString &) { return FString(TEXT("kutuk2")); }, D);
+	D.bToqqusma = false;
+	for (int32 I = 0; I < 3; I++) Tebiet(*FString::Printf(TEXT("cirpi%d"), I), [](const FString &) { return FString(TEXT("cirpi")); }, D);
+	// palıd, vələs, cavan ağac, qovaq
+	Boyuk({ 0, 12.5, 2.9, FVector(420, 420, 480), 24, 15, 7, 5, 14, 19, .25 });
+	Boyuk({ 1, 11.0, 2.3, FVector(360, 340, 430), 19, 14, 7, 5, 14, 18, .45 });
+	Boyuk({ 2, 7.6, 1.5, FVector(230, 230, 300), 11, 11, 6, 4, 13, 16, .55 });
+	Boyuk({ 3, 16.0, 1.6, FVector(165, 165, 720), 17, 24, 6, 4, 12, 15, 1.05 });
 }
 
 /// Ot topası: hər yarpaq üç hissəli əyilmiş zolaqdır. Rəng kanalları: r hündürlük, g yarpağın qurusu, b parlaqlıq
@@ -308,6 +369,35 @@ UStaticMesh *Model(const FString &Ad) {
 	return M;
 }
 
+void Bayraq() { // 12 m-lik dirək və 1:2 ölçülü parça (+x tərəfə açılır, kənarı dirəkdədir)
+	FMeshQur D;
+	D.Silindr(FVector(0, 0, -5), FVector(0, 0, 1180), 6.5, 3.6, 20, TEXT("S_direk"));
+	D.Silindr(FVector(0, 0, 0), FVector(0, 0, 14), 16, 14, 20, TEXT("S_direk"));
+	for (int32 I = 0; I < 6; I++) { // başındakı kürə
+		auto K = [](double A) { return FVector2D(9 * FMath::Cos(A), 1186 + 9 * FMath::Sin(A)); };
+		const FVector2D A = K(-UE_DOUBLE_HALF_PI + UE_DOUBLE_PI * I / 6), B = K(-UE_DOUBLE_HALF_PI + UE_DOUBLE_PI * (I + 1) / 6);
+		D.Silindr(FVector(0, 0, A.Y), FVector(0, 0, B.Y), FMath::Max(A.X, .2), FMath::Max(B.X, .2), 16, TEXT("S_mis"));
+	}
+	for (int32 I = 0; I < 2; I++) D.Tir(FVector(7.5 - I, 2 - I * 4, 110), FVector(5, 1 - I * 2, 1170), .8, TEXT("qum")); // kəndir
+	D.Qutu(FVector(7, 0, 112), FVector(3, 12, 3), TEXT("S_mis"));
+	D.Yaz(TEXT("/Game/Model/bayraq_direk"), Ozu);
+	FMeshQur Q;
+	const int32 E = 48, B = 20;
+	const double Uz = 340, Hn = 170;
+	const FVector N[3] = { FVector::RightVector, FVector::RightVector, FVector::RightVector };
+	for (int32 I = 0; I < E; I++)
+		for (int32 J = 0; J < B; J++) {
+			auto V = [&](int32 X, int32 Z) { return FVector(Uz * X / E, 0, Hn * Z / B); };
+			auto U = [&](int32 X, int32 Z) { return FVector2D(double(X) / E, 1 - double(Z) / B); };
+			Q.Ucbucaq({ V(I, J), V(I + 1, J), V(I + 1, J + 1) }, N, { U(I, J), U(I + 1, J), U(I + 1, J + 1) }, TEXT("M_Bayraq"));
+			Q.Ucbucaq({ V(I, J), V(I + 1, J + 1), V(I, J + 1) }, N, { U(I, J), U(I + 1, J + 1), U(I, J + 1) }, TEXT("M_Bayraq"));
+		}
+	FMeshQur::FSecim S;
+	S.bNanite = false;
+	S.bToqqusma = false;
+	Q.Yaz(TEXT("/Game/Model/bayraq"), Ozu, S);
+}
+void Tebiet() { TebietHamisi(); }
 void Modeller() {
 	for (const TCHAR *A : { TEXT("qutu_taxta"), TEXT("qutu_herbi"), TEXT("kotuk"), TEXT("celek"), TEXT("kanistr"), TEXT("patron_qutusu"), TEXT("beton_mane"), TEXT("das0") }) Esya(A, A);
 	for (int32 I = 0; I < 5; I++) Esya(*FString::Printf(TEXT("ot%d"), I), TEXT("ot"), false);
@@ -318,9 +408,8 @@ void Modeller() {
 	Cemen(0, 80, 44, 14, 34);
 	Cemen(1, 64, 36, 24, 58);
 	Cemen(2, 90, 55, 9, 23);
-	Kuknar(0, 9.2, 2.35);
-	Kuknar(1, 7.6, 2.0);
-	Kuknar(2, 10.6, 2.5);
+	Bayraq();
+	TebietHamisi();
 	{ // yük maşını: güllə üçün ayrıca qutular xəritədə qoyulur
 		FGlb G;
 		if (G.Oxu(Menbe / TEXT("model/esya/masin.glb"))) {

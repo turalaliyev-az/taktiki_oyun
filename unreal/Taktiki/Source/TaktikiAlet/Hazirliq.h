@@ -22,6 +22,8 @@ UMaterialInterface *Mat(const FString &Ad); ///< /Game/Material/<Ad>
 
 // Modeller.cpp
 void Modeller();
+void Tebiet();   ///< yalnız ağac, kol və qayalar
+void Bayraq();
 void Silahlar(); ///< Silahlar*.cpp: kodla qurulan silah modelləri
 bool Esgerler();
 bool BedenFizikasi(); ///< Beden.cpp: zərbə zonaları və reqdoll oynaqları
@@ -29,5 +31,5 @@ void Sesler();
 UStaticMesh *Model(const FString &Ad); ///< /Game/Model/<Ad>
 
 // XeriteQur.cpp
-void Xerite(const FString &Ad); ///< Baza, Kend, Korpu
+void Xerite(const FString &Ad); ///< Baza, Kend, Korpu, Susa
 } // namespace Hazirliq

@@ -42,7 +42,11 @@ public:
 	TSharedPtr<struct FStreamableHandle> Yuklenen; ///< silah, səs və model: döyüşdə diskdən oxunub kadrı ləngitməsin
 	FString Bildiris;             ///< bağlantı xətası: onlayn səhifədə göstərilir
 	bool bAnaya = false;
-	void Qosul(const FString &Unvan); ///< başqasının otağına gir
+	void Qosul(const FString &Unvan); ///< başqasının otağına gir: ünvan və ya internet otağının kodu
+	TSharedPtr<class FKanal> Kanal;   ///< internet otağı (ev sahibində və ya dostda)
+	void KanalAc();
+	void KanalBagla() { Kanal.Reset(), bKanalQos = false; }
+	virtual void Shutdown() override;
 	void YaziAc(bool bKomanda);       ///< yazışma sətri
 	bool Yazir() const { return YaziV.IsValid(); }
 	void YaziBagla();
@@ -61,5 +65,7 @@ public:
 private:
 	EMenyu Sh = EMenyu::YOX;
 	TSharedPtr<class SWidget> Vid, YaziV;
+	bool bKanalQos = false; ///< kod yazılıb: kanal hazır olan kimi oyuna keçilir
+	bool KanalTik(float);
 	void Kec(const FString &Xerite, const FString &Secim);
 };

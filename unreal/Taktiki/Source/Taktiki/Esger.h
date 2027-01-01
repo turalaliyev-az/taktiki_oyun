@@ -47,6 +47,8 @@ public:
 	virtual double ElMuddet() const override { return 2.2; }
 	static inline bool bAtesIcaze = true; ///< bizim dəstəyə atəş icazəsi
 	bool Doyuscu() const { return Sagdir() && Hl != YERDE && !bGirov; }
+	bool Sabitdir() const { return bSabit; }
+	void HucumaKec(const FVector &P); ///< əks-hücum: növbəni atıb verilən yerə gedir
 	const ACanli *HedefC() const { return Hedef.Get(); }
 	EHal Hal() const { return Hl; }
 	EFaza Faza() const { return Fz; }
@@ -76,7 +78,10 @@ private:
 	EHal Hl = NOVBE;
 	EFaza Fz = YOX;
 	double FzT = 0, BaxT = 0, DusT = 0, GozT = 0, AtesT = 0, NisanT = 0, DoldurT = 0, SariT = 0, YerdeT = 0, XeberT = 0;
-	double Baxis = 0, EvYaw = 0, Meyl = 0, SonVaxt = -99;
+	double Baxis = 0, EvYaw = 0, Meyl = 0, SonVaxt = -99, GorVaxt = -99;
+	double TixT = 0, YanT = 0, YanI = 1; ///< ilişmə: nə qədər tərpənmir, yana addımın vaxtı və tərəfi
+	int32 TixSay = 0;
+	FVector TixYer = FVector::ZeroVector;
 	TMap<TWeakObjectPtr<ACanli>, double> Gorme; ///< hər hədəfin seçilmə yığımı
 	TWeakObjectPtr<ACanli> Hedef;
 	bool bCihaz = false, bHucum = false, bTemas = false, bGedir = false, bAtildi = false, bSozDedi = false;
