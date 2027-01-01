@@ -31,6 +31,7 @@ struct FOyunNet {
 	UPROPERTY() uint16 Vaxt = 0;
 	UPROPERTY() uint8 KarvanT = 0;
 	UPROPERTY() uint8 DalgaT = 0;
+	UPROPERTY() uint8 Topcu = 0;
 	UPROPERTY() TArray<uint8> Hh; ///< bitib<<7 | say
 	UPROPERTY() FString Sebeb;
 	UPROPERTY() FVector_NetQuantize10 Kulek = FVector::ZeroVector;
@@ -102,6 +103,21 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<AEsyaEl> Sened;
 	UPROPERTY(Replicated) TArray<TObjectPtr<AAnbar>> Anbarlar;
 	AStansiya *Stansiya() const { return St.Get(); }
+
+	// kəşfiyyat: dronun gördüyü düşmənlər bir müddət xəritədə və ekranda qalır
+	struct FKesf { FVector P; double T; };
+	static constexpr double KESF_T = 14;
+	TMap<TWeakObjectPtr<ACanli>, FKesf> Kesf;
+	UFUNCTION(NetMulticast, Unreliable) void KesfM(uint8 Teref, const TArray<ACanli *> &L);
+	// topçu: 155 mm-lik batareyanın altı mərmisi
+	int32 TopcuSay = 0;
+	struct FUcan { FVector P; double T; bool bFit = false; };
+	TArray<FUcan> Ucanlar;
+	void TopcuCagir(ACanli *Kim, const FVector &P); ///< serverdə
+	UFUNCTION(NetMulticast, Reliable) void TopcuM(const TArray<FVector_NetQuantize10> &P, const TArray<float> &T);
+	// taktiki xəritə: dünya nöqtəsi <-> hava şəklində 0..1
+	FVector2D XeriteNoqtesi(const FVector &P) const;
+	FVector XeriteYeri(const FVector2D &U) const;
 	/// Yerin səthi: (x, z) Godot metri, Y: relyefdən hündürlük (mərtəbə, qüllə)
 	FVector YerTap(double X, double Z, double Y = 0) const;
 
@@ -132,6 +148,11 @@ private:
 	TWeakObjectPtr<AStansiya> St;
 	int32 Nomre = 0, SonDus = 0;
 	double TakviyeT = -1, XalT = 0;
+	TWeakObjectPtr<ACanli> TopcuKim;
+	void TopcuYenile(double Dt);
+	int32 IsiqSay = 3; ///< düşmənin qalan işıq raketləri
+	double IsiqT = -1;
+	void IsiqYenile(double Dt);
 	bool bCixNisan = false, bNetice = false;
 	void Qur();
 	void MenyuQur();
@@ -167,4 +188,7 @@ private:
 	void Hesab(const ATaktikiOyun *G);    ///< Tab: oyunçular və xal
 	void Yazisma(const ATaktikiOyun *G);  ///< söhbət və kimin danışdığı
 	void Canlanma(const ATaktikiOyun *G); ///< həlak olanda gözləmə
+	void DronEkrani(const AOyuncu *O);
+	void Xerite(const ATaktikiOyun *G, const AOyuncu *O);
+	void Dunyada(const FVector &P, const FLinearColor &C, const FString &Ad, double Olcu = 8); ///< dünyadakı nöqtənin romb nişanı və məsafəsi
 };

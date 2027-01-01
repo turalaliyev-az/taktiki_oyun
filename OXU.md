@@ -166,6 +166,7 @@ Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə i
 | Karvan | 92 FPS | 64 FPS |
 | Şimşək | 97 FPS | 69 FPS |
 | Qala (yağış) | 105 FPS | 68 FPS |
+| Girov (gecə, gecə görmə ilə) | 92 FPS | ölçülməyib |
 | Kənd, 12 nəfərlik komanda döyüşü | 106 FPS | 73 FPS |
 
 Altı əməliyyat, üç xəritə (Baza, Kənd, Körpü):
@@ -195,8 +196,9 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/paketle.sh [Shipping]` | Mühərriksiz açılan müstəqil oyun hazırlayır: `unreal/paket/Linux`, `Shipping` ilə `unreal/buraxilis/Linux` |
 | `unreal/fps.sh <saniyə> "<ssenari> <keyfiyyət 0-3> <daxili %>" ...` | Paketin kadr sürətini pəncərəsiz ölçür |
 | `unreal/hazirla.sh material,model,xerite` | Mərhələləri yenidən hazırlayır: `tekstur,material,model,silah,esger,beden,ses,plan,xerite` |
-| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez plan menyu vitrin axin`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
+| `unreal/sina.sh <sınaq> [saniyə] [açarlar]` | Avtomatik yoxlama: `foto doyus olum giris silah gez plan menyu vitrin dronatesi axin`. Şəkillər `unreal/Taktiki/Saved/Sinaq`, nəticə `unreal/log/sinaq_*.log` |
 | `unreal/ardicil.sh "<mərhələlər\|yox>" "<sınaq> <saniyə> [açarlar]" ...` | Bir neçə yoxlama arxa planda ardıcıl. Yekun: `unreal/log/ardicil.log`. Dayandırmaq: `systemctl --user stop sinaq` |
+| `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. Yekun: `unreal/log/paralel.log` |
 | `unreal/cut_arxa.sh <saniyə> <ssenari> <1\|2>` | Şəbəkə yoxlaması: iki proqram, biri otaq açır, o biri qoşulur. Nəticə: `unreal/cut_bax.sh`. `PAKET=1` ilə hazır paket yoxlanır |
 
@@ -206,4 +208,21 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 
 Yoxlamalar pəncərəsiz işləyir, ekrana heç nə çıxmır. Görmək üçün `sina.sh`-ə `-Pencere`, kadr sürətini təmiz ölçmək üçün `-Sekilsiz` əlavə edin.
 
-Düymələr: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), C çömbəlmək, Z uzanmaq, Q/E əyilmək, Boşluq tullanmaq, sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, V məsafəölçən, K gecə görmə, U lazer, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
+Düymələr: W A S D yerimək, Shift qaçmaq (nişanda nəfəs tutmaq), C çömbəlmək, Z uzanmaq, Q/E əyilmək, Boşluq tullanmaq, sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
+
+### Kəşfiyyat və dəstək vasitələri (Unreal)
+
+| Düymə | Vasitə | Necə işləyir |
+|---|---|---|
+| J | istilik kamerası | isti cisimlər ağ görünür: insan, mühərrik, alov, atılmış silahın lüləsi. Adi tüstünün arxasını göstərir, divarın arxasını göstərmir. Dronda da işləyir |
+| U | lazer nişangah | birinci basış qırmızı lazer, gecə ikinci basış infraqırmızı lazer (yalnız gecə cihazı ilə görünür), sonra sönür. Gecə lazeri yandıranı düşmən daha asan görür |
+| V | dron | birinci basış buraxır, sonrakılar dronla öz gözün arasında keçirir. Dron havada asılı qalır |
+| M | taktiki xəritə | sol düymə dəstəni göndərir, sağ düymə öz nişanını qoyur, N kursorun yerinə topçu çağırır |
+| N | topçu atəşi | 155 mm, 6 mərmi. Birinci N hədəfi göstərir, 5 saniyə içində ikinci N təsdiqləyir. Yaxında (50 m) özününkülər varsa, atəş açılmır. Yalnız Karvan, Qala və Şimşək əməliyyatlarında |
+
+Dronu idarə etmək: W A S D uçuş, Boşluq və Ctrl hündürlük, Shift sürətli, siçan baxış, təkər yaxınlaşdırma, sol düymə qumbara (sarı dairə düşəcəyi yeri göstərir), J istilik, N baxdığı yerə topçu, G geri qaytarır.
+
+- Dronun gördüyü düşmən xəritədə, kompasda və ekranda işarələnir, bütün komanda görür.
+- Düşmən vızıltını eşidir və atır. Sınaqda 16 m-də asılı qalan dron 4-7 saniyəyə vuruldu, 40 m-də 45 saniyə sağ qaldı. Ona görə 30 m-dən yuxarı uçmaq lazımdır.
+- "Sükut"da düşmənin maneə stansiyası rabitəni zəiflədir, siqnal itəndə dron özü qayıdır. Batareya 8 dəqiqədir.
+- Gecə döyüş başlayanda düşmən paraşütlü işıq raketi atır: təxminən 35 saniyə ətraf işıqlanır və sizi görürlər.

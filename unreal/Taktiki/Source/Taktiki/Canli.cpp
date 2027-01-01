@@ -142,6 +142,26 @@ void ACanli::TekHereket(gd::Klip K) {
 	Net.Hereket = uint8((Net.Hereket & 0xE0) + 0x20) | uint8(K & 31);
 	HerKohne = Net.Hereket;
 }
+void ACanli::LazerXetti(FVector &A, FVector &Yon) const {
+	const FTransform S = SilahYeri();
+	A = S.TransformPosition(gd::UeP(Govde.hisse.agiz + gd::V(.022, -.012, .14)));
+	Yon = S.TransformVectorNoScale(FVector(0, -1, 0)).GetSafeNormal();
+}
+void ACanli::IstiQoy(UPrimitiveComponent *C, bool b, double T) {
+	if (!C) return;
+	if (b)
+		if (const int32 S = FMath::Clamp(FMath::RoundToInt32(T * 255), 1, 255); C->CustomDepthStencilValue != S) C->SetCustomDepthStencilValue(S);
+	if (C->bRenderCustomDepth != b) C->SetRenderCustomDepth(b);
+}
+/// Canlı bədən isti, cansız bədən tədricən soyuyur; silah atəşdən qızır
+void ACanli::Isti(bool b) {
+	const double T = GetWorld()->GetTimeSeconds();
+	if (Beden.bOlu && OluT < 0) OluT = T;
+	LuleIsti *= FMath::Exp(-(T - IstiT) / 30);
+	IstiT = T;
+	IstiQoy(GetMesh(), b, Beden.bOlu ? .42 + .50 * FMath::Exp(-(T - OluT) / 240) : .94);
+	for (auto &H : SilahHisse) IstiQoy(H.Value, b, .22 + .7 * FMath::Min(LuleIsti, 1.0));
+}
 void ACanli::UzaqSilah() {
 	const TArray<FSilah> &L = Silahlar::Hami();
 	SilahNo = Net.Silah;
@@ -156,6 +176,7 @@ void ACanli::UzaqPoza(double Dt) {
 		Govde.tek_hereket(gd::Klip(Net.Hereket & 31), 1.0, true);
 	}
 	Durus = FMath::Min<int32>(Net.Durus, 2);
+	LzNov = Net.Bayraq & FCanliNet::LAZER_IQ ? 2 : (Net.Bayraq & FCanliNet::LAZER ? 1 : 0);
 	const double Hz = GetVelocity().Size2D() / METR;
 	MeylG = FMath::Lerp(MeylG, Net.Meyl / 10000.0, FMath::Clamp(Dt * 14, 0.0, 1.0));
 	Govde.hazir = Net.Bayraq & FCanliNet::HAZIR;
@@ -173,6 +194,7 @@ void ACanli::UzaqPoza(double Dt) {
 }
 void ACanli::AtisGoster(const FSilah &S, bool bSus, const FVector &P, const FVector &Yon) {
 	Govde.atis();
+	LuleIsti += .02;
 	if (S.surgulu || S.bPompa) Govde.surgu_u = 0;
 	if (AEffekt *F = AEffekt::Al(this)) {
 		const FVector Ag = Agiz() / METR;

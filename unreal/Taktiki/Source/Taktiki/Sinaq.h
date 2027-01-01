@@ -37,6 +37,8 @@ private:
 	double NtT = 0; ///< nəticədən sonra keçən vaxt (oyun dayansa da gedir)
 	void Olum(float Dt);
 	void Giris();
+	void DronAtesi(); ///< düşmənlər başlarının üstündəki dronu eşidib vururmu: -Hund= metr
+	void Cihazlar(float Dt); ///< istilik kamerası, lazer, dron, xəritə, topçu, işıq raketi: əsl düymələrlə
 	void Axin(float Dt); ///< əsl istifadəçi kimi: menyuda siçanla düymə basır, yeriyir, fasilə edir, menyuya qayıdır
 	void Silahlar(float Dt); ///< hər silahın şəkli, partlayış, tüstü, yanğın
 	int32 Pis = 0;

@@ -8,6 +8,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
+#include "Dron.h"
+#include "Engine/Texture2D.h"
 #include "Esger.h"
 #include "GameFramework/PlayerController.h"
 #include "Gulle.h"
@@ -20,7 +22,7 @@
 #include "TaktikiOyun.h"
 
 namespace {
-const FLinearColor Ag(.86f, .90f, .86f, .92f), Boz(.60f, .66f, .62f, .85f), Qirmizi(1, .30f, .18f, .95f), Yasil(.50f, .95f, .68f, .95f), Kehreba(1, .66f, .20f, .95f), Kolge(0, 0, 0, .34f);
+const FLinearColor Ag(.86f, .90f, .86f, .92f), Boz(.60f, .66f, .62f, .85f), Qirmizi(1, .30f, .18f, .95f), Yasil(.50f, .95f, .68f, .95f), Kehreba(1, .66f, .20f, .95f), Mavi(.38f, .78f, 1, .95f), Kolge(0, 0, 0, .34f);
 FLinearColor Sol(FLinearColor C, double A) { C.A *= float(A); return C; }
 }
 
@@ -80,7 +82,9 @@ void ATaktikiHud::Retikul(double Cx, double Cy) {
 /// Yuxarıdakı kompas: dərəcə bölgüləri, tərəflər və vəzifənin istiqaməti
 void ATaktikiHud::Kompas(const ATaktikiOyun *G) {
 	const AOyuncu *O = G->Oyuncu();
-	const double Ya = FRotator::ClampAxis(O->GetActorRotation().Yaw + 90), En = 560, Px = En / 130, X0 = W * .5, Y0 = 26;
+	const FRotator Br = PlayerOwner->PlayerCameraManager->GetCameraRotation();
+	const FVector By = PlayerOwner->PlayerCameraManager->GetCameraLocation(); // dronda onun istiqaməti göstərilir
+	const double Ya = FRotator::ClampAxis(Br.Yaw + 90), En = 560, Px = En / 130, X0 = W * .5, Y0 = 26;
 	static const TCHAR *Tr[8] = { TEXT("Şm"), TEXT("ŞmŞ"), TEXT("Ş"), TEXT("CŞ"), TEXT("C"), TEXT("CQ"), TEXT("Q"), TEXT("ŞmQ") };
 	for (int32 D = 0; D < 360; D += 5) {
 		const double F = FMath::FindDeltaAngleDegrees(Ya, double(D));
@@ -97,32 +101,49 @@ void ATaktikiHud::Kompas(const ATaktikiOyun *G) {
 	Yaz(FString::Printf(TEXT("%03d°"), int32(Ya) % 360), X0, Y0 + 36, 13, Ag, 1);
 	Qutu(X0 - 1, Y0 - 8, 2, 6, Kehreba);
 	auto Nisan = [&](const FVector &P, const FLinearColor &C, double B) {
-		const double F = FMath::Clamp(FMath::FindDeltaAngleDegrees(O->GetActorRotation().Yaw, (P - O->GetActorLocation()).Rotation().Yaw), -64.0, 64.0), X = X0 + F * Px;
+		const double F = FMath::Clamp(FMath::FindDeltaAngleDegrees(Br.Yaw, (P - By).Rotation().Yaw), -64.0, 64.0), X = X0 + F * Px;
 		Qutu(X - B, Y0 - 9, B * 2, 5, C);
 	};
 	for (const ACanli *C : ACanli::Hami(GetWorld())) // dəstə, dostlar, öz komandası
 		if (const AEsger *E = Cast<AEsger>(C); C != O && C->Teref == O->Teref && C->Sagdir() && (!E || !E->bGirov || E->bAzad)) Nisan(C->GetActorLocation(), Sol(Yasil, C->bOyuncu ? 1 : .7), C->bOyuncu ? 3 : 2);
+	for (const auto &X : G->Kesf) // dronun gördükləri
+		if (const ACanli *C = X.Key.Get(); C && C->Sagdir())
+			if (const double A = 1 - (GetWorld()->GetTimeSeconds() - X.Value.T) / ATaktikiOyun::KESF_T; A > 0) Nisan(X.Value.P, Sol(Qirmizi, .35 + .65 * A), 2);
+	if (O->bIsare) Nisan(O->Isare, Mavi, 3);
 	for (int32 I = 0; I < G->Hh.Num(); I++)
 		if (!G->Hh[I].bBitdi && G->S->Hedefler[I].Merhele == G->Merhele && (G->S->Hedefler[I].Nov != EHedef::TEMIZLE || G->Hh.Num() == 1)) Nisan(G->HedefYeri(I), Kehreba, 4);
+}
+
+void ATaktikiHud::Dunyada(const FVector &P, const FLinearColor &C, const FString &Ad, double B) {
+	const AOyuncu *O = ATaktikiOyun::Al(this)->Oyuncu();
+	const APlayerCameraManager *Km = PlayerOwner->PlayerCameraManager;
+	const FVector V = P - Km->GetCameraLocation();
+	if (FVector::DotProduct(V.GetSafeNormal(), Km->GetCameraRotation().Vector()) < .05) return;
+	const FVector E = Canvas->Project(P) / K;
+	if (E.X < 30 || E.X > W - 30 || E.Y < 90 || E.Y > H - 40) return;
+	const double Mr = FMath::Sqrt(FMath::Square(E.X - W * .5) + FMath::Square(E.Y - H * .5)); // nişan alanda mane olmasın
+	const double A = O->Dronda() ? 1 : FMath::Clamp(Mr / 160, .25, 1.0) * (O->Optikada() ? .35 : 1);
+	for (int32 I = 0; I < 4; I++) {
+		const double a = I * UE_DOUBLE_HALF_PI, b = a + UE_DOUBLE_HALF_PI;
+		Xett((E.X + FMath::Cos(a) * B) * K, (E.Y + FMath::Sin(a) * B) * K, (E.X + FMath::Cos(b) * B) * K, (E.Y + FMath::Sin(b) * B) * K, 2 * K, Sol(C, A));
+	}
+	Yaz(FString::Printf(TEXT("%s%.0f m"), Ad.IsEmpty() ? TEXT("") : *(Ad + TEXT("  ")), V.Size() / METR), E.X, E.Y + B + 3, 13, Sol(C, A), 1);
 }
 
 /// Solda vəzifələr siyahısı və dünyada nişanları
 void ATaktikiHud::Hedefler(const ATaktikiOyun *G) {
 	const AOyuncu *O = G->Oyuncu();
-	const APlayerCameraManager *Km = PlayerOwner->PlayerCameraManager;
-	auto Dunyada = [&](const FVector &P, const FLinearColor &C, const FString &Ad) {
-		const FVector V = P - Km->GetCameraLocation();
-		if (FVector::DotProduct(V.GetSafeNormal(), Km->GetCameraRotation().Vector()) < .05) return;
-		const FVector E = Canvas->Project(P) / K;
-		if (E.X < 30 || E.X > W - 30 || E.Y < 90 || E.Y > H - 40) return;
-		const double Mr = FMath::Sqrt(FMath::Square(E.X - W * .5) + FMath::Square(E.Y - H * .5)); // nişan alanda mane olmasın
-		const double A = FMath::Clamp(Mr / 160, .25, 1.0) * (O->Optikada() ? .35 : 1);
-		for (int32 I = 0; I < 4; I++) {
-			const double a = I * UE_DOUBLE_HALF_PI, b = a + UE_DOUBLE_HALF_PI;
-			Xett((E.X + FMath::Cos(a) * 8) * K, (E.Y + FMath::Sin(a) * 8) * K, (E.X + FMath::Cos(b) * 8) * K, (E.Y + FMath::Sin(b) * 8) * K, 2 * K, Sol(C, A));
-		}
-		Yaz(FString::Printf(TEXT("%s%.0f m"), Ad.IsEmpty() ? TEXT("") : *(Ad + TEXT("  ")), V.Size() / METR), E.X, E.Y + 11, 13, Sol(C, A), 1);
-	};
+	const double Vx = GetWorld()->GetTimeSeconds();
+	for (const auto &X : G->Kesf)
+		if (const ACanli *C = X.Key.Get(); C && C->Sagdir())
+			if (const double A = 1 - (Vx - X.Value.T) / ATaktikiOyun::KESF_T; A > 0) Dunyada(X.Value.P, Sol(Qirmizi, .3 + .7 * A), TEXT(""), 6);
+	if (O->bIsare) Dunyada(O->Isare, Mavi, TEXT(""));
+	if (O->TopcuT > 0) Dunyada(O->TopcuP, Kehreba, TEXT("topçu"), 14);
+	if (G->Ucanlar.Num()) {
+		double T = 1e9;
+		for (const auto &X : G->Ucanlar) T = FMath::Min(T, X.T);
+		Yaz(FString::Printf(TEXT("TOPÇU  %.0f s"), FMath::Max(T, 0.0)), W * .5, 92, 17, T < 6 ? Qirmizi : Kehreba, 1, true);
+	}
 	double Y = 40;
 	if (G->Rejim == ATaktikiOyun::KOMANDA) { // vəzifə yoxdur: hesab və qalan vaxt
 		const int32 Tr = G->Terefim(), Ql = FMath::Max(0, ATaktikiOyun::VAXT_HEDEF - int32(G->Vaxt));
@@ -209,13 +230,18 @@ void ATaktikiHud::Dostlar(const ATaktikiOyun *G) {
 
 void ATaktikiHud::Silah(const AOyuncu *O) {
 	const double X = W - 48;
-	Qutu(W - 292, H - 132, 250, 2, Sol(Ag, .25));
-	Yaz(FString::FromInt(O->Patronda()), W - 292, H - 126, 44, O->Patronda() <= 5 ? Qirmizi : Ag, 0, true);
-	Yaz(FString::Printf(TEXT("/ %d %s"), O->Ehtiyat(), O->Silah.EhtiyatAd()), W - 212, H - 104, 18, O->Ehtiyat() ? Boz : Qirmizi);
-	Yaz(FString::Printf(TEXT("%s%s"), O->Silah.Ad, O->bSus && O->Silah.SusOlar() && !O->Silah.tapanca ? TEXT("  səsboğucu") : TEXT("")), W - 292, H - 70, 16, Ag);
-	Yaz(O->RejimAd(), W - 42, H - 70, 15, Boz, 2);
-	Yaz(FString::Printf(TEXT("qumbara %d    tüstü %d    yük %d"), O->Qumbara, O->Tustu, O->YukSay), W - 292, H - 44, 14, Boz);
-	if (O->Qoyulan()) Yaz(FString::Printf(TEXT("[B]  partlat: %d yük"), O->Qoyulan()), W - 292, H - 162, 16, Kehreba, 0, true);
+	Qutu(W - 292, H - 150, 250, 2, Sol(Ag, .25));
+	Yaz(FString::FromInt(O->Patronda()), W - 292, H - 144, 44, O->Patronda() <= 5 ? Qirmizi : Ag, 0, true);
+	Yaz(FString::Printf(TEXT("/ %d %s"), O->Ehtiyat(), O->Silah.EhtiyatAd()), W - (O->Patronda() > 99 ? 190 : 212), H - 122, 18, O->Ehtiyat() ? Boz : Qirmizi);
+	Yaz(FString::Printf(TEXT("%s%s"), O->Silah.Ad, O->bSus && O->Silah.SusOlar() && !O->Silah.tapanca ? TEXT("  səsboğucu") : TEXT("")), W - 292, H - 88, 16, Ag);
+	Yaz(O->RejimAd(), W - 42, H - 88, 15, Boz, 2);
+	Yaz(FString::Printf(TEXT("qumbara %d    tüstü %d    yük %d"), O->Qumbara, O->Tustu, O->YukSay), W - 292, H - 62, 14, Boz);
+	const ATaktikiOyun *G = ATaktikiOyun::Al(this);
+	const bool bHv = IsValid(O->Dron) && !O->Dron->bDusdu;
+	FString Ch = bHv ? FString::Printf(TEXT("[V] dron havada, %d%%"), int32(O->Dron->Batareya / ADron::BATAREYA * 100)) : FString::Printf(TEXT("[V] dron %d"), O->DronSay);
+	if (G->S->Topcu) Ch += FString::Printf(TEXT("    [N] topçu %d"), G->TopcuSay);
+	Yaz(Ch, W - 292, H - 42, 14, bHv ? Yasil : Boz);
+	if (O->Qoyulan()) Yaz(FString::Printf(TEXT("[B]  partlat: %d yük"), O->Qoyulan()), W - 292, H - 180, 16, Kehreba, 0, true);
 	if (O->NisanK() > .5) Yaz(FString::Printf(TEXT("sıfır %d m"), O->SifirM()), W * .5 + 70, H * .5 + 300, 16, Yasil);
 	if (O->Mesafe() >= 0) Yaz(O->Mesafe() > 0 ? FString::Printf(TEXT("%.0f m"), O->Mesafe()) : FString(TEXT("---")), W * .5 + 70, H * .5 + 276, 18, Yasil, 0, true);
 	(void)X;
@@ -225,7 +251,9 @@ void ATaktikiHud::Veziyyet(const AOyuncu *O) {
 	static const TCHAR *DR[3] = { TEXT("ayaq üstə"), TEXT("çömbəlib"), TEXT("uzanıb") };
 	const double Qan = FMath::Clamp((O->Beden.Qan - 2.5) / 2.5, 0.0, 1.0), Gc = 1 - O->Yorgun;
 	Yaz(DR[O->Durus], 48, H - 60, 16, Boz);
-	if (O->Cihaz()) Yaz(O->Lazer() ? TEXT("gecə görmə, lazer") : TEXT("gecə görmə"), 140, H - 60, 15, Yasil);
+	FString Ch = O->Istilik() ? TEXT("istilik kamerası") : (O->Cihaz() ? TEXT("gecə görmə") : TEXT(""));
+	if (O->Lazer()) Ch += (Ch.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(O->LzNov == 2 ? TEXT("infraqırmızı lazer") : TEXT("lazer"));
+	Yaz(Ch, 140, H - 60, 15, Yasil);
 	Qutu(48, H - 84, 220, 6, FLinearColor(0, 0, 0, .5f));
 	Qutu(48, H - 84, 220 * Qan, 6, Qan < .6 ? Qirmizi : Ag);
 	Qutu(48, H - 74, 220, 3, FLinearColor(0, 0, 0, .5f));
@@ -271,6 +299,137 @@ void ATaktikiHud::Merkez(const ATaktikiOyun *G, const AOyuncu *O) {
 			Qutu(W * .5 - 90, H * .62 + 30, 180 * FMath::Min(O->ElT / E->ElMuddet(), 1.0), 5, Kehreba);
 		}
 	}
+}
+
+/// Dronun görüntüsünün üstündəki məlumat
+void ATaktikiHud::DronEkrani(const AOyuncu *O) {
+	const ADron *D = O->Dron;
+	const double Cx = Canvas->ClipX * .5, Cy = Canvas->ClipY * .5, T = GetWorld()->GetTimeSeconds();
+	const FLinearColor C = Sol(Ag, .85);
+	// künclər və mərkəz
+	for (int32 I = 0; I < 4; I++) {
+		const double Sx = I & 1 ? 1 : -1, Sy = I & 2 ? 1 : -1, X = Cx + Sx * Canvas->ClipX * .40, Y = Cy + Sy * Canvas->ClipY * (I & 2 ? .36 : .30), U = 42 * K; // yuxarıda tapşırıq siyahısına yer qalır
+		Xett(X, Y, X - Sx * U, Y, 2 * K, C);
+		Xett(X, Y, X, Y - Sy * U, 2 * K, C);
+		Xett(Cx + (I < 2 ? (I ? 1 : -1) * 8 : 0) * K, Cy + (I < 2 ? 0 : (I == 3 ? 1 : -1) * 8) * K, Cx + (I < 2 ? (I ? 1 : -1) * 26 : 0) * K, Cy + (I < 2 ? 0 : (I == 3 ? 1 : -1) * 26) * K, 2 * K, C);
+	}
+	// atılan qumbaranın düşəcəyi yer
+	if (FVector P; D->Qumbara > 0 && D->DusmeYeri(P)) {
+		const FVector E = Canvas->Project(P);
+		const APlayerCameraManager *Km = PlayerOwner->PlayerCameraManager;
+		if (FVector::DotProduct((P - Km->GetCameraLocation()).GetSafeNormal(), Km->GetCameraRotation().Vector()) > .1) {
+			const double M = FVector::Dist(P, Km->GetCameraLocation()) / METR, R = FMath::Max(10 * K, 5 / M * Canvas->ClipX * .5 / FMath::Tan(FMath::DegreesToRadians(Km->GetFOVAngle() * .5))); // 5 m: öldürücü sahə
+			for (int32 I = 0; I < 32; I++) {
+				const double a = I * UE_DOUBLE_TWO_PI / 32, b = (I + 1) * UE_DOUBLE_TWO_PI / 32;
+				Xett(E.X + FMath::Cos(a) * R, E.Y + FMath::Sin(a) * R, E.X + FMath::Cos(b) * R, E.Y + FMath::Sin(b) * R, 2 * K, Kehreba);
+			}
+			Xett(E.X - 4 * K, E.Y, E.X + 4 * K, E.Y, 2 * K, Kehreba);
+			Xett(E.X, E.Y - 4 * K, E.X, E.Y + 4 * K, 2 * K, Kehreba);
+		}
+	}
+	const double X0 = W * .10 + 14, X1 = W * .90 - 14, Y0 = H * .20 + 16, Y1 = H * .86 - 16;
+	if (FMath::Fmod(T, 1.2) < .7) Qutu(X0, Y0 + 6, 10, 10, Qirmizi);
+	Yaz(FString::Printf(TEXT("DRON   %s   ×%.1f"), O->Istilik() ? TEXT("istilik") : TEXT("gündüz kamerası"), D->Boyutme()), X0 + 18, Y0, 17, Ag, 0, true);
+	Yaz(D->NisanM > 0 ? FString::Printf(TEXT("%.0f m"), D->NisanM) : FString(TEXT("---")), W * .5 + 34, H * .5 + 12, 16, Ag);
+	// sağda batareya və rabitə
+	const int32 Bt = FMath::Max(0, int32(D->Batareya));
+	Yaz(FString::Printf(TEXT("batareya  %d:%02d"), Bt / 60, Bt % 60), X1, Y0, 16, Bt < 90 ? Qirmizi : Ag, 2);
+	Yaz(TEXT("rabitə"), X1 - 56, Y0 + 26, 16, D->Keyf < .3 ? Qirmizi : Ag, 2);
+	for (int32 I = 0; I < 5; I++) Qutu(X1 - 44 + I * 9, Y0 + 42 - 3 * I, 6, 5 + 3 * I, D->Keyf * 5 > I + .1 ? (D->Keyf < .3 ? Qirmizi : Yasil) : Sol(Boz, .3));
+	// solda uçuş
+	Yaz(FString::Printf(TEXT("hündürlük  %.0f m"), D->Hund()), X0, Y1 - 74, 16, Ag);
+	Yaz(FString::Printf(TEXT("sürət  %.0f km/saat"), D->V.Size() * 3.6), X0, Y1 - 50, 16, Ag);
+	Yaz(FString::Printf(TEXT("səndən  %.0f m"), FVector::Dist(D->GetActorLocation(), O->GetActorLocation()) / METR), X0, Y1 - 26, 16, Ag);
+	Yaz(FString::Printf(TEXT("qumbara  %d"), D->Qumbara), X1, Y1 - 50, 18, D->Qumbara ? Kehreba : Boz, 2, true);
+	Yaz(D->Gorunen ? FString::Printf(TEXT("seçilən düşmən: %d"), D->Gorunen) : FString(), X1, Y1 - 26, 16, Qirmizi, 2);
+	if (D->bEvde) Yaz(TEXT("QAYIDIR"), W * .5, Y0 + 4, 22, Kehreba, 1, true);
+	else if (D->Keyf < .3) Yaz(TEXT("RABİTƏ ZƏİFDİR, GERİ ÇƏKİL"), W * .5, Y0 + 4, 20, Qirmizi, 1, true);
+	Yaz(FString(TEXT("WASD uçuş   Boşluq / Ctrl hündürlük   təkər yaxınlaşdır   sol düymə qumbara   J istilik   ")) + (ATaktikiOyun::Al(this)->S->Topcu ? TEXT("N topçu   ") : TEXT("")) + TEXT("V özünə qayıt   G dronu qaytar"), W * .5, H - 40, 15, Boz, 1);
+}
+
+/// M: hava şəkli, öz qüvvələrimiz, vəzifə, dronun tapdığı düşmənlər
+void ATaktikiHud::Xerite(const ATaktikiOyun *G, const AOyuncu *O) {
+	const double B = 860, X0 = W * .5 - B * .5, Y0 = H * .5 - B * .5 + 18, T = GetWorld()->GetTimeSeconds();
+	Qutu(0, 0, W, H, FLinearColor(0, 0, 0, .45f));
+	Qutu(X0 - 14, Y0 - 48, B + 28, B + 92, FLinearColor(.012f, .016f, .015f, .94f));
+	Yaz(FString::Printf(TEXT("%s.  Taktiki xəritə"), G->S->Ad), X0, Y0 - 38, 20, Ag, 0, true);
+	static TWeakObjectPtr<UTexture2D> Tx;
+	static FString TxAd;
+	const FString A = FString::Printf(TEXT("plan_%s"), G->S->Xerite);
+	if (!Tx.IsValid() || TxAd != A) Tx = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Tekstur/%s.%s"), *A, *A)), TxAd = A;
+	if (Tx.IsValid() && Tx->GetResource()) {
+		Tx->SetForceMipLevelsToBeResident(4);
+		FCanvasTileItem I(FVector2D(X0 * K, Y0 * K), Tx->GetResource(), FVector2D(B * K, B * K), FLinearColor(.82f, .84f, .82f));
+		I.BlendMode = SE_BLEND_Opaque;
+		Canvas->DrawItem(I);
+	}
+	const double M = Ssenariler::PlanYeri(G->S->Xerite).Z;
+	for (double Q = 50; Q < M; Q += 50) { // 50 m-lik tor
+		Qutu(X0 + Q / M * B, Y0, 1, B, FLinearColor(0, 0, 0, .28f));
+		Qutu(X0, Y0 + Q / M * B, B, 1, FLinearColor(0, 0, 0, .28f));
+	}
+	auto N = [&](const FVector &P) { const FVector2D U = G->XeriteNoqtesi(P); return FVector2D(X0 + FMath::Clamp(U.X, 0.0, 1.0) * B, Y0 + FMath::Clamp(U.Y, 0.0, 1.0) * B); };
+	auto X = [&](const FVector2D &a, const FVector2D &b, double E, const FLinearColor &C) { Xett(a.X * K, a.Y * K, b.X * K, b.Y * K, E * K, C); };
+	auto Ox = [&](const FVector &P, double Yaw, double R, const FLinearColor &C) { // istiqaməti göstərən ox
+		const FVector2D c = N(P), f = FVector2D(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), y(-f.Y, f.X);
+		const FVector2D U = c + f * R, L = c - f * R * .7 + y * R * .6, S = c - f * R * .7 - y * R * .6;
+		X(U, L, 3, C), X(L, c - f * R * .3, 3, C), X(c - f * R * .3, S, 3, C), X(S, U, 3, C);
+	};
+	auto Romb = [&](const FVector2D &c, double R, const FLinearColor &C) {
+		const FVector2D a(c.X, c.Y - R), b(c.X + R, c.Y), d(c.X, c.Y + R), e(c.X - R, c.Y);
+		X(a, b, 3, C), X(b, d, 3, C), X(d, e, 3, C), X(e, a, 3, C);
+	};
+	auto Halqa = [&](const FVector2D &c, double R, const FLinearColor &C) {
+		for (int32 I = 0; I < 28; I++) {
+			const double a = I * UE_DOUBLE_TWO_PI / 28, b = (I + 1) * UE_DOUBLE_TWO_PI / 28;
+			X(c + FVector2D(FMath::Cos(a), FMath::Sin(a)) * R, c + FVector2D(FMath::Cos(b), FMath::Sin(b)) * R, 2, C);
+		}
+	};
+	for (int32 I = 0; I < G->Hh.Num(); I++) {
+		if (G->Hh[I].bBitdi || G->S->Hedefler[I].Merhele != G->Merhele || (G->S->Hedefler[I].Nov == EHedef::TEMIZLE && G->Hh.Num() > 1)) continue;
+		const FVector2D c = N(G->HedefYeri(I));
+		Romb(c, 10, Kehreba);
+		Yaz(G->S->Hedefler[I].Metn, c.X + 15, c.Y - 9, 14, Kehreba);
+	}
+	for (const auto &Q : G->Kesf)
+		if (const ACanli *C = Q.Key.Get(); C && C->Sagdir()) {
+			const double Ys = T - Q.Value.T;
+			if (Ys > 180) continue; // xəritədə köhnə məlumat da solğun qalır
+			const FVector2D c = N(Q.Value.P);
+			const FLinearColor R = Sol(Qirmizi, FMath::Clamp(1 - Ys / 180, .3, 1.0));
+			Qutu(c.X - 5, c.Y - 5, 10, 10, R);
+			Romb(c, 9, R);
+		}
+	for (const ACanli *C : ACanli::Hami(GetWorld())) {
+		const AEsger *E = Cast<AEsger>(C);
+		if (C == O || C->Teref != O->Teref || !C->Sagdir() || (E && E->bGirov && !E->bAzad)) continue;
+		Ox(C->GetActorLocation(), C->GetActorRotation().Yaw, 9, Yasil);
+		const FVector2D c = N(C->GetActorLocation());
+		Yaz(C->Ad.Left(10), c.X + 11, c.Y - 8, 12, Yasil);
+	}
+	if (IsValid(O->Dron) && !O->Dron->bDusdu) {
+		const FVector2D c = N(O->Dron->GetActorLocation());
+		Halqa(c, 8, Mavi);
+		Ox(O->Dron->GetActorLocation(), O->Dron->GetActorRotation().Yaw, 6, Mavi);
+		Yaz(TEXT("dron"), c.X + 12, c.Y - 8, 12, Mavi);
+	}
+	if (O->bIsare) Romb(N(O->Isare), 8, Mavi), Yaz(TEXT("nişan"), N(O->Isare).X + 12, N(O->Isare).Y - 8, 12, Mavi);
+	if (O->TopcuT > 0) Halqa(N(O->TopcuP), 50 / M * B, Kehreba), Halqa(N(O->TopcuP), 6, Kehreba);
+	for (const auto &Q : G->Ucanlar) Halqa(N(Q.P), 4, Qirmizi);
+	Ox(O->GetActorLocation(), O->GetActorRotation().Yaw, 13, Ag);
+	// göstərici
+	const FVector2D c(X0 + O->XrK.X * B, Y0 + O->XrK.Y * B);
+	for (int32 I = 0; I < 2; I++) {
+		X(c - (I ? FVector2D(18, 0) : FVector2D(0, 18)), c - (I ? FVector2D(5, 0) : FVector2D(0, 5)), 2, FLinearColor::White);
+		X(c + (I ? FVector2D(5, 0) : FVector2D(0, 5)), c + (I ? FVector2D(18, 0) : FVector2D(0, 18)), 2, FLinearColor::White);
+	}
+	const double Uz = FVector2D::Distance(O->XrK, G->XeriteNoqtesi(O->GetActorLocation())) * M;
+	Yaz(FString::Printf(TEXT("%.0f m"), Uz), c.X + 14, c.Y + 10, 14, Ag);
+	Yaz(TEXT("Şm ▲"), X0 + B - 8, Y0 + 8, 15, Ag, 2, true);
+	FString Kq = G->Deste.Num() ? TEXT("sol düymə: dəstə ora getsin     ") : TEXT("");
+	Kq += TEXT("sağ düymə: öz nişanın     ");
+	if (G->S->Topcu) Kq += FString::Printf(TEXT("N: topçu atəşi (%d)     "), G->TopcuSay);
+	Yaz(Kq + TEXT("M: bağla"), X0, Y0 + B + 14, 15, Boz);
 }
 
 /// Tab: iki komanda (birgə oyunda bir siyahı), vurulan və həlak olan sayı, gecikmə
@@ -394,11 +553,14 @@ void ATaktikiHud::DrawHUD() {
 	const double T = GetWorld()->GetTimeSeconds();
 	Fps = FMath::Lerp(Fps, 1.0 / FMath::Max(double(FApp::GetDeltaTime()), .0001), .05);
 	if (G->Hal == ATaktikiOyun::GEDIR) {
-		if (O->Sagdir()) Merkez(G, O);
+		const bool bDr = O->Dronda();
+		if (O->Sagdir() && !bDr) Merkez(G, O);
 		Kompas(G);
 		Hedefler(G);
-		Dostlar(G);
-		if (O->Sagdir() || GetNetMode() == NM_Standalone) {
+		if (!bDr) Dostlar(G);
+		if (bDr) {
+			DronEkrani(O);
+		} else if (O->Sagdir() || GetNetMode() == NM_Standalone) {
 			Silah(O);
 			Veziyyet(O);
 		} else {
@@ -411,6 +573,7 @@ void ATaktikiHud::DrawHUD() {
 			Yaz(FString::Printf(TEXT("%s.  %s"), G->S->AltAd, G->S->Vaxt), W * .5, H * .22 + 64, 20, Sol(Kehreba, A), 1);
 		}
 	}
+	if (G->Hal == ATaktikiOyun::GEDIR && O->bXerite) Xerite(G, O);
 	int32 Xs = 0;
 	for (int32 I = G->Xeberler.Num() - 1; I >= 0; I--) {
 		const auto &X = G->Xeberler[I];
@@ -424,8 +587,8 @@ void ATaktikiHud::DrawHUD() {
 	if (G->bKomek) {
 		static const TCHAR *Km[][2] = {
 			{ TEXT("W A S D"), TEXT("hərəkət") }, { TEXT("Shift"), TEXT("qaçış, nişanda nəfəs tutma") }, { TEXT("C   Z"), TEXT("çömbəlmə, uzanma") }, { TEXT("Q   E"), TEXT("əyilmə") }, { TEXT("Boşluq"), TEXT("tullanma") },
-			{ TEXT("Sol / sağ düymə"), TEXT("atəş, nişan") }, { TEXT("R   X"), TEXT("daraq, atəş rejimi") }, { TEXT("1   2"), TEXT("silahlar") }, { TEXT("G   3"), TEXT("qumbara, tüstü") }, { TEXT("4   B"), TEXT("yük qoy, partlat") }, { TEXT("V   təkər"), TEXT("məsafəölçən, nişanda sıfırlama") },
-			{ TEXT("K   U"), TEXT("gecə görmə, lazer") }, { TEXT("H   F"), TEXT("yara sarı, istifadə et") }, { TEXT("F5   F6"), TEXT("dəstə: arxamca, mövqe tut") }, { TEXT("F7   F8"), TEXT("dəstə: ora get, ora basdır") }, { TEXT("F9"), TEXT("dəstə: atəş icazəsi") }, { TEXT("F1   F3   Esc"), TEXT("kömək, FPS, fasilə") },
+			{ TEXT("Sol / sağ düymə"), TEXT("atəş, nişan") }, { TEXT("R   X"), TEXT("daraq, atəş rejimi") }, { TEXT("1   2"), TEXT("silahlar") }, { TEXT("G   3"), TEXT("qumbara, tüstü") }, { TEXT("4   B"), TEXT("yük qoy, partlat") }, { TEXT("L   təkər"), TEXT("məsafəölçən, nişanda sıfırlama") },
+			{ TEXT("J   K"), TEXT("istilik kamerası, gecə görmə") }, { TEXT("U"), TEXT("lazer: görünən, infraqırmızı") }, { TEXT("V"), TEXT("dron: burax, bax, qayıt") }, { TEXT("M   N"), TEXT("taktiki xəritə, topçu atəşi") }, { TEXT("H   F"), TEXT("yara sarı, istifadə et") }, { TEXT("F5   F6"), TEXT("dəstə: arxamca, mövqe tut") }, { TEXT("F7   F8"), TEXT("dəstə: ora get, ora basdır") }, { TEXT("F9"), TEXT("dəstə: atəş icazəsi") }, { TEXT("F1   F3   Esc"), TEXT("kömək, FPS, fasilə") },
 			{ TEXT("T"), TEXT("onlayn: mikrofonla danış") }, { TEXT("Enter   Y"), TEXT("onlayn: hamıya, komandaya yaz") }, { TEXT("Tab"), TEXT("onlayn: oyunçular və hesab") }
 		};
 		const int32 N = UE_ARRAY_COUNT(Km) - (GetNetMode() == NM_Standalone ? 3 : 0);

@@ -26,7 +26,7 @@ class TAKTIKI_API AQumbara : public AActor {
 	GENERATED_BODY()
 public:
 	AQumbara();
-	static AQumbara *At(ACanli *Sahib, const FVector &P, const FVector &V, bool bTustu); ///< P: sm, V: m/s
+	static AQumbara *At(ACanli *Sahib, const FVector &P, const FVector &V, bool bTustu, bool bZerbe = false); ///< P: sm, V: m/s. bZerbe: dəyəndə partlayır (drondan atılan)
 	virtual void Tick(float Dt) override;
 	UPROPERTY(Replicated) float T = 4;
 	UPROPERTY(Replicated) bool bTustu = false;
@@ -40,7 +40,9 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
 	TWeakObjectPtr<ACanli> Sahib;
 	bool bBitdi = false;
+	bool bZerbe = false;
 	double SesT = 0;
+	UFUNCTION() void Deydi(UPrimitiveComponent *C, AActor *A, UPrimitiveComponent *B, FVector Imp, const FHitResult &H);
 };
 
 /// Lülədən atılan partlayan mərmi: 40 mm qumbara və ya raket. Uçuşu güllə kimi hesablanır, raketin mühərriki sürəti artırır.

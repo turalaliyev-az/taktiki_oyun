@@ -10,6 +10,10 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Dron.h"
+#include "GameFramework/PlayerController.h"
+#include "Obyekt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effekt.h"
 #include "Engine/StaticMesh.h"
@@ -18,6 +22,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Partlayis.h"
 #include "Ses.h"
 #include "Sound/SoundWave.h"
 
@@ -143,7 +148,15 @@ void AMuhit::Qur(EGun Gn) {
 
 void AMuhit::Tick(float Dt) {
 	Super::Tick(Dt);
-	const FVector K = Ses::Dinleyici(GetWorld());
+	if (bIst && (IstT -= Dt) <= 0) {
+		IstT = .25;
+		IstilikYay(true);
+	}
+	const APlayerController *Pc = GetWorld()->GetFirstPlayerController();
+	if (!Pc) return;
+	FVector K; // yağış kameranın ətrafındadır (dronda da)
+	FRotator Kr;
+	Pc->GetPlayerViewPoint(K, Kr);
 	if (K.IsNearlyZero()) return;
 	if ((DamT -= Dt) < 0) { // başın üstü örtülüdürsə yağış yaxında görünmür, səsi boğulur
 		DamT = .25;
@@ -208,6 +221,38 @@ void AMuhit::Cihaz(bool b) {
 	Ekspozisiya();
 }
 
+void AMuhit::Parazit(double K) {
+	if (EkranM) EkranM->SetScalarParameterValue(TEXT("Parazit"), float(FMath::Clamp(K, 0.0, 1.0)));
+}
+void AMuhit::Istilik(bool b) {
+	if (EkranM) {
+		EkranM->SetScalarParameterValue(TEXT("Istilik"), b ? 1.f : 0.f);
+		FLinearColor G(FxYon.GetSafeNormal()); // günəşin qızdırdığı səthlər
+		G.A = Gun == EGun::Gunduz ? .17f : Gun == EGun::Qurub ? .09f : Gun == EGun::Seher ? .04f : 0.f;
+		EkranM->SetVectorParameterValue(TEXT("GunYon"), G);
+		EkranM->SetScalarParameterValue(TEXT("GunG"), G.A);
+	}
+	if (bIst == b) return;
+	bIst = b;
+	IstT = 0;
+	if (!b) IstilikYay(false);
+}
+/// İsti cisimlərin temperaturu stensil buferinə yazılır (0..1 -> 1..255)
+void AMuhit::IstilikYay(bool b) {
+	auto Hamisi = [b](const AActor *A, double T) {
+		TInlineComponentArray<UStaticMeshComponent *> L(A);
+		for (UStaticMeshComponent *C : L) ACanli::IstiQoy(C, b && T > 0, T);
+	};
+	for (ACanli *K : ACanli::Hami(GetWorld())) K->Isti(b);
+	for (TActorIterator<AMasin> I(GetWorld()); I; ++I) Hamisi(*I, I->bDagildi ? .95 : .52);
+	for (TActorIterator<AAnbar> I(GetWorld()); I; ++I) Hamisi(*I, I->bDagildi ? .80 : I->bYanir ? .9 : 0);
+	for (TActorIterator<AStansiya> I(GetWorld()); I; ++I) Hamisi(*I, I->bIsleyir ? .55 : .35);
+	for (TActorIterator<ADron> I(GetWorld()); I; ++I) Hamisi(*I, .62);
+	for (TActorIterator<ALampa> I(GetWorld()); I; ++I) Hamisi(*I, I->bYanir ? .78 : 0);
+	for (TActorIterator<AIsiqRaketi> I(GetWorld()); I; ++I) Hamisi(*I, 1);
+	for (const auto &Q : AQumbara::Hami()) Hamisi(Q.Get(), .5);
+}
+
 void AMuhit::Ekspozisiya() {
 	FPostProcessSettings &S = Pp->Settings;
 	S.bOverride_AutoExposureMethod = true;
@@ -247,6 +292,11 @@ void AMuhit::Ekspozisiya() {
 
 double AMuhit::Isiqlanma(const FVector &P) const {
 	double En = 0;
+	if (bGc)
+		for (TActorIterator<AIsiqRaketi> I(GetWorld()); I; ++I) {
+			FHitResult H;
+			if (I->Yanir() && FVector::Dist2D(I->GetActorLocation(), P) < 16000 && !GetWorld()->LineTraceSingleByChannel(H, I->GetActorLocation() - FVector(0, 0, 40), P, KANAL_BAXIS)) return .85;
+		}
 	for (TActorIterator<ALampa> I(GetWorld()); I; ++I) {
 		if (!I->bYanir) continue;
 		const FVector L = I->Isiq->GetComponentLocation(), V = P - L;
@@ -323,6 +373,62 @@ void ALampa::GulleDeydi(const FGulle &, double) {
 
 void ALampa::Partladi(double Kpa, const FVector &, ACanli *) {
 	if (Kpa > 9 && bSag) GulleDeydi(FGulle(), 0);
+}
+
+// ---------- işıq raketi ----------
+AIsiqRaketi::AIsiqRaketi() {
+	PrimaryActorTick.bCanEverTick = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	Mesh->SetCanEverAffectNavigation(false);
+	Isiq = CreateDefaultSubobject<USpotLightComponent>(TEXT("Isiq"));
+	Isiq->SetupAttachment(Mesh);
+	Isiq->SetRelativeLocationAndRotation(FVector(0, 0, -14), FRotator(-90, 0, 0));
+	Isiq->SetIntensityUnits(ELightUnits::Candelas);
+	Isiq->SetIntensity(0);
+	Isiq->SetAttenuationRadius(36000);
+	Isiq->SetOuterConeAngle(76);
+	Isiq->SetInnerConeAngle(50);
+	Isiq->SetLightColor(FLinearColor(1, .86f, .64f));
+	Isiq->SetSourceRadius(5);
+	Isiq->VolumetricScatteringIntensity = .8f;
+	bReplicates = true;
+	bAlwaysRelevant = true;
+}
+void AIsiqRaketi::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const {
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AIsiqRaketi, P0, COND_InitialOnly);
+}
+AIsiqRaketi *AIsiqRaketi::At(UWorld *W, const FVector &Yer) {
+	AIsiqRaketi *R = W->SpawnActor<AIsiqRaketi>(Yer, FRotator::ZeroRotator);
+	if (!R) return nullptr;
+	R->P0 = Yer + FVector(0, 0, 12500);
+	R->SetLifeSpan(39);
+	return R;
+}
+void AIsiqRaketi::Tick(float Dt) {
+	Super::Tick(Dt);
+	if (!bSes) {
+		bSes = true;
+		Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Model/isiq_raketi.isiq_raketi")));
+		Ses::Cal(this, TEXT("raket_isiq_a"), P0 - FVector(0, 0, 9000), 6, 25);
+	}
+	Yas += Dt;
+	constexpr double ALIS = 1.3, SON = 35;
+	const double Y = FMath::Max(Yas - ALIS, 0.0);
+	FVector P = P0 + (Balistika::Kulek * .7 * Y + FVector(FMath::Sin(Y * .9) * .7, FMath::Cos(Y * .7) * .7, -2.9 * Y)) * METR;
+	if (Yas < ALIS) P.Z -= 7000 * FMath::Square(1 - Yas / ALIS); // qalxır
+	SetActorLocationAndRotation(P, FRotator(FMath::Sin(Y * 1.1) * 5, Y * 20, FMath::Cos(Y * .9) * 5));
+	Guc = Yas < ALIS ? 0 : FMath::Min(Y / .5, 1.0) * FMath::Clamp((SON - Yas) / 4, 0.0, 1.0);
+	Isiq->SetWorldRotation(FRotator(-90 + FMath::Sin(Y * 1.1) * 3, 0, 0));
+	Isiq->SetIntensity(float(36000 * Guc * (.9 + .1 * FMath::PerlinNoise1D(float(Yas * 9)))));
+	Isiq->SetVisibility(Guc > 0);
+	if (Guc > .1 && (TusT -= Dt) <= 0) {
+		TusT = .28;
+		if (AEffekt *F = AEffekt::Al(this)) F->Tustu(P / METR + FVector(0, 0, .6), .9, 5, .35, FVector(0, 0, .4));
+	}
 }
 
 // ---------- maneə stansiyası ----------

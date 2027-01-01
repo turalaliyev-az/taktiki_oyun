@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Dron.h"
 #include "Effekt.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -97,7 +98,7 @@ void AEsger::NetYaz() {
 	Net.Silah = bGirov ? 255 : uint8(SilahNo);
 	Net.Durus = uint8(Durus);
 	Net.Hal = uint8(Hl);
-	Net.Bayraq = (bNis ? FCanliNet::NISAN : 0) | (Govde.hazir ? FCanliNet::HAZIR : 0) | (bAzad ? FCanliNet::AZAD : 0) | (Govde.boru_bos ? FCanliNet::BORU_BOS : 0) | (bGorur ? FCanliNet::GORUR : 0);
+	Net.Bayraq = (bNis ? FCanliNet::NISAN : 0) | (Govde.hazir ? FCanliNet::HAZIR : 0) | (bAzad ? FCanliNet::AZAD : 0) | (Govde.boru_bos ? FCanliNet::BORU_BOS : 0) | (bGorur ? FCanliNet::GORUR : 0) | (LzNov == 2 ? FCanliNet::LAZER_IQ : 0);
 	Net.Doldur = DoldurT > 0 ? uint8(1 + FMath::Clamp((1 - DoldurT / DoldurM()) * 254, 0.0, 254.0)) : 0;
 	Net.Meyl = int16(FMath::Clamp(Meyl, -1.5, 1.5) * 10000);
 	Net.Baxis = int16(FMath::Clamp(FRotator::NormalizeAxis(Baxis), -180.0, 180.0) * 180);
@@ -175,6 +176,27 @@ void AEsger::Xeber(const FVector &P, double Xeta) {
 void AEsger::SesEsitdi(const FVector &P, double Guc) {
 	const double M = Mes(P);
 	if (M < Guc && !bDeste) Xeber(P, FMath::Max(M * (Hl == NOVBE ? .30 : .10), 2.0));
+}
+void AEsger::DronEsitdi(ADron *D) {
+	if (bKor || !Doyuscu()) return;
+	const double M = FVector::Dist(D->GetActorLocation(), GetActorLocation()) / METR;
+	if (M > 48 || (M > 26 && Hl == DOYUS)) return; // döyüşün səsində uzaqdan eşidilmir
+	Drn = D;
+	DrnT = 5;
+	if (!bGorur && Hl == NOVBE && M < 32) Xeber(D->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, Ayaq().Z), 27);
+}
+/// Dron görünürsə və adam hədəfi yoxdursa: dayanıb ona atır
+void AEsger::DronaBax(double Dt, FVector &Ist) {
+	bDrn = false;
+	if (!Drn.IsValid() || Drn->bDusdu || bGorur || Silah.Mermi != EMermi::Gulle || (DrnT -= Dt) <= 0 || Hl == NOVBE) return;
+	if (Fz == AT || Fz == QACQ || Fz == QAC) return;
+	const FVector P = Drn->GetActorLocation();
+	const double M = FVector::Dist(P, Goz()) / METR;
+	if (M > 85 || !Bosdur(Goz(), P)) return;
+	if (const AMuhit *Mh = AMuhit::Al(GetWorld()); Mh && Mh->Gecedir() && !bCihaz && M > 30) return;
+	bDrn = bNis = true;
+	Durus = 0;
+	Ist = FVector::ZeroVector;
 }
 void AEsger::BasdiGulle(double X, const FGulle &B) {
 	if (Hl == YERDE) return;
@@ -254,6 +276,7 @@ void AEsger::Bax(double Dt) {
 		}
 		const double C = FVector::DotProduct(On, V.GetSafeNormal2D());
 		double Gk = (C < .1 && M > 4) || !(Bosdur(G, D->Goz()) || Bosdur(G, Q)) ? 0 : Mh->Gorunme(D, M, bCihaz);
+		if (Gk > .015 && Mh->Gecedir() && (D->LzNov == 1 || (D->LzNov == 2 && bCihaz))) Gk = FMath::Max(Gk, .75); // gecə yanan lazer yeri bildirir
 		if (Gk > .015 && Fx) Gk *= Fx->Kecirilme(G / METR, Q / METR); // tüstü pərdəsi
 		if (Gk < .015) {
 			A = Hedef == D ? FMath::Max(FMath::Min(A, .95) - Dt * .12, 0.0) : FMath::Max(A - Dt * .25, 0.0);
@@ -344,9 +367,14 @@ void AEsger::Tick(float Dt) {
 		QumbaradanQac();
 	}
 	FVector Ist = Dusun(Dt);
+	DronaBax(Dt, Ist);
 	// nişan bucağı
 	double M = 0;
-	if (bNis && bSonYer) {
+	if (bDrn) {
+		const FRotator R = (Drn->GetActorLocation() - Goz()).Rotation();
+		Baxis = R.Yaw;
+		M = FMath::DegreesToRadians(R.Pitch);
+	} else if (bNis && bSonYer) {
 		const ACanli *D = bGorur ? Hedef.Get() : nullptr;
 		const FVector V = (D ? D->Merkez() : (BasdirT > 0 ? BasdirYer : SonYer + FVector(0, 0, 100))) - Goz();
 		Baxis = V.Rotation().Yaw;
@@ -390,6 +418,7 @@ void AEsger::Tick(float Dt) {
 	NetYaz();
 	const AMuhit *Mh = AMuhit::Al(GetWorld());
 	Fener->SetVisibility(bFenerli && Mh && Mh->Gecedir() && Hl != DOYUS);
+	LzNov = bCihaz && Mh && Mh->Gecedir() && bNis ? 2 : 0;
 }
 
 FVector AEsger::Dusun(double Dt) {
@@ -811,7 +840,7 @@ void AEsger::Ates(double Dt) {
 		else Doldur();
 		return;
 	}
-	if (!bNis || Fz == PIK || !bSonYer || (bDeste && !bAtesIcaze)) {
+	if (!bDrn && (!bNis || Fz == PIK || !bSonYer || (bDeste && !bAtesIcaze))) {
 		if (!bNis) NisanT = FMath::Max(NisanT - Dt, 0.0);
 		Salvo = 0;
 		return;
@@ -824,6 +853,11 @@ void AEsger::Ates(double Dt) {
 		Nk = D->Merkez();
 		Hz = D->GetVelocity() / METR;
 		if (!Bosdur(Goz(), Nk)) Nk = D->Goz() - FVector(0, 0, 6);
+	} else if (bDrn) {
+		Nk = Drn->GetActorLocation();
+		Hz = Drn->V;
+		Gen = .006;
+		NisanT += Dt;
 	} else if (bDeste && BasdirT > 0) { // komandirin göstərdiyi yerə
 		Nk = BasdirYer;
 		Gen = .012;
@@ -858,7 +892,7 @@ void AEsger::Ates(double Dt) {
 				return;
 			}
 		}
-		if (Gen > 0 && !Bosdur(G * METR, (G + V.GetSafeNormal() * FMath::Min(M, 3.0)) * METR)) {
+		if (Gen > 0 && !bDrn && !Bosdur(G * METR, (G + V.GetSafeNormal() * FMath::Min(M, 3.0)) * METR)) {
 			AtesT = .5;
 			return;
 		}
@@ -869,6 +903,7 @@ void AEsger::Ates(double Dt) {
 	FVector Yon = (Nk / METR + Hz * U.T + FVector(0, 0, FMath::Abs(U.Dusme)) - G).GetSafeNormal();
 	double X = ((bDeste ? .0034 : .0068) + (bDeste ? .010 : .020) * FMath::Exp(-NisanT * .7)) / Bacariq * (Silah.Optikali() ? .30 : 1.0);
 	if (!bDeste) X += FMath::Max(M - 150, 0.0) * 1.1e-5; // uzaq məsafədə nişan səhvi artır
+	if (bDrn) X += .013; // başının üstündəki kiçik hədəf
 	X = (X + .014 * Basqi + Gen) * FMath::Lerp(2.2, 1.0, Beden.Gucu()) * (2 - Beden.Qol) * (1 + (Silah.Sinif == ESinif::Pulemyot ? .09 : .22) * Salvo) * DAYAQ[Durus];
 	X += GetVelocity().Size2D() / METR * .004;
 	const FVector Sag = FVector::CrossProduct(FVector::UpVector, Yon).GetSafeNormal();
@@ -884,6 +919,7 @@ void AEsger::Ates(double Dt) {
 		GetWorld()->GetSubsystem<UGulleSistemi>()->At(Ag, Vg, Silah.Patron, this, bIz);
 	}
 	Govde.atis();
+	LuleIsti += .02;
 	if (Silah.surgulu || Silah.bPompa) Govde.surgu_u = 0;
 	if (AEffekt *F = AEffekt::Al(this)) {
 		if (!Silah.bSusqun) F->AgizAlovu(Agiz() / METR, Yon, false);

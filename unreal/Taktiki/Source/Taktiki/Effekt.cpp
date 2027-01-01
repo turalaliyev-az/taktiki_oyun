@@ -4,6 +4,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Gulle.h"
@@ -60,6 +61,8 @@ void AEffekt::BeginPlay() {
 		FxI[N] = IsmQur(Fm[N], TEXT("/Game/Model/lovhe.lovhe"), FxM[N], FXH[N], 8);
 		FxI[N]->SetTranslucentSortPriority(N);
 		FxI[N]->SetVisibility(false);
+		for (const TCHAR *S : { TEXT("_a"), TEXT("_b") }) // partlayış qəfil olur: atlas həmişə tam ölçüdə hazır dursun, yoxsa ilk saniyələr bulanıq görünür
+			if (auto *T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Tekstur/%s%s.%s%s"), Fm[N], S, Fm[N], S))) T->bForceMiplevelsToBeResident = true;
 	}
 	if (const AMuhit *Mh = AMuhit::Al(GetWorld())) Isiqlandir(Mh);
 	for (int32 K = 0; K < 7; K++) {

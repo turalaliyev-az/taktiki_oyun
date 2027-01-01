@@ -10,6 +10,7 @@
 #include "Esger.h"
 #include "GameFramework/PlayerController.h"
 #include "Gulle.h"
+#include "Lazer.h"
 #include "Kismet/GameplayStatics.h"
 #include "Menyu.h"
 #include "Misc/CommandLine.h"
@@ -51,6 +52,7 @@ void ATaktikiOyun::NetYaz() {
 	Nt.Dusmen = int16(Dusmen), Nt.DusmenSay = int16(DusmenSay), Nt.Itki = int16(Itki), Nt.Xal0 = int16(Xal[0]), Nt.Xal1 = int16(Xal[1]);
 	Nt.Vaxt = uint16(Vaxt);
 	Nt.KarvanT = uint8(FMath::Clamp(KarvanT, 0.0, 255.0)), Nt.DalgaT = uint8(FMath::Clamp(DalgaT, 0.0, 255.0));
+	Nt.Topcu = uint8(TopcuSay);
 	Nt.Hh.SetNum(Hh.Num());
 	for (int32 I = 0; I < Hh.Num(); I++) Nt.Hh[I] = uint8((Hh[I].bBitdi ? 128 : 0) | FMath::Min(Hh[I].Say, 127));
 	Nt.Sebeb = Sebeb;
@@ -65,7 +67,7 @@ void ATaktikiOyun::OnRep_Nt() {
 	bSag = O && O->Beden.Qan > 4.2;
 	Dusmen = Nt.Dusmen, DusmenSay = Nt.DusmenSay, Itki = Nt.Itki, Xal[0] = Nt.Xal0, Xal[1] = Nt.Xal1;
 	if (FMath::Abs(Vaxt - Nt.Vaxt) > 1.5) Vaxt = Nt.Vaxt;
-	KarvanT = Nt.KarvanT, DalgaT = Nt.DalgaT;
+	KarvanT = Nt.KarvanT, DalgaT = Nt.DalgaT, TopcuSay = Nt.Topcu;
 	Hh.SetNum(Nt.Hh.Num());
 	for (int32 I = 0; I < Hh.Num(); I++) Hh[I] = { (Nt.Hh[I] & 128) != 0, Nt.Hh[I] & 127 };
 	Sebeb = Nt.Sebeb;
@@ -90,6 +92,7 @@ void ATaktikiOyun::KlientQur() {
 	Balistika::Kulek = Nt.Kulek;
 	for (TActorIterator<AStansiya> I(W); I; ++I) St = *I;
 	M->Qur(S->Gun);
+	ALazer::Qur(W);
 	const UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
 	bKomek = Gi && Gi->Sx->bKomek;
 	Techizat();
@@ -119,7 +122,8 @@ void ATaktikiOyun::Techizat() {
 		O->bIdare = Gi->Sehife() == EMenyu::YOX && !Gi->Yazir(); // menyu açıq ikən canlanıb
 	}
 	O->CihazQoy(S->Gun == EGun::Gece);
-	if (FString Sn; FParse::Value(FCommandLine::Get(), TEXT("Sinaq="), Sn)) O->Sn.bVar = Sn != TEXT("giris") && Sn != TEXT("axin");
+	if (Vaxt < 3) MesajY(this, FString(TEXT("V dron, J istilik kamerası, U lazer, M xəritə")) + (S->Topcu ? TEXT(", N topçu atəşi") : TEXT("")) + (S->Gun == EGun::Gece ? TEXT(", K gecə cihazı") : TEXT("")), TEXT("Avadanlıq"));
+	if (FString Sn; FParse::Value(FCommandLine::Get(), TEXT("Sinaq="), Sn)) O->Sn.bVar = Sn != TEXT("giris") && Sn != TEXT("axin") && Sn != TEXT("cihaz") && Sn != TEXT("dronatesi");
 }
 int32 ATaktikiOyun::Terefim() const {
 	if (O) return O->Teref;
@@ -343,6 +347,93 @@ void ATaktikiOyun::MesajY(const UObject *W, const FString &S, const FString &Kim
 	if (ATaktikiOyun *G = Al(W)) G->XeberElave(Kim, S);
 }
 
+// ---------- kəşfiyyat, xəritə, topçu, işıq raketi ----------
+void ATaktikiOyun::KesfM_Implementation(uint8 Tr, const TArray<ACanli *> &L) {
+	if (Terefim() != Tr) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	int32 Yn = 0;
+	for (ACanli *K : L) {
+		if (!K) continue;
+		const FKesf *E = Kesf.Find(K);
+		Yn += !E || T - E->T > KESF_T;
+		Kesf.Add(K, { K->Merkez(), T });
+	}
+	if (Yn) Ses::Ui(this, TEXT("klik"), -12, 1.6);
+}
+FVector2D ATaktikiOyun::XeriteNoqtesi(const FVector &P) const {
+	const FVector C = Ssenariler::PlanYeri(S->Xerite);
+	return FVector2D((P.X / METR - C.X) / C.Z + .5, (P.Y / METR - C.Y) / C.Z + .5);
+}
+FVector ATaktikiOyun::XeriteYeri(const FVector2D &U) const {
+	const FVector C = Ssenariler::PlanYeri(S->Xerite);
+	return YerTap(C.X + (U.X - .5) * C.Z, C.Y + (U.Y - .5) * C.Z);
+}
+/// Altı mərmi 22-28 saniyəyə çatır. Səpələnmə: uzununa 11 m, eninə 6 m (1 sapma) və batareyanın ümumi xətası
+void ATaktikiOyun::TopcuCagir(ACanli *Kim, const FVector &P) {
+	if (Hal != GEDIR || TopcuSay <= 0 || Ucanlar.Num()) return;
+	for (const ACanli *K : ACanli::Hami(GetWorld())) {
+		const AEsger *E = Cast<AEsger>(K);
+		if (!K->Sagdir() || (K->Teref != Kim->Teref && !(E && E->bGirov))) continue;
+		if (const double M = FVector::Dist2D(K->GetActorLocation(), P) / METR; M < 50) {
+			Mesaj(this, FString::Printf(TEXT("Atəş olmaz: %s hədəfdən %.0f m-dədir"), K == Kim ? TEXT("sən") : *K->Ad, FMath::FloorToDouble(M)), TEXT("Topçu"));
+			return;
+		}
+	}
+	TopcuSay--;
+	TopcuKim = Kim;
+	const FVector Ox = FRotator(0, Ixtiyari(0, 360), 0).Vector(), Yn(-Ox.Y, Ox.X, 0), Xt = Ox * Qauss(0, 5) + Yn * Qauss(0, 4);
+	TArray<FVector_NetQuantize10> L;
+	TArray<float> T;
+	const double T0 = Ixtiyari(21, 24);
+	for (int32 I = 0; I < 6; I++) {
+		const FVector Q = P / METR + Xt + Ox * Qauss(0, 9) + Yn * Qauss(0, 5);
+		L.Add(YerTap(Q.X, Q.Y));
+		T.Add(float(T0 + I * .9 + Ixtiyari(0, .8)));
+	}
+	TopcuM(L, T);
+	Mesaj(this, FString::Printf(TEXT("Atəş açıldı, %.0f saniyəyə çatır. Başını aşağı tut!"), T0), TEXT("Topçu"));
+}
+void ATaktikiOyun::TopcuM_Implementation(const TArray<FVector_NetQuantize10> &P, const TArray<float> &T) {
+	Ucanlar.Reset();
+	for (int32 I = 0; I < FMath::Min(P.Num(), T.Num()); I++) Ucanlar.Add({ P[I], T[I] });
+}
+void ATaktikiOyun::TopcuYenile(double Dt) {
+	for (int32 I = Ucanlar.Num() - 1; I >= 0; I--) {
+		FUcan &X = Ucanlar[I];
+		X.T -= Dt;
+		if (!X.bFit && X.T < 1.7) {
+			X.bFit = true;
+			Ses::Cal(this, TEXT("vizilti_a"), X.P + FVector(0, 0, 3000), 5, 40);
+		}
+		if (X.T > 0) continue;
+		const FVector P = X.P;
+		Ucanlar.RemoveAt(I);
+		if (!HasAuthority()) continue;
+		FHitResult H; // maili trayektoriya: dam və divar mərmini qabaqcadan partladır
+		const FVector Yn = FVector(.45, .3, -.84).GetSafeNormal();
+		const FVector Q = GetWorld()->LineTraceSingleByChannel(H, P - Yn * 9000, P + Yn * 800, KANAL_GULLE) ? FVector(H.ImpactPoint + H.ImpactNormal * 15) : P + FVector(0, 0, 12);
+		Partlayis::Partlat(GetWorld(), Q / METR, 7, 36.6, 0, TopcuKim.Get());
+	}
+}
+/// Gecə həyəcandan sonra düşmən üstümüzə işıq raketi atır
+void ATaktikiOyun::IsiqYenile(double Dt) {
+	if (S->Gun != EGun::Gece || !bHeyecan || IsiqSay <= 0) return;
+	if (IsiqT < 0) IsiqT = Ixtiyari(5, 9);
+	if ((IsiqT -= Dt) > 0) return;
+	bool bDoyus = false;
+	for (const ACanli *K : ACanli::Hami(GetWorld()))
+		if (const AEsger *E = Cast<AEsger>(K); E && E->Teref == 1 && E->Doyuscu() && E->Hal() == AEsger::DOYUS) bDoyus = true;
+	const ACanli *Ld = ACanli::Lider(GetWorld());
+	if (!bDoyus || !Ld) {
+		IsiqT = 5;
+		return;
+	}
+	IsiqSay--;
+	IsiqT = Ixtiyari(55, 80);
+	AIsiqRaketi::At(GetWorld(), Ld->Ayaq() + FVector(Ixtiyari(-1, 1), Ixtiyari(-1, 1), 0) * 2500);
+	Mesaj(this, TEXT("Düşmən işıq raketi atdı: kölgəyə keç"));
+}
+
 FVector ATaktikiOyun::YerTap(double X, double Z, double Y) const {
 	UWorld *W = GetWorld();
 	FCollisionQueryParams Q(NAME_None, false);
@@ -448,6 +539,8 @@ void ATaktikiOyun::Qur() {
 	UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
 	Hh.SetNum(S->Hedefler.Num());
 	AMuhit::Al(W)->Qur(S->Gun);
+	ALazer::Qur(W);
+	TopcuSay = S->Topcu;
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	const double Yw = gd::UeYaw(S->BasYaw);
@@ -733,7 +826,9 @@ void ATaktikiOyun::Tick(float Dt) {
 		return;
 	}
 	Vaxt += Dt;
+	TopcuYenile(Dt);
 	if (!HasAuthority()) return;
+	IsiqYenile(Dt);
 	if (Rejim == KOMANDA) KomandaYenile(Dt);
 	else HedefYenile(Dt);
 	if (Hal == GEDIR) OyuncularYenile(Dt);

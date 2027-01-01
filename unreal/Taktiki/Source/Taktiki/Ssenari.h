@@ -45,6 +45,8 @@ struct FSsenari {
 	int32 Deste = 0;
 	const TCHAR *Silah = TEXT("M4A1"), *Tapanca = TEXT("Glock 17");
 	int32 Qumbara = 3, Tustu = 2, Yuk = 0;
+	int32 Dron = 1, Topcu = 0; ///< kəşfiyyat dronu, 155 mm-lik batareyanın atəşi
+	bool bReb = false;         ///< maneə stansiyası dronun rabitəsini pozur
 	bool bSusdurucu = false;
 	// girov
 	bool bGirov = false;

@@ -12,6 +12,7 @@
 
 namespace Ses {
 double Kar = 0, Ana = 1;
+TWeakObjectPtr<const AActor> Qulaq;
 namespace {
 TMap<FString, TArray<TStrongObjectPtr<USoundWave>>> &Bank() {
 	static TMap<FString, TArray<TStrongObjectPtr<USoundWave>>> *B = nullptr;
@@ -55,6 +56,7 @@ USoundAttenuation *Zeif(int32 No) {
 FVector Dinleyici(const UWorld *W) {
 	const APlayerController *P = W ? W->GetFirstPlayerController() : nullptr;
 	if (!P) return FVector::ZeroVector;
+	if (Qulaq.IsValid() && Qulaq->GetWorld() == W) return Qulaq->GetActorLocation() + FVector(0, 0, 60);
 	FVector L;
 	FRotator R;
 	P->GetPlayerViewPoint(L, R);

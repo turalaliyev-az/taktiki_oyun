@@ -8,6 +8,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionDepthFade.h"
+#include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -457,6 +458,24 @@ void MIsiqli() {
 	G.Bitir();
 }
 
+/// Lazer: ekrandakı parlaqlığı ekspozisiyadan asılı deyil. 0-cı fərdi ədəd: bu hissənin gücü
+void MLazer() {
+	FQraf G(TEXT("M_Lazer"));
+	auto *P = G.E<UMaterialExpressionPerInstanceCustomData>();
+	P->DataIndex = 0;
+	P->ConstDefaultValue = 1;
+	auto *K = G.Kod(TEXT("return R.rgb * (P * I);"), F3, { { TEXT("R"), G.V(TEXT("Reng"), FLinearColor(1, .04f, .02f)) }, { TEXT("P"), P }, { TEXT("I"), G.S(TEXT("Isiq"), 1) } });
+	auto *E = G.E<UMaterialExpressionEyeAdaptationInverse>();
+	E->LightValueInput.Expression = K;
+	G.M->BlendMode = BLEND_Additive;
+	G.M->SetShadingModel(MSM_Unlit);
+	G.M->TwoSided = false;
+	G.M->bUseTranslucencyVertexFog = false;
+	G.M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
+	G.Q(E, TEXT(""), MP_EmissiveColor);
+	G.Bitir();
+}
+
 /// Yağış damcıları: hər lövhə kameranın ətrafındakı qutuda düşür və sərhəddə qutunun o biri tərəfindən qayıdır
 void MYagis() {
 	FQraf G(TEXT("M_Yagis"));
@@ -532,21 +551,54 @@ void MSuse() {
 	G.Bitir();
 }
 
-/// Gecə görmə cihazı: fosfor rəngi, işıq halqası, dənə, iki borunun görüş dairəsi; hər iki halda zədə və basdırılma
+/// Gecə görmə cihazı: fosfor rəngi, işıq halqası, dənə, iki borunun görüş dairəsi; hər iki halda zədə və basdırılma.
+/// İstilik kamerası: görüntü işıqdan yox, səthlərdən qurulur (G-bufer), isti cisimlərin temperaturu stensildədir. Tüstü bu buferdə olmadığı üçün onun içindən görür.
 void MCihaz() {
 	FQraf G(TEXT("M_Cihaz"));
-	auto *Sc = G.E<UMaterialExpressionSceneTexture>();
-	Sc->SceneTextureId = PPI_PostProcessInput0;
+	auto Sh = [&G](ESceneTextureId N) {
+		auto *X = G.E<UMaterialExpressionSceneTexture>();
+		X->SceneTextureId = N;
+		return X;
+	};
+	auto *Sc = Sh(PPI_PostProcessInput0);
 	auto *K = G.Kod(TEXT(R"(
-struct FH { static float h(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); } };
+struct FH {
+	static float h(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+	static float2 isti(float2 g, float4 gun) { // x: temperatur, y: göydür
+		float d = SceneTextureLookup(g, PPI_SceneDepth, false).r, cd = SceneTextureLookup(g, PPI_CustomDepth, false).r, st = SceneTextureLookup(g, PPI_CustomStencil, false).r;
+		float3 n = SceneTextureLookup(g, PPI_WorldNormal, false).xyz;
+		float lum = dot(SceneTextureLookup(g, PPI_BaseColor, false).rgb, float3(0.30, 0.59, 0.11)), goy = step(400000.0, d);
+		float t = 0.10 + 0.34 * sqrt(saturate(lum)) + 0.045 * n.z + gun.w * saturate(dot(n, gun.xyz));
+		t = lerp(0.20, t, exp(-d / 70000.0)) * (1.0 - goy) + 0.015 * goy;
+		if (st > 0.5 && cd <= d * 1.01 + 8.0) t = st / 255.0 * lerp(0.74, 1.0, saturate(-dot(n, ResolvedView.ViewForward) * 1.15)) * (0.90 + 0.5 * saturate(lum));
+		return float2(t, goy);
+	}
+};
 float2 uv = GetDefaultSceneTextureUV(Parameters, PPI_PostProcessInput0), px = View.ViewSizeAndInvSize.zw, buf = View.BufferSizeAndInvSize.zw;
 float2 vp = GetViewportUV(Parameters), m = (vp - 0.5) * float2(px.y / px.x, 1.0);
+if (Parazit > 0.0) { // dronun rabitəsi zəifləyəndə sətirlər sürüşür
+	float s = floor(vp.y / px.y / 3.0), q = FH::h(float2(floor(vp.y * 26.0), floor(T * 19.0)));
+	uv = ClampSceneTextureUV(uv + float2((FH::h(float2(s, floor(T * 60.0))) - 0.5) * Parazit * 0.018 + step(1.0 - Parazit * 0.45, q) * (q - 0.5) * 0.10 * Parazit, 0), PPI_PostProcessInput0);
+}
 float3 c = SceneTextureLookup(uv, PPI_PostProcessInput0, false).rgb; float r2 = dot(vp - 0.5, vp - 0.5) * 2.0;
-if (Cihaz > 0.5) {
-	float a = dot(c, float3(0.30, 0.59, 0.11)), g = 0, g2 = 0;
-	for (int i = 0; i < 12; i++) { float2 o = float2(cos(i * 2.399), sin(i * 2.399)) * sqrt(i + 0.7); g += dot(SceneTextureLookup(ClampSceneTextureUV(uv + o * buf * 2.2, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb, float3(0.30, 0.59, 0.11)); g2 += dot(SceneTextureLookup(ClampSceneTextureUV(uv + o * buf * 9.0, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb, float3(0.30, 0.59, 0.11)); }
+if (Istilik > 0.5) { // ağ: isti
+	float2 b1 = View.BufferSizeAndInvSize.zw, g = GetDefaultSceneTextureUV(Parameters, PPI_SceneDepth) + View.TemporalAAJitter.xy * float2(0.5, -0.5) * View.ViewSizeAndInvSize.xy * b1, or = 0;
+	float4 gun = float4(GunYon.xyz, GunG); float2 o = FH::isti(g, gun); or += o;
+	[loop] for (int i = 0; i < 6; i++) or += FH::isti(g + float2(cos(i * 1.0472), sin(i * 1.0472)) * b1 * (i % 2 ? 0.6 : 1.1), gun);
+	or /= 7.0;
+	float l = or.x + (o.x - or.x) * 0.35;
+	float od = saturate((c.r - 0.80) * 6.0) * saturate((c.r - c.b - 0.38) * 5.0) * (1.0 - or.y); // alov
+	float t = floor(T * 30.0);
+	l = saturate((l - 0.02) * 1.34);
+	l = max(l, od) + (FH::h(floor(vp / px * 0.5) + frac(t * 0.173) * 97.0) - 0.5) * 0.030 + (FH::h(float2(floor(vp.x / px.x * 0.5), 3.0)) - 0.5) * 0.012;
+	c = saturate(l) * float3(0.97, 1.0, 0.985);
+} else if (Cihaz > 0.5) {
+	float3 gc = float3(0.56, 0.39, 0.05); // fotokatod qırmızıya və yaxın infraqırmızıya daha həssasdır
+	float a = dot(c, gc), g = 0, g2 = 0;
+	for (int i = 0; i < 12; i++) { float2 o = float2(cos(i * 2.399), sin(i * 2.399)) * sqrt(i + 0.7); g += dot(SceneTextureLookup(ClampSceneTextureUV(uv + o * buf * 2.2, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb, gc); g2 += dot(SceneTextureLookup(ClampSceneTextureUV(uv + o * buf * 9.0, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb, gc); }
 	g /= 12.0; g2 /= 12.0;
-	float l = a * 0.62 + g * 0.32 + max(g2 - 0.45, 0.0) * 0.5, t = floor(T * 45.0); float2 sp = floor(vp / px * 0.62);
+	float l = a * 0.62 + g * 0.32 + max(g2 - 0.45, 0.0) * 0.28, t = floor(T * 45.0); l -= 0.55 * l * (1.0 - min(l, 1.0)) * smoothstep(0.25, 0.75, l); // parlaq yerlər ağarmasın: lazer seçilsin
+	 float2 sp = floor(vp / px * 0.62);
 	float n = FH::h(sp + frac(t * 0.173) * 97.0) - 0.5, p = step(0.9990, FH::h(floor(vp / px * 0.4) + frac(t * 0.37) * 71.0));
 	l = l * (1.0 + n * 0.17) + n * 0.040 + p * 0.30 * (1.0 - l); l = clamp(l, 0.0, 1.2);
 	c = lerp(float3(0.006, 0.016, 0.014), float3(0.74, 1.0, 0.88), l);
@@ -556,13 +608,16 @@ if (Optika > 0.0) { // optik nişangahın görüş dairəsi
 	float q = length((vp - 0.5) * float2(px.y / px.x, 1.0));
 	c *= lerp(1.0, (1.0 - smoothstep(0.452, 0.468, q)) * (1.0 - 0.35 * smoothstep(0.30, 0.46, q)), Optika);
 }
+if (Parazit > 0.0) c = lerp(c, FH::h(floor(vp / px * 0.5) + frac(floor(T * 50.0) * 0.137) * 83.0).xxx * 0.8, saturate(Parazit * Parazit * 0.9));
 float ly = dot(c, float3(0.30, 0.59, 0.11));
 c = lerp(c, ly, saturate(Solgun * 0.8 + Basqi * 0.25));
 c *= 1.0 - r2 * (0.16 + 0.60 * Basqi + 0.5 * Solgun);
 c = lerp(c, float3(0.30, 0.01, 0.0) * (0.3 + ly), saturate(Zerbe * r2 * 1.6));
 return c * Isiq;
 )"), F3,
-			{ { TEXT("Bagli"), Sc }, { TEXT("T"), G.E<UMaterialExpressionTime>() }, { TEXT("Cihaz"), G.S(TEXT("Cihaz"), 0) }, { TEXT("Solgun"), G.S(TEXT("Solgun"), 0) }, { TEXT("Basqi"), G.S(TEXT("Basqi"), 0) }, { TEXT("Zerbe"), G.S(TEXT("Zerbe"), 0) }, { TEXT("Isiq"), G.S(TEXT("Isiq"), 1) }, { TEXT("Optika"), G.S(TEXT("Optika"), 0) } });
+			{ { TEXT("Bagli"), Sc }, { TEXT("T"), G.E<UMaterialExpressionTime>() }, { TEXT("Cihaz"), G.S(TEXT("Cihaz"), 0) }, { TEXT("Solgun"), G.S(TEXT("Solgun"), 0) }, { TEXT("Basqi"), G.S(TEXT("Basqi"), 0) }, { TEXT("Zerbe"), G.S(TEXT("Zerbe"), 0) }, { TEXT("Isiq"), G.S(TEXT("Isiq"), 1) }, { TEXT("Optika"), G.S(TEXT("Optika"), 0) },
+				{ TEXT("Istilik"), G.S(TEXT("Istilik"), 0) }, { TEXT("Parazit"), G.S(TEXT("Parazit"), 0) }, { TEXT("GunYon"), G.V(TEXT("GunYon"), FLinearColor(0, 0, 1, 0)) }, { TEXT("GunG"), G.S(TEXT("GunG"), 0) },
+				{ TEXT("B1"), Sh(PPI_SceneDepth) }, { TEXT("B2"), Sh(PPI_CustomDepth) }, { TEXT("B3"), Sh(PPI_CustomStencil) }, { TEXT("B4"), Sh(PPI_BaseColor) }, { TEXT("B5"), Sh(PPI_WorldNormal) } });
 	G.M->MaterialDomain = MD_PostProcess;
 	G.M->BlendableLocation = BL_SceneColorAfterTonemapping;
 	G.Q(K, TEXT("return"), MP_EmissiveColor);
@@ -633,6 +688,7 @@ void Materiallar() {
 	MFx();
 	MHis();
 	MIsiqli();
+	MLazer();
 	MIz();
 	MSu();
 	MYagis();
@@ -731,6 +787,9 @@ void Materiallar() {
 		FNus(FString(TEXT("iz_")) + A, TEXT("M_Iz"), EMat::Beton).T(TEXT("D"), FString(TEXT("iz_")) + A).T(TEXT("N"), FString(TEXT("iz_")) + A + TEXT("_n"));
 	FNus(TEXT("iz_qan"), TEXT("M_Iz"), EMat::Beton).T(TEXT("D"), TEXT("qan_iz")).S(TEXT("Kobud"), .25f);
 	FNus(TEXT("izli"), TEXT("M_Isiqli"), EMat::Suse).V(TEXT("Reng"), FLinearColor(1, .5f, .15f)).S(TEXT("Isiq"), 30);
-	FNus(TEXT("lazer"), TEXT("M_Isiqli"), EMat::Suse).V(TEXT("Reng"), FLinearColor(1, 1, 1)).S(TEXT("Isiq"), 1);
+	FNus(TEXT("lazer"), TEXT("M_Lazer"), EMat::Suse).V(TEXT("Reng"), FLinearColor(1, .030f, .018f)).S(TEXT("Isiq"), 1);
+	FNus(TEXT("lazer_iq"), TEXT("M_Lazer"), EMat::Suse).V(TEXT("Reng"), FLinearColor(1, 1, 1)).S(TEXT("Isiq"), 1);
+	Sade(TEXT("isiq_r"), FLinearColor(1, .86f, .62f), .4f, EMat::Suse, 0, 900);
+	FNus(TEXT("per"), TEXT("M_Suse"), EMat::Suse).V(TEXT("Reng"), FLinearColor(.012f, .012f, .013f)).S(TEXT("Sef"), .16f).S(TEXT("Kobud"), .6f);
 }
 } // namespace Hazirliq

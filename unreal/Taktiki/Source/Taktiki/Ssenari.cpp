@@ -52,6 +52,7 @@ const TArray<FSsenari> &Hami() {
 			X.Bas = { -3, 46 };
 			X.Hedefler = { { .Nov = EHedef::DAGIT, .Metn = TEXT("Maneə stansiyasını sıradan çıxar"), .Yer = { -26, -20 }, .Merhele = 0 }, { .Nov = EHedef::CIX, .Metn = TEXT("Şimal meşəsindəki görüş yerinə çəkil"), .Yer = { -32, -118 }, .R = 8, .Merhele = 1 } };
 			X.Dusmenler = Qarovul;
+			X.bReb = true;
 			X.Yuk = 2, X.bSusdurucu = true, X.Elave = FSsenari::GIZLI, X.ElaveMetn = TEXT("Stansiya dağılana qədər həyəcan qaldırma");
 		}
 		{
@@ -76,7 +77,7 @@ const TArray<FSsenari> &Hami() {
 			X.Bas = { -66, -14 }, X.BasYaw = -P * .5;
 			X.Hedefler = { { .Nov = EHedef::KARVAN, .Metn = TEXT("Karvanın maşınlarını dayandır"), .Yer = { 0, -40 }, .Say = 3, .Merhele = 0 }, { .Nov = EHedef::SENED, .Metn = TEXT("Başdakı maşından sənədləri götür"), .Merhele = 1 }, { .Nov = EHedef::CIX, .Metn = TEXT("Qərb cığırına çəkil"), .Yer = { -104, 18 }, .R = 9, .Merhele = 2 } };
 			X.Dusmenler = { { .X = 30, .Z = -47, .Yaw = P * .5 }, { .X = 33, .Z = -33, .Yaw = P * .5 }, { .X = -30, .Z = -34, .Marsrut = { { -30, -34 }, { 26, -38 }, { 30, -50 }, { -28, -46 } }, .bFener = true } };
-			X.Silah = TEXT("SCAR-L"), X.Deste = 3, X.Masin = 3, X.Yuk = 4, X.Qumbara = 4, X.KarvanT = 75, X.Yol = Ssenariler::KorpuYolu();
+			X.Silah = TEXT("SCAR-L"), X.Deste = 3, X.Masin = 3, X.Yuk = 4, X.Qumbara = 4, X.Topcu = 1, X.KarvanT = 75, X.Yol = Ssenariler::KorpuYolu();
 			X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
 		}
 		{
@@ -100,7 +101,7 @@ const TArray<FSsenari> &Hami() {
 			X.Obyektler = { { O::SURSAT, 6, -19, .3 }, { O::SURSAT, 22, -17.5, -.2 } };
 			X.Merkez = { 14, -18 };
 			X.Dalgalar = { { 25, 6, { { -84, 8 }, { -80, 16 } } }, { 30, 8, { { 86, -4 }, { 4, 88 } } }, { 30, 9, { { -84, 8 }, { 2, -92 } }, 1 }, { 35, 12, { { 86, -4 }, { -84, 8 }, { 4, 88 } }, 2 } };
-			X.Silah = TEXT("M249"), X.Deste = 4, X.Qumbara = 5, X.Tustu = 3, X.Yuk = 4, X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
+			X.Silah = TEXT("M249"), X.Deste = 4, X.Qumbara = 5, X.Tustu = 3, X.Yuk = 4, X.Topcu = 2, X.Dron = 2, X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
 		}
 		{
 			FSsenari &X = L.AddDefaulted_GetRef();
@@ -112,7 +113,7 @@ const TArray<FSsenari> &Hami() {
 			X.Dusmenler = Qarovul;
 			X.Dusmenler.Append({ { .X = 23, .Z = -33, .Yaw = P }, { .X = -14, .Z = -48, .Yaw = P }, { .X = 2, .Z = -30, .Yaw = P }, { .X = 30, .Z = -58, .Yaw = P, .Silah = TEXT("PKM") }, { .X = -8, .Z = -70, .Yaw = P, .Marsrut = { { -8, -70 }, { 10, -74 }, { 38, -60 }, { 6, -56 } } } });
 			X.Obyektler = { { O::ANBAR, 23.5, -22.5, .2 }, { O::CEN, -12, -60, 1.1 } };
-			X.Deste = 4, X.Qumbara = 4, X.Tustu = 3, X.Yuk = 3, X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
+			X.Deste = 4, X.Qumbara = 4, X.Tustu = 3, X.Yuk = 3, X.Topcu = 1, X.Dron = 2, X.ElaveMetn = TEXT("Dəstədən heç kim həlak olmasın");
 		}
 		// silahı göstərilməyən düşmənlər qarışıq silahlanır
 		static const TCHAR *Qr[8] = { TEXT("AK-74"), TEXT("AKM"), TEXT("AK-74"), TEXT("AKS-74U"), TEXT("RPK"), TEXT("AK-74"), TEXT("Vityaz"), TEXT("Saiga-12") };

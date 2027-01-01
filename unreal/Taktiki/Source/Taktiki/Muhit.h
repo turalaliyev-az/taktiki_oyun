@@ -54,6 +54,10 @@ public:
 	double Gorunme(const class ACanli *D, double M, bool bCihaz) const;
 	void Cihaz(bool b);
 	bool CihazVar() const { return bCihaz; }
+	/// İstilik kamerası: ağ = isti. Tüstünün içindən görür, divardan yox
+	void Istilik(bool b);
+	bool IstilikVar() const { return bIst; }
+	void Parazit(double K); ///< dronun görüntüsündəki xışıltı 0..1
 	UMaterialInstanceDynamic *Ekran() const { return EkranM; }
 	virtual void BeginPlay() override;
 	virtual void Tick(float Dt) override;
@@ -72,7 +76,9 @@ private:
 	UPROPERTY() TObjectPtr<class UAudioComponent> YagisSes;
 	UPROPERTY() TObjectPtr<class UAudioComponent> KulekSes;
 	double DamT = 0, Dam = 0; ///< kameranın üstündə dam var (0..1)
-	bool bGc = false, bCihaz = false;
+	bool bGc = false, bCihaz = false, bIst = false;
+	double IstT = 0;
+	void IstilikYay(bool b);
 	void Ekspozisiya();
 };
 
@@ -91,6 +97,25 @@ public:
 	void Yandir(bool b);
 	virtual void GulleDeydi(const FGulle &B, double) override;
 	virtual void Partladi(double Kpa, const FVector &P, class ACanli *Kim) override;
+};
+
+/// Paraşütlü işıq raketi: düşmən həyəcanda atır, yarım dəqiqə ətrafı gündüz kimi işıqlandırır
+UCLASS()
+class TAKTIKI_API AIsiqRaketi : public AActor {
+	GENERATED_BODY()
+public:
+	AIsiqRaketi();
+	static AIsiqRaketi *At(UWorld *W, const FVector &Yer); ///< serverdə. Yer: yerdəki nöqtə (sm)
+	virtual void Tick(float Dt) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+	bool Yanir() const { return Guc > .05; }
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USpotLightComponent> Isiq;
+
+private:
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(Replicated) FVector P0 = FVector::ZeroVector;
+	double Yas = 0, Guc = 0, TusT = 0;
+	bool bSes = false;
 };
 
 /// Maneə stansiyası (REB): əməliyyatın hədəfi

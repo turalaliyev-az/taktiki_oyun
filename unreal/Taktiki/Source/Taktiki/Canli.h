@@ -23,7 +23,7 @@ struct FKimlik {
 USTRUCT()
 struct FCanliNet {
 	GENERATED_BODY()
-	enum : uint8 { NISAN = 1, HAZIR = 2, AZAD = 4, BORU_BOS = 8, SUS = 16, GORUR = 32 };
+	enum : uint8 { NISAN = 1, HAZIR = 2, AZAD = 4, BORU_BOS = 8, SUS = 16, GORUR = 32, LAZER = 64, LAZER_IQ = 128 };
 	UPROPERTY() uint8 Silah = 255; ///< Silahlar::Hami nömrəsi
 	UPROPERTY() uint8 Durus = 0;
 	UPROPERTY() uint8 Hal = 0;
@@ -98,6 +98,12 @@ public:
 	virtual void Yixil(const FVector &Impuls, int32 Zona, const FVector &P);
 	bool Yixilib() const { return bReqdoll; }
 
+	int32 LzNov = 0; ///< yanan lazer: 0 yox, 1 görünən, 2 infraqırmızı
+	virtual void LazerXetti(FVector &A, FVector &Yon) const; ///< şüanın başlanğıcı (sm) və istiqaməti
+	// istilik kamerası: T 0..1 temperatur
+	static void IstiQoy(class UPrimitiveComponent *C, bool b, double T);
+	virtual void Isti(bool b);
+
 	// şəbəkə
 	UPROPERTY(ReplicatedUsing = OnRep_Kimlik) FKimlik Kimlik;
 	UPROPERTY(Replicated) FCanliNet Net;
@@ -130,6 +136,7 @@ protected:
 	/// Lülə ucunun dünya yeri (sm)
 	FVector Agiz() const;
 	FTransform SilahYeri() const { return SilahKok->GetComponentTransform(); }
+	double LuleIsti = 0; ///< atəşdən qızan lülə 0..1
 
 	UPROPERTY(ReplicatedUsing = OnRep_Beden) FBedenNet BedenN;
 	UPROPERTY(ReplicatedUsing = OnRep_Yixil) FYixilNet YixilN;
@@ -147,7 +154,7 @@ protected:
 
 private:
 	FVector Surusme = FVector::ZeroVector; ///< şəbəkə düzəlişinin yumşaldılması
-	double MeylG = 0, BedenT = 0, UzAddim = 0;
+	double MeylG = 0, BedenT = 0, UzAddim = 0, OluT = -1, IstiT = 0;
 	uint8 HerKohne = 0;
 	TMap<FName, int32> Zonalar;
 };

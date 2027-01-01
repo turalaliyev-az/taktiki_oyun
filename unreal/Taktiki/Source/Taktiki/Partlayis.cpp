@@ -1,6 +1,7 @@
 #include "Partlayis.h"
 
 #include "Canli.h"
+#include "Dron.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -114,14 +115,15 @@ void AQumbara::BeginPlay() {
 	if (!HasAuthority()) Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, bTustu ? TEXT("/Game/Model/qumbara_t.qumbara_t") : TEXT("/Game/Model/qumbara.qumbara")));
 }
 FVector AQumbara::Suret() const { return Kure->GetPhysicsLinearVelocity() / METR; }
-AQumbara *AQumbara::At(ACanli *S, const FVector &P, const FVector &V, bool bT) {
+AQumbara *AQumbara::At(ACanli *S, const FVector &P, const FVector &V, bool bT, bool bZb) {
 	FActorSpawnParameters Sp;
 	Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AQumbara *Q = S->GetWorld()->SpawnActor<AQumbara>(AQumbara::StaticClass(), P, FRotator(Ixtiyari(0, 360), Ixtiyari(0, 360), 0), Sp);
 	if (!Q) return nullptr;
 	Q->Sahib = S;
 	Q->bTustu = bT;
-	Q->T = bT ? 1.8 : 4.0;
+	Q->bZerbe = bZb;
+	Q->T = bT ? 1.8 : (bZb ? 15.0 : 4.0);
 	Q->Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, bT ? TEXT("/Game/Model/qumbara_t.qumbara_t") : TEXT("/Game/Model/qumbara.qumbara")));
 	auto *Fm = NewObject<UPhysicalMaterial>(Q);
 	Fm->Friction = .8f;
@@ -131,12 +133,25 @@ AQumbara *AQumbara::At(ACanli *S, const FVector &P, const FVector &V, bool bT) {
 	Q->Kure->SetUseCCD(true);
 	Q->Kure->SetSimulatePhysics(true);
 	Q->Kure->SetPhysicsLinearVelocity(V * METR);
-	Q->Kure->SetPhysicsAngularVelocityInRadians(FVector(Ixtiyari(-9, 9), 3, Ixtiyari(-9, 9)));
+	Q->Kure->SetPhysicsAngularVelocityInRadians(bZb ? FVector::ZeroVector : FVector(Ixtiyari(-9, 9), 3, Ixtiyari(-9, 9)));
+	if (bZb) {
+		Q->Kure->SetNotifyRigidBodyCollision(true);
+		Q->Kure->OnComponentHit.AddDynamic(Q, &AQumbara::Deydi);
+	}
 	if (!bT) Qumbaralar.Add(Q);
 	return Q;
 }
+void AQumbara::Deydi(UPrimitiveComponent *, AActor *A, UPrimitiveComponent *, FVector, const FHitResult &) {
+	if (A != Sahib.Get()) T = 0;
+}
 void AQumbara::Tick(float Dt) {
 	Super::Tick(Dt);
+	if (bZerbe && HasAuthority() && T > 0 && T < 14.9) { // zirehli bədəndən sıçrayıb keçməsin: canlıya toxunma ayrıca yoxlanır
+		const FVector P = GetActorLocation();
+		FHitResult H;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(QumbaraZerbe), true, this);
+		if (GetWorld()->LineTraceSingleByChannel(H, P, P + Suret() * METR * Dt * 1.2 - FVector(0, 0, 4), KANAL_GULLE, Q) && !Cast<class ADron>(H.GetActor())) T = 0;
+	}
 	// yerə dəyəndə səs
 	SesT -= Dt;
 	static const FName Kohne("v");

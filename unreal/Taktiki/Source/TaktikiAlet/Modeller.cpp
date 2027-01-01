@@ -440,6 +440,55 @@ void Modeller() {
 		S.bNanite = S.bToqqusma = false;
 		Q.Yaz(TEXT("/Game/Model/yuk"), Ozu, S);
 	}
+	{ // kəşfiyyat dronu: gövdə, dörd qol, mühərriklər, kamera, asqıda iki qumbara. Ön +X
+		FMeshQur Q;
+		Q.Qutu(FVector(0, 0, 0), FVector(21, 9.5, 6.4), TEXT("S_boz"), 1.6);
+		Q.Qutu(FVector(-1, 0, 3.6), FVector(13, 7.4, 2.4), TEXT("qara"), .8);
+		Q.Qutu(FVector(6.5, 0, 3.9), FVector(1.6, 1.6, .7), TEXT("gosterici"), .1);
+		for (int32 I = 0; I < 4; I++) {
+			const double Sx = I < 2 ? 1 : -1, Sy = I % 2 ? 1 : -1;
+			const FVector U(Sx * 15.5, Sy * 17, 2.2);
+			Q.Tir(FVector(Sx * 7, Sy * 3.6, 1), U, 1.5, TEXT("S_boz"));
+			Q.Silindr(U - FVector(0, 0, 1.6), U + FVector(0, 0, 2.2), 1.9, 1.7, 14, TEXT("qara"));
+			Q.Tir(U - FVector(0, 0, 1), U + FVector(Sx * 1.2, Sy * 1.2, -8.5), .8, TEXT("qara"));
+		}
+		Q.Qutu(FVector(11.5, 0, -2.4), FVector(4.4, 4.8, 4.4), TEXT("qara"), .9); // kamera
+		Q.Silindr(FVector(13.5, 0, -2.4), FVector(14.6, 0, -2.4), 1.5, 1.3, 14, TEXT("fara"));
+		for (int32 I = -1; I <= 1; I += 2) Q.Silindr(FVector(-1, I * 2.6, -4.6), FVector(-1, I * 2.6, -3), .7, .7, 8, TEXT("sasi"));
+		FMeshQur::FSecim S;
+		S.bNanite = S.bToqqusma = false;
+		Q.Yaz(TEXT("/Game/Model/dron"), Ozu, S);
+		FMeshQur P; // fırlanan pər: bulanıq dairə və iki qanad
+		P.Silindr(FVector(0, 0, 0), FVector(0, 0, .15), 11.5, 11.5, 28, TEXT("per"));
+		for (int32 I = -1; I <= 1; I += 2) P.Qutu(FVector(I * 5.6, 0, .1), FVector(10.6, 1.3, .3), TEXT("qara"), .1);
+		P.Yaz(TEXT("/Game/Model/dron_per"), Ozu, S);
+	}
+	{ // silahın yanındakı lazer qutusu: iki linza, düymə, bərkitmə. Ön -Y (Godot -z)
+		FMeshQur Q;
+		Q.Qutu(FVector(0, 0, 0), FVector(2.6, 7.4, 3.2), TEXT("S_tan"), .35);
+		Q.Qutu(FVector(-1.5, .6, 0), FVector(.9, 4.6, 2.2), TEXT("qara"), .15);
+		for (int32 I = -1; I <= 1; I += 2) Q.Silindr(FVector(.2, -3.4, I * .78), FVector(.2, -4.0, I * .78), .58, .54, 12, TEXT("qara"));
+		Q.Silindr(FVector(.2, -3.98, .78), FVector(.2, -4.03, .78), .36, .36, 10, TEXT("gosterici"));
+		Q.Silindr(FVector(.2, -3.98, -.78), FVector(.2, -4.03, -.78), .40, .40, 10, TEXT("fara"));
+		Q.Silindr(FVector(.3, 1.4, 1.5), FVector(.3, 1.4, 1.95), .55, .55, 10, TEXT("qara"));
+		FMeshQur::FSecim S;
+		S.bNanite = S.bToqqusma = false;
+		Q.Yaz(TEXT("/Game/Model/lazer_qutu"), Ozu, S);
+	}
+	{ // paraşütlü işıq raketi: yanan şam və günbəz
+		FMeshQur Q;
+		Q.Silindr(FVector(0, 0, -6), FVector(0, 0, 6), 2.4, 2.4, 12, TEXT("qara"));
+		Q.Silindr(FVector(0, 0, -11), FVector(0, 0, -6), 4.5, 2.6, 12, TEXT("isiq_r"));
+		constexpr int32 N = 10;
+		for (int32 I = 0; I < N; I++) {
+			const double A = 2 * UE_DOUBLE_PI * I / N;
+			Q.Tir(FVector(0, 0, 6), FVector(FMath::Cos(A) * 42, FMath::Sin(A) * 42, 105), .25, TEXT("qara"));
+		}
+		for (int32 I = 0; I < 4; I++) Q.Silindr(FVector(0, 0, 105 + 20 * FMath::Sin(I * .39)), FVector(0, 0, 105 + 20 * FMath::Sin((I + 1) * .39)), 42 * FMath::Cos(I * .39), FMath::Max(42 * FMath::Cos((I + 1) * .39), .5), 20, TEXT("tavan"));
+		FMeshQur::FSecim S;
+		S.bNanite = S.bToqqusma = false;
+		Q.Yaz(TEXT("/Game/Model/isiq_raketi"), Ozu, S);
+	}
 }
 
 bool Esgerler() {
@@ -534,6 +583,37 @@ TArray<FString> Sintezler() {
 			Fz += (46 + 60 * FMath::Exp(-T * 20)) / 44100;
 			const double Mt = T < .09 ? 0 : FMath::Min((T - .09) / .05, 1.0) * FMath::Exp(-(T - .09) * (1.9 + .2 * V));
 			return FMath::Min(T / .0006, 1.0) * (A(N) * 3.2 * FMath::Exp(-T * 16) + B(N) * 7.0 * FMath::Exp(-T * 6) + 1.3 * FMath::Sin(Fz * 2 * UE_DOUBLE_PI) * FMath::Exp(-T * 8)) + (C(M) - D(M)) * Mt * (1.1 + 9 * E(R.FRandRange(-1, 1)));
+		}, false));
+	}
+	{ // dron: dörd mühərrikin bir-birinə yaxın tonları (döyünmə) və pərlərin xışıltısı
+		FSuz A(3800), B(500);
+		double F[4] = {};
+		L.Add(Sintez(TEXT("dron"), 5, .55, [&](double T, FRandomStream &R) {
+			static const double Hz[4] = { 186, 190.5, 195, 188.2 };
+			double Y = 0;
+			for (int32 I = 0; I < 4; I++) {
+				F[I] += Hz[I] * (1 + .006 * FMath::Sin(T * (3.1 + I) + I)) / 44100;
+				const double W = F[I] * 2 * UE_DOUBLE_PI;
+				Y += FMath::Sin(W) + .7 * FMath::Sin(2 * W + .4) + .5 * FMath::Sin(3 * W + 1.1) + .34 * FMath::Sin(5 * W) + .2 * FMath::Sin(8 * W);
+			}
+			const double N = R.FRandRange(-1, 1);
+			return Y * .25 + (A(N) - B(N)) * .7;
+		}));
+	}
+	{ // başın üstündən gələn artilleriya mərmisi: alçalan vıyıltı
+		FSuz A(2600), B(420);
+		double F = 0;
+		L.Add(Sintez(TEXT("vizilti_a"), 1.75, .9, [&](double T, FRandomStream &R) {
+			const double U = T / 1.75, N = R.FRandRange(-1, 1);
+			F += (1250 - 820 * U * U) / 44100;
+			return FMath::Pow(U, 1.7) * FMath::Min((1.75 - T) / .03, 1.0) * ((A(N) - B(N)) * 2.4 + .55 * FMath::Sin(F * 2 * UE_DOUBLE_PI + 2.2 * FMath::Sin(T * 190)));
+		}, false));
+	}
+	{ // işıq raketinin atılması: "puf" və fışıltı
+		FSuz A(1600), B(200), C(5200);
+		L.Add(Sintez(TEXT("raket_isiq_a"), 1.6, .8, [&](double T, FRandomStream &R) {
+			const double N = R.FRandRange(-1, 1), M = R.FRandRange(-1, 1);
+			return A(N) * 3 * FMath::Exp(-T * 18) + B(N) * 6 * FMath::Exp(-T * 9) + C(M) * .5 * FMath::Exp(-T * 2.4) * FMath::Min(T / .08, 1.0);
 		}, false));
 	}
 	return L;

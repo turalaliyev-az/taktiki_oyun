@@ -5,9 +5,9 @@
 class UCameraComponent;
 class USkeletalMeshComponent;
 class USpotLightComponent;
-class UInstancedStaticMeshComponent;
+class ADron;
 
-/// Birinci şəxs: hərəkət, duruşlar, silahın geri təpməsi, daraq dəyişmə, gecə görmə cihazı və infraqırmızı lazer.
+/// Birinci şəxs: hərəkət, duruşlar, silahın geri təpməsi, daraq dəyişmə, gecə görmə cihazı, istilik kamerası, lazer, dron və topçu.
 UCLASS()
 class TAKTIKI_API AOyuncu : public ACanli {
 	GENERATED_BODY()
@@ -71,7 +71,38 @@ public:
 	bool bNisan = false;
 	bool Doldurur() const { return DolU >= 0; }
 	bool Cihaz() const { return bCihaz; }
-	bool Lazer() const { return bLazer; }
+	bool Lazer() const { return LzNov > 0; }
+	virtual void LazerXetti(FVector &A, FVector &Yon) const override;
+	virtual void Isti(bool b) override;
+	/// İstilik kamerası (silahda və dronda ayrıca)
+	bool Istilik() const { return Dronda() ? bDronIst : bIstilik; }
+	void IstilikQoy(bool b);
+
+	// dron: V buraxır, sonra görüntüsünə keçir və qayıdır
+	UPROPERTY(ReplicatedUsing = OnRep_Dron) TObjectPtr<ADron> Dron;
+	int32 DronSay = 1;
+	bool Dronda() const; ///< ekranda dronun görüntüsüdür
+	void DronaKec(bool b);
+	void DronBitdi(bool bSag); ///< pilotun kompüterində: qayıtdı və ya itdi
+	UFUNCTION(Server, Reliable) void ServerDron(FVector_NetQuantize100 P, float Yaw);
+	UFUNCTION(Server, Unreliable) void ServerKesf(const TArray<ACanli *> &L);
+	UFUNCTION(Client, Reliable) void KlientDronItdi();
+	UFUNCTION() void OnRep_Dron();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+
+	// topçu: N hədəfi göstərir, ikinci N təsdiq edir
+	UFUNCTION(Server, Reliable) void ServerTopcu(FVector_NetQuantize100 P);
+	double TopcuT = 0; ///< >0: təsdiq gözlənilir (s)
+	FVector TopcuP = FVector::ZeroVector;
+
+	// taktiki xəritə (M)
+	bool bXerite = false;
+	FVector2D XrK = FVector2D(.5, .5); ///< göstərici, 0..1
+	bool bIsare = false;
+	FVector Isare = FVector::ZeroVector; ///< özünə qoyduğu nişan
+	bool DuymeBasili(const FKey &K) const { return Bas(K, false); } ///< dronda və xəritədə də işləyir
+	/// Gözdən və ya dronun kamerasından baxılan nöqtə
+	bool BaxisYeri(FHitResult &H, double UzaqM, FVector *Yon = nullptr) const;
 	double Yorgun = 0, DeyT = -9, ZerbeT = 0, SariT = 0;
 	bool bOldurdu = false;
 	double NisanK() const { return nisan_k; }
@@ -88,7 +119,7 @@ public:
 	virtual void Dalga(double Kpa, const FVector &P, ACanli *Kim) override;
 	void Bax(double Yaw, double PitchRad) { SetActorRotation(FRotator(0, Yaw, 0)); meyl = PitchRad; }
 	void CihazQoy(bool b);
-	void LazerQoy(bool b);
+	void LazerQoy(int32 Nov); ///< 0 yox, 1 görünən, 2 infraqırmızı
 	void Doldur();
 
 protected:
@@ -108,7 +139,7 @@ private:
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Qollar;
 	UPROPERTY() TObjectPtr<UEsgerAnim> QolAnim;
 	UPROPERTY() TObjectPtr<USpotLightComponent> Iq;     ///< infraqırmızı işıqlandırıcı (yalnız cihazda görünür)
-	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sua;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> LzMesh; ///< silahın yanındakı lazer qutusu
 	gd::Skeleton3D QolS;
 	gd::Skelet qs;
 	gd::Transform3D QolT;
@@ -123,7 +154,15 @@ private:
 	void GilzAt();
 	double DeyVaxt = 0, SurguT = -1, AtT = -1, OlcuM = -1, QoyT = -1;
 	bool bAtildi = false, bAtTustu = false, bOlcu = false;
-	bool bTetik = false, bCihaz = false, bLazer = false, bHazir = false;
+	bool bTetik = false, bCihaz = false, bHazir = false;
+	bool bIstilik = false, bDronIst = false, bDronBax = false, bDronGozle = false;
+	void GorunusYenile(); ///< ekranın rejimi: gözlə, gecə cihazı, istilik
+	void DronDuyme();
+	void TopcuDuyme();
+	void XeriteIsi();
+	void LazerQutusu();
+	gd::Vector3 LazerYeri() const;
+	bool Bas(const FKey &K, bool bIlk) const;
 	int32 YeniN = 0, TmQ = 3, TmT = 2, TmY = 2;
 	TWeakObjectPtr<AActor> ElH;
 	double ElAxtar = 0;
@@ -155,7 +194,6 @@ private:
 	void SilahYenile(double Dt, bool bTut, double Hiz, bool bQac);
 	void ModelYenile(double Dt, double Hiz, bool bQac);
 	void Mexanizm(double Dt);
-	void LazerYenile();
 	double Kuy(double A, double B) const { return FMath::PerlinNoise2D(FVector2D(A + 13.7, B + 5.3)); }
 	double S3(double A, double B, double C) const { return Durus == 0 ? A : (Durus == 1 ? B : C); }
 };

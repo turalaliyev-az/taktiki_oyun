@@ -2,10 +2,10 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dron.h"
 #include "Effekt.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -18,6 +18,7 @@
 #include "Gulle.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Muhit.h"
+#include "Net/UnrealNetwork.h"
 #include "Obyekt.h"
 #include "Partlayis.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
@@ -62,14 +63,6 @@ AOyuncu::AOyuncu(const FObjectInitializer &O) : Super(O) {
 	Iq->SetInnerConeAngle(3);
 	Iq->VolumetricScatteringIntensity = .5f;
 	Iq->SetVisibility(false);
-	Sua = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Sua"));
-	Sua->SetupAttachment(GetCapsuleComponent());
-	Sua->SetUsingAbsoluteLocation(true);
-	Sua->SetUsingAbsoluteRotation(true);
-	Sua->SetUsingAbsoluteScale(true);
-	Sua->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Sua->SetCastShadow(false);
-	Sua->SetVisibility(false);
 	// öz bədəni: yalnız kölgə
 	GetMesh()->SetOwnerNoSee(true);
 	GetMesh()->bCastHiddenShadow = true;
@@ -113,9 +106,6 @@ void AOyuncu::YerliQur() {
 	Qollar->SetRelativeTransform(UeAktor(QolT));
 	qs.barmaq(SAG, TUTMA_SAG);
 	qs.barmaq(SOL, TUTMA_SOL);
-	Sua->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Model/cubuq.cubuq")));
-	Sua->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Material/lazer.lazer")));
-	for (int32 I = 0; I < 2; I++) Sua->AddInstance(FTransform(FQuat::Identity, FVector(0, 0, -5000), FVector(.0001)), true);
 	mp = V(.118, -.132, -.315);
 	bHazir = true;
 	Silahlandir({ TEXT("M4A1"), TEXT("P38") }, 3, 2, 2);
@@ -142,7 +132,7 @@ void AOyuncu::NetYaz(double Dt) {
 	FCanliNet N;
 	N.Silah = uint8(SilahNo);
 	N.Durus = uint8(Durus);
-	N.Bayraq = (bNisan || (Patronda() > 0 && t - son_at < 1.5) ? FCanliNet::NISAN : 0) | FCanliNet::HAZIR | (Silah.Dq == EDaraq::Raket && !W().bLule ? FCanliNet::BORU_BOS : 0) | (SusQ() ? FCanliNet::SUS : 0);
+	N.Bayraq = (bNisan || (Patronda() > 0 && t - son_at < 1.5) ? FCanliNet::NISAN : 0) | FCanliNet::HAZIR | (Silah.Dq == EDaraq::Raket && !W().bLule ? FCanliNet::BORU_BOS : 0) | (SusQ() ? FCanliNet::SUS : 0) | (LzNov == 1 ? FCanliNet::LAZER : LzNov == 2 ? FCanliNet::LAZER_IQ : 0);
 	N.Doldur = DolU >= 0 ? uint8(1 + FMath::Clamp(DolU * 254, 0.0, 254.0)) : 0;
 	N.Meyl = int16(FMath::Clamp(meyl, -1.5, 1.5) * 10000);
 	N.Baxis = int16(FMath::Clamp(FRotator::NormalizeAxis(GetActorRotation().Yaw), -180.0, 180.0) * 180);
@@ -226,14 +216,13 @@ void AOyuncu::AddimSesi(double Hz) {
 		if (AEsger *E = Cast<AEsger>(K); E && E->Teref != Teref) E->SesEsitdi(Ayaq(), Gc);
 }
 
-bool AOyuncu::Basili(const FKey &K) const {
+bool AOyuncu::Bas(const FKey &K, bool bIlk) const {
 	const auto *P = Cast<APlayerController>(GetController());
-	return P && bIdare && !Beden.bHussuz && P->IsInputKeyDown(K);
+	return P && bIdare && !Beden.bHussuz && (bIlk ? P->WasInputKeyJustPressed(K) : P->IsInputKeyDown(K));
 }
-bool AOyuncu::Indi(const FKey &K) const {
-	const auto *P = Cast<APlayerController>(GetController());
-	return P && bIdare && !Beden.bHussuz && P->WasInputKeyJustPressed(K);
-}
+/// Bədənin və silahın düymələri: dronu idarə edəndə susur, xəritə açıq olanda siçan düymələri xəritəyə gedir
+bool AOyuncu::Basili(const FKey &K) const { return !Dronda() && !(bXerite && K.IsMouseButton()) && Bas(K, false); }
+bool AOyuncu::Indi(const FKey &K) const { return !Dronda() && !(bXerite && K.IsMouseButton()) && Bas(K, true); }
 FVector AOyuncu::Goz() const { return bYerli ? FVector(Kam->GetComponentLocation()) : Super::Goz(); }
 
 // ---------- silahlar ----------
@@ -254,6 +243,7 @@ void AOyuncu::Silahlandir(const TArray<FString> &Adlar, int32 Qm, int32 Ts, int3
 	Qumbara = Qm;
 	Tustu = Ts;
 	YukSay = Yk;
+	if (const ATaktikiOyun *G = ATaktikiOyun::Al(this); G && G->S) DronSay = G->S->Dron;
 	if (bHazir) Sec(0);
 }
 void AOyuncu::SursatVer() {
@@ -284,6 +274,7 @@ void AOyuncu::Sec(int32 I) {
 		SilahHisse.Add(TEXT("susdurucu"), SusMesh);
 		Govde.hisse.agiz = Silah.agiz + V(0, 0, -.16);
 	}
+	LazerQutusu();
 	for (auto &H : SilahHisse) H.Value->SetCastShadow(false);
 	Sifirla(W().Sifir);
 }
@@ -391,15 +382,13 @@ void AOyuncu::ElIsi(double Dt) {
 }
 /// Dəstəyə əmrlər: F5 arxamca, F6 dayan, F7 / orta düymə ora get, F8 basdır, F9 atəş icazəsi
 void AOyuncu::Emrler() {
-	const bool bGet = Indi(EKeys::F7) || Indi(EKeys::MiddleMouseButton), bBas = Indi(EKeys::F8), bIz = Indi(EKeys::F5), bDr = Indi(EKeys::F6);
-	if (Indi(EKeys::F9)) ServerEmr(4, FVector::ZeroVector, FVector::ForwardVector);
+	const bool bGet = Bas(EKeys::F7, true) || Bas(EKeys::MiddleMouseButton, true), bBas = Bas(EKeys::F8, true), bIz = Bas(EKeys::F5, true), bDr = Bas(EKeys::F6, true);
+	if (Bas(EKeys::F9, true)) ServerEmr(4, FVector::ZeroVector, FVector::ForwardVector);
 	if (!bGet && !bBas && !bIz && !bDr) return;
 	FHitResult H;
-	FCollisionQueryParams Q(NAME_None, false, this);
-	const FVector A = Kam->GetComponentLocation();
-	const bool bV = GetWorld()->LineTraceSingleByChannel(H, A, A + Kam->GetForwardVector() * 40000, KANAL_GULLE, Q);
-	if ((bGet || bBas) && !bV) return;
-	ServerEmr(bIz ? 0 : (bDr ? 1 : (bGet ? 2 : 3)), H.ImpactPoint, Kam->GetForwardVector());
+	FVector Yn;
+	if (!BaxisYeri(H, 400, &Yn) && (bGet || bBas)) return;
+	ServerEmr(bIz ? 0 : (bDr ? 1 : (bGet ? 2 : 3)), H.ImpactPoint, Yn);
 }
 void AOyuncu::ServerEmr_Implementation(uint8 Emr, FVector_NetQuantize100 P, FVector_NetQuantizeNormal Yon) { EmrVer(Emr, P, Yon); }
 /// Serverdə: 0 arxamca, 1 dayan, 2 ora get, 3 basdır, 4 atəş icazəsi
@@ -442,6 +431,8 @@ void AOyuncu::Zirehe(double E, const FGulle &B) {
 }
 /// Zərbənin oyunçunun özündə hiss olunan tərəfi: kamera, ekran, istiqamət
 void AOyuncu::ZerbeEffekti(bool bZireh, const FVector &Yn) {
+	if (Dronda()) DronaKec(false); // özünə atəş açılır
+	bXerite = false;
 	ZerbeYon.Add({ GetWorld()->GetTimeSeconds(), Yn.Rotation().Yaw });
 	if (ZerbeYon.Num() > 4) ZerbeYon.RemoveAt(0);
 	if (bZireh) {
@@ -471,6 +462,9 @@ void AOyuncu::Yixil(const FVector &Imp, int32 Z, const FVector &P) {
 		SetActorTickEnabled(true);
 		return;
 	}
+	DronaKec(false);
+	bXerite = false;
+	LzNov = 0;
 	Qollar->SetVisibility(false);
 	for (auto &H : SilahHisse) H.Value->SetVisibility(false);
 	const FVector Yer = Kam->GetComponentLocation();
@@ -480,7 +474,6 @@ void AOyuncu::Yixil(const FVector &Imp, int32 Z, const FVector &P) {
 	Kam->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	Kam->SetWorldLocation(Yer);
 	Iq->SetVisibility(false);
-	Sua->SetVisibility(false);
 }
 void AOyuncu::Deydi(ACanli *K, double M) {
 	KlientDeydi(K->Beden.bOlu, float(M));
@@ -489,28 +482,199 @@ void AOyuncu::Deydi(ACanli *K, double M) {
 // ---------- cihaz ----------
 void AOyuncu::CihazQoy(bool b) {
 	bCihaz = b;
-	if (AMuhit *M = AMuhit::Al(GetWorld())) M->Cihaz(b);
+	bIstilik = false;
 	Ses::Ui(this, TEXT("klik"), -14);
-	LazerQoy(bLazer);
+	GorunusYenile();
 }
-void AOyuncu::LazerQoy(bool b) {
-	bLazer = b;
-	Iq->SetVisibility(bCihaz && bLazer);
-	Sua->SetVisibility(bCihaz && bLazer);
+void AOyuncu::IstilikQoy(bool b) {
+	(Dronda() ? bDronIst : bIstilik) = b;
+	Ses::Ui(this, TEXT("klik"), -12, 1.25);
+	GorunusYenile();
 }
-void AOyuncu::LazerYenile() {
-	if (!Sua->IsVisible()) return;
+void AOyuncu::LazerQoy(int32 Nov) {
+	LzNov = Nov;
+	GorunusYenile();
+}
+void AOyuncu::GorunusYenile() {
+	const bool bIst = Istilik();
+	if (AMuhit *M = AMuhit::Al(GetWorld())) {
+		M->Cihaz(bCihaz && !bIst && !Dronda());
+		M->Istilik(bIst);
+		if (!Dronda()) M->Parazit(0);
+	}
+	Iq->SetVisibility(bCihaz && LzNov == 2 && !bReqdoll);
+}
+/// Qollar bədəndən sərindir, lülə atəşdən qızır
+void AOyuncu::Isti(bool b) {
+	Super::Isti(b);
+	if (bYerli) IstiQoy(Qollar, b, .60);
+}
+/// Lazer qutusu lülənin yanında, sol əlin qabağındadır
+void AOyuncu::LazerQutusu() {
+	LzMesh = nullptr;
+	UStaticMesh *M = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Model/lazer_qutu.lazer_qutu"));
+	if (!M || !bYerli) return;
+	LzMesh = NewObject<UStaticMeshComponent>(this);
+	LzMesh->SetStaticMesh(M);
+	LzMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LzMesh->SetCanEverAffectNavigation(false);
+	LzMesh->SetupAttachment(SilahKok);
+	LzMesh->SetRelativeLocation(UeP(LazerYeri()));
+	if (Silah.tapanca) LzMesh->SetRelativeScale3D(FVector(.72));
+	LzMesh->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+	LzMesh->RegisterComponent();
+	SilahHisse.Add(TEXT("lazer"), LzMesh);
+}
+/// Silah fəzasında qutunun mərkəzi
+Vector3 AOyuncu::LazerYeri() const {
+	if (Silah.tapanca) return V(0, Silah.agiz.y - .034, Silah.agiz.z + .040);
+	const double Z = clampf(Silah.sol_el.z - .055, Silah.agiz.z + .07, Silah.agiz.z + .45);
+	return V(.036, Silah.agiz.y - .006, Z);
+}
+/// Nişan alanda şüa güllənin gedəcəyi xəttə paraleldir, beldən isə lülə ilə birlikdə gəzir və 40 m-də nişan xəttini kəsir
+void AOyuncu::LazerXetti(FVector &A, FVector &Yon) const {
+	if (!bYerli) return Super::LazerXetti(A, Yon);
 	const FTransform S = SilahYeri();
-	const FVector A = Kam->GetComponentLocation() + Kam->GetComponentQuat().RotateVector(FVector(34, 5, -9)), Yon = Istiqamet();
-	FHitResult H;
-	FCollisionQueryParams Q(NAME_None, true, this);
-	const FVector B = GetWorld()->LineTraceSingleByChannel(H, A, A + Yon * 60000, KANAL_GULLE, Q) ? FVector(H.ImpactPoint) : A + Yon * 60000;
-	const double L = FVector::Dist(A, B);
-	Sua->UpdateInstanceTransform(0, FTransform(Yon.ToOrientationQuat(), (A + B) * .5, FVector(L / 100, .0035, .0035)), true, false, true);
-	const double N = FMath::Clamp(L / 100 * .0022, .012, .10);
-	Sua->UpdateInstanceTransform(1, FTransform(FQuat::Identity, B - Yon * 2, FVector(N)), true, true, true);
+	A = S.TransformPosition(UeP(LazerYeri() + V(0, 0, -.045)));
+	const FVector Ox = S.TransformVectorNoScale(FVector(0, -1, 0)).GetSafeNormal(), Ns = Istiqamet();
+	// silah kənara dönübsə (qaçış, daraq) şüa da lülənin ardınca gedir
+	const double K = FVector::DotProduct(Ox, Ns) > .985 && DolU < 0 && DeyVaxt <= 0 ? 1 : 0;
+	const FVector Hd = (Kam->GetComponentLocation() + Ns * (nisan_k > .8 ? 10000 : 4000) - A).GetSafeNormal();
+	Yon = K > 0 ? Hd : Ox;
 }
 
+// ---------- dron ----------
+void AOyuncu::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const {
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AOyuncu, Dron, COND_OwnerOnly);
+}
+bool AOyuncu::Dronda() const { return bDronBax && IsValid(Dron) && !Dron->bDusdu; }
+void AOyuncu::OnRep_Dron() {
+	if (IsValid(Dron) && bDronGozle) {
+		bDronGozle = false;
+		DronaKec(true);
+	}
+}
+/// V: dron yoxdursa buraxır, varsa görüntüyə keçir və ya özünə qayıdır (dron havada asılı qalır)
+void AOyuncu::DronDuyme() {
+	if (IsValid(Dron) && !Dron->bDusdu) {
+		DronaKec(!Dronda());
+		return;
+	}
+	if (bDronGozle) return;
+	if (DronSay <= 0) {
+		ATaktikiOyun::MesajY(this, TEXT("Dron qalmayıb"));
+		return;
+	}
+	FHitResult H;
+	FCollisionQueryParams Q(NAME_None, false, this);
+	const FVector A = Kam->GetComponentLocation(), On = Kam->GetForwardVector().GetSafeNormal2D();
+	if (GetWorld()->SweepSingleByChannel(H, A, A + FVector(0, 0, 600), FQuat::Identity, KANAL_BAXIS, FCollisionShape::MakeSphere(28), Q)) {
+		ATaktikiOyun::MesajY(this, TEXT("Dronu açıq yerdən burax"));
+		return;
+	}
+	const FVector P = A + FVector(0, 0, 25) + (GetWorld()->SweepSingleByChannel(H, A, A + On * 110, FQuat::Identity, KANAL_BAXIS, FCollisionShape::MakeSphere(28), Q) ? FVector::ZeroVector : On * 100);
+	DronSay--;
+	bDronGozle = true;
+	ServerDron(P, float(GetActorRotation().Yaw));
+	if (!Server()) return;
+	if (IsValid(Dron)) OnRep_Dron();
+	else bDronGozle = false, DronSay++;
+}
+void AOyuncu::ServerDron_Implementation(FVector_NetQuantize100 P, float Yaw) {
+	if (!Sagdir() || (IsValid(Dron) && !Dron->bDusdu) || FVector::Dist(P, GetActorLocation()) > 500) return;
+	Dron = ADron::Burax(this, P, Yaw);
+}
+void AOyuncu::DronaKec(bool b) {
+	auto *Pc = Cast<APlayerController>(GetController());
+	if (!bYerli || b == bDronBax) return;
+	if (b && (!Pc || !IsValid(Dron))) return;
+	bDronBax = b;
+	bXerite = false;
+	if (b && Dron->Batareya > ADron::BATAREYA - 1) bDronIst = AMuhit::Al(GetWorld())->Gecedir(); // gecə birbaşa istilik kamerası ilə qalxır
+	if (Pc) {
+		Pc->SetViewTarget(b ? static_cast<AActor *>(Dron) : this);
+		if (Pc->PlayerCameraManager) Pc->PlayerCameraManager->SetGameCameraCutThisFrame();
+		if (b) Pc->SetAudioListenerOverride(GetCapsuleComponent(), FVector(0, 0, 60), FRotator::ZeroRotator);
+		else Pc->ClearAudioListenerOverride();
+	}
+	Ses::Qulaq = b ? this : nullptr;
+	Ses::Ui(this, TEXT("klik"), -8, b ? 1.3 : .9);
+	GorunusYenile();
+}
+void AOyuncu::DronBitdi(bool bSg) {
+	DronaKec(false);
+	bDronGozle = false;
+	if (bSg) DronSay++;
+	ATaktikiOyun::MesajY(this, bSg ? TEXT("Dron qayıtdı, batareya dəyişdirildi") : TEXT("Siqnal kəsildi: aparat vuruldu"), TEXT("Dron"));
+	Ses::Ui(this, bSg ? TEXT("toxunma") : TEXT("fit"), -12);
+}
+void AOyuncu::KlientDronItdi_Implementation() {
+	if (bDronBax) DronaKec(false);
+}
+void AOyuncu::ServerKesf_Implementation(const TArray<ACanli *> &L) {
+	if (ATaktikiOyun *G = ATaktikiOyun::Al(this); G && L.Num() < 40) G->KesfM(uint8(Teref), L);
+}
+bool AOyuncu::BaxisYeri(FHitResult &H, double M, FVector *Yn) const {
+	const USceneComponent *K = Dronda() ? static_cast<const USceneComponent *>(Dron->Kam) : Kam;
+	FCollisionQueryParams Q(NAME_None, false, this);
+	if (Dronda()) Q.AddIgnoredActor(Dron);
+	const FVector A = K->GetComponentLocation(), I = K->GetForwardVector();
+	if (Yn) *Yn = I;
+	return GetWorld()->LineTraceSingleByChannel(H, A, A + I * (Dronda() ? 1500 : M) * METR, KANAL_GULLE, Q);
+}
+
+// ---------- topçu və xəritə ----------
+/// Birinci basış hədəfi göstərir, 5 saniyə ərzində ikinci basış atəşi çağırır
+void AOyuncu::TopcuDuyme() {
+	ATaktikiOyun *G = ATaktikiOyun::Al(this);
+	if (!G || !G->S) return;
+	if (G->TopcuSay <= 0) {
+		ATaktikiOyun::MesajY(this, G->S->Topcu ? TEXT("Batareyanın mərmisi qurtarıb") : TEXT("Bu əməliyyatda topçu dəstəyi yoxdur"));
+		return;
+	}
+	if (TopcuT > 0) {
+		TopcuT = 0;
+		ServerTopcu(TopcuP);
+		return;
+	}
+	FHitResult H;
+	if (bXerite) TopcuP = G->XeriteYeri(XrK);
+	else if (BaxisYeri(H, 900)) TopcuP = H.ImpactPoint;
+	else {
+		ATaktikiOyun::MesajY(this, TEXT("Hədəf çox uzaqdır"));
+		return;
+	}
+	TopcuT = 5;
+	Ses::Ui(this, TEXT("klik"), -8, 1.2);
+	ATaktikiOyun::MesajY(this, FString::Printf(TEXT("155 mm, 6 mərmi, hədəfə %.0f m. Təsdiq: yenə N"), FVector::Dist2D(TopcuP, GetActorLocation()) / METR), TEXT("Topçu"));
+}
+void AOyuncu::ServerTopcu_Implementation(FVector_NetQuantize100 P) {
+	if (ATaktikiOyun *G = ATaktikiOyun::Al(this); G && Sagdir()) G->TopcuCagir(this, P);
+}
+void AOyuncu::XeriteIsi() {
+	if (Bas(EKeys::M, true)) {
+		bXerite = !bXerite;
+		Ses::Ui(this, TEXT("toxunma"), -16);
+		if (const ATaktikiOyun *G = ATaktikiOyun::Al(this); G && bXerite) XrK = G->XeriteNoqtesi(GetActorLocation());
+	}
+	const ATaktikiOyun *G = ATaktikiOyun::Al(this);
+	if (!bXerite || !G) return;
+	if (Bas(EKeys::LeftMouseButton, true)) {
+		if (G->Deste.Num()) {
+			const FVector P = G->XeriteYeri(XrK);
+			ServerEmr(2, P, (P - GetActorLocation()).GetSafeNormal2D());
+		} else {
+			ATaktikiOyun::MesajY(this, TEXT("Bu əməliyyatda dəstə yoxdur"));
+		}
+	}
+	if (Bas(EKeys::RightMouseButton, true)) {
+		const FVector P = G->XeriteYeri(XrK);
+		bIsare = !(bIsare && FVector::Dist2D(P, Isare) < 600); // nişanın üstünə basanda silinir
+		Isare = P + FVector(0, 0, 150);
+		Ses::Ui(this, TEXT("klik"), -12);
+	}
+}
 // ---------- atış ----------
 FVector AOyuncu::Istiqamet() const {
 	Vector2 f = tepme + sirg;
@@ -580,6 +744,7 @@ void AOyuncu::AtisCehdi(bool bIlk) {
 	UGulleSistemi *Gs = GetWorld()->GetSubsystem<UGulleSistemi>();
 	const bool bSusQ = SusQ();
 	Govde.atis();
+	LuleIsti += .025;
 	if (Silah.Mermi != EMermi::Gulle) {
 		Gs->Stat.Atis++;
 		const FVector Ax = St.TransformPosition(UeP(Govde.hisse.gilz)) / METR;
@@ -784,6 +949,8 @@ void AOyuncu::Tick(float Dtf) {
 	if (Pc && !Sn.bVar && bIdare) {
 		float X = 0, Y = 0;
 		Pc->GetInputMouseDelta(X, Y);
+		if (bXerite) XrK = FVector2D(clampf(XrK.X + X * .016, 0, 1), clampf(XrK.Y - Y * .016, 0, 1)), X = Y = 0;
+		else if (Dronda()) Dron->Dondur(X * .0021 * 14 * Hessas, Y * .0021 * 14 * Hessas), X = Y = 0;
 		const double h = .0021 * 14 * Hessas * std::tan(FMath::DegreesToRadians(Kam->FieldOfView * .5)) / std::tan(FMath::DegreesToRadians(BazaFov * .5)) * (bNisan ? .8 : 1.0);
 		if (Y < 0) yigi = maxf(yigi + Y * h, 0);
 		gecik = (gecik - V2(X, -Y) * (h * .10)).limit_length(.09);
@@ -799,7 +966,25 @@ void AOyuncu::Tick(float Dtf) {
 	if (Indi(EKeys::Three)) QumbaraAt(true);
 	if (Indi(EKeys::Four)) YukQoy();
 	if (Indi(EKeys::B)) YukPartlat();
-	if (Indi(EKeys::V)) {
+	// cihazlar: dronda da işləyir
+	TopcuT = maxf(TopcuT - Dt, 0);
+	XeriteIsi();
+	if (bDronGozle && IsValid(Dron) && !Dron->bDusdu && Dron->HasActorBegunPlay()) OnRep_Dron();
+	if (Bas(EKeys::V, true)) DronDuyme();
+	if (Bas(EKeys::N, true)) TopcuDuyme();
+	if (Bas(EKeys::J, true)) IstilikQoy(!Istilik());
+	if (Dronda()) {
+		if (!bXerite) {
+			if (const int32 Cr = Bas(EKeys::MouseScrollUp, true) - Bas(EKeys::MouseScrollDown, true)) Dron->Yaxinlas(Cr);
+			if (Bas(EKeys::LeftMouseButton, true)) Dron->At();
+		}
+		if (Bas(EKeys::G, true)) Dron->Qayit(TEXT("Qayıdıram")), DronaKec(false);
+	}
+	if (Dronda()) {
+		if (AMuhit *M = AMuhit::Al(GetWorld())) M->Parazit(clampf((.55 - Dron->Keyf) / .5, 0, 1));
+		if (Beden.bHussuz) DronaKec(false);
+	}
+	if (Indi(EKeys::L)) {
 		bOlcu = !bOlcu;
 		Ses::Ui(this, TEXT("klik"), -14);
 	}
@@ -828,7 +1013,11 @@ void AOyuncu::Tick(float Dtf) {
 		Ses::Ui(this, TEXT("klik"), -14);
 	}
 	if (Indi(EKeys::K)) CihazQoy(!bCihaz);
-	if (Indi(EKeys::U)) LazerQoy(!bLazer);
+	if (Indi(EKeys::U)) { // görünən, gecə həm də infraqırmızı, söndür
+		const AMuhit *M = AMuhit::Al(GetWorld());
+		LazerQoy((LzNov + 1) % (M && M->Gecedir() ? 3 : 2));
+		Ses::Ui(this, TEXT("klik"), -14, 1.15);
+	}
 	if (!Sn.bVar) bNisan = Basili(EKeys::RightMouseButton);
 	else bNisan = Sn.bNisan;
 	if (Sn.bVar && Sn.Durus >= 0) Durus = Sn.Durus;
@@ -879,7 +1068,6 @@ void AOyuncu::Tick(float Dtf) {
 	Poza(Hiz, meyl, !bQac, GetActorRotation().Yaw, Dt);
 	NetYaz(Dt);
 	SilahYenile(Dt, Basili(EKeys::LeftShift), Hiz, bQac);
-	LazerYenile();
 }
 
 /// Kapsulun hündürlüyü duruşa uyğun dəyişir, ayaqlar yerində qalır
@@ -944,12 +1132,12 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 	Kam->SetRelativeTransform(K);
 	const bool bOp = Silah.Optikali();
 	const float F = float(FMath::RadiansToDegrees(2 * std::atan(std::tan(FMath::DegreesToRadians(BazaFov * .5)) / lerpf(1.0, bOp ? Silah.boyut : 1.22, smoothstep(bOp ? .84 : 0.0, 1.0, nisan_k)))));
-	const bool bGor = !Optikada();
+	const bool bDr = Dronda(), bGor = !Optikada() && !bDr;
 	if (Qollar->IsVisible() != bGor) {
 		Qollar->SetVisibility(bGor);
 		for (auto &H : SilahHisse) H.Value->SetVisibility(bGor);
 	}
-	if (AMuhit *M = AMuhit::Al(GetWorld()); M && M->Ekran()) M->Ekran()->SetScalarParameterValue(TEXT("Optika"), bGor ? 0.f : 1.f);
+	if (AMuhit *M = AMuhit::Al(GetWorld()); M && M->Ekran()) M->Ekran()->SetScalarParameterValue(TEXT("Optika"), bGor || bDr ? 0.f : 1.f);
 	Kam->SetFieldOfView(F);
 	Kam->SetFirstPersonFieldOfView(F);
 	ModelYenile(dt, hiz, bQac);
@@ -1034,7 +1222,7 @@ void AOyuncu::ModelYenile(double dt, double hiz, bool bQac) {
 	Transform3D Dq = d.var ? d.daraq * Govde.hisse.daraq0 : Govde.hisse.daraq0;
 	if (Silah.Dq == EDaraq::Baraban) Dq = Dq * Transform3D(Basis(V_ARXA, BarabanA), Vector3());
 	Govde.hisse.daraq->set_transform(Dq);
-	Govde.hisse.daraq->set_visible((d.var ? d.gor : !Silah.Tek() && !(Silah.Dq == EDaraq::Raket && !W().bLule)) && !Optikada());
+	Govde.hisse.daraq->set_visible((d.var ? d.gor : !Silah.Tek() && !(Silah.Dq == EDaraq::Raket && !W().bLule)) && !Optikada() && !Dronda());
 	const Transform3D w = QolT.affine_inverse() * M;
 	const Basis qi = QolT.basis.inverse();
 	qs.tut(SAG, w * Rr.p, w.basis * Rr.f, w.basis * Rr.o, qi * V(.65, -1, .15));

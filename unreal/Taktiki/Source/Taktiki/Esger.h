@@ -54,6 +54,8 @@ public:
 	void Xeber(const FVector &P, double XetaM);
 	/// Səs eşidildi (atəş, addım). GucM: eşidilmə məsafəsi
 	void SesEsitdi(const FVector &P, double GucM);
+	bool DronaAtir() const { return bDrn; }
+	void DronEsitdi(class ADron *D); ///< yaxındakı dronun vızıltısı: axtarır, görəndə atır
 
 	virtual void Tick(float Dt) override;
 	virtual void BasdiGulle(double X, const FGulle &B) override;
@@ -93,6 +95,10 @@ private:
 	double AddimM = 0, Tq = 0;
 	UPROPERTY() TObjectPtr<USpotLightComponent> Fener;
 	bool bFenerli = false;
+	TWeakObjectPtr<class ADron> Drn;
+	double DrnT = 0;  ///< dronu yaddan çıxarana qədər (s)
+	bool bDrn = false; ///< bu kadrda drona nişan alır
+	void DronaBax(double Dt, FVector &Ist);
 
 	double Vaxt() const;
 	double Yaw(const FVector &P) const;

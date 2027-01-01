@@ -8,11 +8,13 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 |---|---|
 | ![Sükut, gecə görmə cihazı ilə](sekil/sukut.jpg) | ![Karvan, dumanlı səhər](sekil/karvan.jpg) |
 | ![Ovçu, uzaq atış](sekil/ovcu.jpg) | ![Qala, yağışda müdafiə](sekil/qala.jpg) |
+| ![Girov, istilik kamerası tüstünün arxasını göstərir](sekil/termal.jpg) | ![Girov, dronun istilik kamerası](sekil/dron.jpg) |
 
 ## İçində nə var
 
 - Altı əməliyyat, üç xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə və bazaya hücum
-- Gecə görmə cihazı, lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər
+- Gecə görmə cihazı, istilik kamerası, görünən və infraqırmızı lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər
+- Kəşfiyyat dronu (istilik kamerası, düşmən işarələmə, qumbara), taktiki xəritə, 155 mm topçu atəşi
 - Onlayn: 2-4 nəfərlik birgə əməliyyat və 2-12 nəfərlik komanda döyüşü, səsli danışıq, yazışma
 
 | Qovluq | Nədir |

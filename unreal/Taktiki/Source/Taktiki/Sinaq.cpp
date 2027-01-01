@@ -23,6 +23,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Dron.h"
 #include "Effekt.h"
 #include "Menyu.h"
 #include "Muhit.h"
@@ -45,8 +46,8 @@ void ASinaq::Basla(const FString &N, ATaktikiOyun *Oy) {
 	Seans++;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("Qovluq="), Qovluq)) Qovluq = FPaths::ProjectSavedDir() / TEXT("Sinaq");
 	FParse::Value(FCommandLine::Get(), TEXT("Muddet="), Muddet);
-	if (G->Oyuncu()) G->Oyuncu()->Sn.bVar = Nov != TEXT("giris") && Nov != TEXT("axin");
-	AEsger::bKor = Nov != TEXT("doyus");
+	if (G->Oyuncu()) G->Oyuncu()->Sn.bVar = Nov != TEXT("giris") && Nov != TEXT("axin") && Nov != TEXT("cihaz") && Nov != TEXT("dronatesi");
+	AEsger::bKor = Nov != TEXT("doyus") && Nov != TEXT("dronatesi");
 	if (const auto *Ys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) UE_LOG(LogTaktiki, Display, TEXT("yol şəbəkəsi: %s"), *GetNameSafe(Ys->GetDefaultNavDataInstance()));
 	bOlmez = FParse::Param(FCommandLine::Get(), TEXT("Olmez"));
 	AddTickPrerequisiteActor(G);
@@ -82,6 +83,13 @@ void ASinaq::Tick(float Dt) {
 	else if (Nov == TEXT("menyu")) Menyu();
 	else if (Nov == TEXT("vitrin")) Vitrin();
 	else if (Nov == TEXT("giris")) Giris();
+	else if (Nov == TEXT("cihaz")) Cihazlar(Dt);
+	else if (Nov == TEXT("dronatesi")) DronAtesi();
+	else if (Nov == TEXT("dur")) { // otağı saxlayır, qoşulan oyunçunun sınağına qarışmır
+		for (ACanli *K : ACanli::Hami(GetWorld()))
+			if (K->bOyuncu && K->Sagdir()) K->Beden = FBeden(), K->Beden.bOlmez = true;
+		if (T > Muddet) Bitir();
+	}
 	else if (Nov == TEXT("silah")) Silahlar(Dt);
 	else Foto(Dt);
 }
@@ -283,6 +291,156 @@ void ASinaq::Giris() {
 	}
 }
 
+void ASinaq::DronAtesi() {
+	static double Bsl = -1, Yaz_ = 0, Ilk = -1;
+	static ACanli *Hdf = nullptr;
+	static float Hn = 16;
+	AOyuncu *O = G->Oyuncu();
+	const double Vx = GetWorld()->GetTimeSeconds();
+	if (Bsl < 0) {
+		FParse::Value(FCommandLine::Get(), TEXT("Hund="), Hn);
+		if (Vx < 2) return;
+		Bsl = Vx;
+		GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), EKeys::V, IE_Pressed, 1, false, FPlatformTime::Cycles64()));
+		return;
+	}
+	if (bOlmez) O->Beden = FBeden(), O->Beden.bOlmez = true;
+	ADron *D = O->Dron;
+	const bool bDus = !IsValid(D) || D->bDusdu;
+	if (!Hdf && !bDus)
+		for (ACanli *K : ACanli::Hami(GetWorld()))
+			if (const AEsger *E = Cast<AEsger>(K); E && E->Teref == 1 && E->Doyuscu()) {
+				Hdf = K;
+				break;
+			}
+	if (!bDus && Hdf) D->SetActorLocation(Hdf->GetActorLocation() + FVector(600, 0, Hn * METR)), D->V = FVector::ZeroVector;
+	int32 At = 0;
+	for (const ACanli *K : ACanli::Hami(GetWorld()))
+		if (const AEsger *E = Cast<AEsger>(K); E && E->Teref == 1) At += E->DronaAtir();
+	if (At && Ilk < 0) Ilk = Vx - Bsl;
+	if (Vx > Yaz_) {
+		Yaz_ = Vx + 3;
+		UE_LOG(LogTaktiki, Display, TEXT("DRON %.0f m, %.0f s: atan %d, %s"), Hn, Vx - Bsl, At, bDus ? TEXT("vurulub") : TEXT("havada"));
+	}
+	if ((bDus && Vx - Bsl > 3) || Vx - Bsl > 45) {
+		UE_LOG(LogTaktiki, Display, TEXT("DRON nəticə: hündürlük %.0f m, ilk atəş %.1f s, %s (%.1f s)"), Hn, Ilk, bDus ? TEXT("vuruldu") : TEXT("salamat qaldı"), Vx - Bsl);
+		Bitir();
+	}
+}
+void ASinaq::Cihazlar(float Dt) {
+	AOyuncu *O = G->Oyuncu();
+	struct FAn { double T; TFunction<void()> F; };
+	static TArray<FAn> A;
+	static FString Onek;
+	static TMap<FKey, double> Basilan;
+	auto Bas = [this](const FKey &K, EInputEvent E, float M = 1) {
+		FViewport *Vp = GetWorld()->GetGameViewport() ? GetWorld()->GetGameViewport()->Viewport : nullptr;
+		GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs(Vp, FInputDeviceId::CreateFromInternalId(0), K, E, M, false, FPlatformTime::Cycles64()));
+	};
+	auto Duy = [Bas](const FKey &K, double San = .1) { Bas(K, IE_Pressed), Basilan.Add(K, San); };
+	for (auto I = Basilan.CreateIterator(); I; ++I)
+		if ((I->Value -= Dt) <= 0) Bas(I->Key, IE_Released), I.RemoveCurrent();
+	auto Yox = [this](const TCHAR *Ad, bool b) {
+		Pis += !b;
+		UE_LOG(LogTaktiki, Display, TEXT("CİHAZ %s: %s"), Ad, b ? TEXT("işləyir") : TEXT("İŞLƏMİR"));
+	};
+	const bool bGece = AMuhit::Al(GetWorld())->Gecedir();
+	auto EnYaxin = [this](const FVector &P) { // ən yaxın düşmən
+		const ACanli *Yx = nullptr;
+		for (const ACanli *K : ACanli::Hami(GetWorld()))
+			if (const AEsger *E = Cast<AEsger>(K); E && E->Teref == 1 && E->Doyuscu() && (!Yx || FVector::Dist(P, E->GetActorLocation()) < FVector::Dist(P, Yx->GetActorLocation()))) Yx = E;
+		return Yx;
+	};
+	auto DronBax = [this, O, EnYaxin] { // dronun kamerasını ən yaxın düşmənə çevir
+		ADron *D = O->Dron;
+		const ACanli *E = D ? EnYaxin(D->GetActorLocation()) : nullptr;
+		if (!E) return;
+		const FRotator R = (E->Merkez() - D->Kam->GetComponentLocation()).Rotation(), C = D->Kam->GetComponentRotation();
+		const double K = FMath::Tan(FMath::DegreesToRadians(D->Kam->FieldOfView * .5)) / FMath::Tan(FMath::DegreesToRadians(44.0));
+		D->Dondur(FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(C.Yaw, R.Yaw)) / K, FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(C.Pitch, R.Pitch)) / K);
+	};
+	if (!A.Num()) {
+		Onek = FString::Printf(TEXT("cihaz/%s_"), G->S->Kod);
+		const FString Xr = G->S->Xerite;
+		const double X = Xr == TEXT("Baza") ? -3 : Xr == TEXT("Kend") ? -50 : -66, Zz = Xr == TEXT("Baza") ? 24 : Xr == TEXT("Kend") ? 5 : -14, Yw = Xr == TEXT("Baza") ? 0 : Xr == TEXT("Kend") ? -1.5 : -.9;
+		auto Sk = [this](const TCHAR *Ad) { Sekil(Onek + Ad); };
+		A.Add({ .5, [=, this] { O->SetActorLocation(G->YerTap(X, Zz) + FVector(0, 0, 92), false, nullptr, ETeleportType::TeleportPhysics), O->Bax(gd::UeYaw(Yw), .01); } });
+		A.Add({ 3.0, [=, this] { Sk(TEXT("01_goz")); } });
+		A.Add({ 3.2, [=, this] { Duy(EKeys::U); } });
+		A.Add({ 4.0, [=, this] { Yox(TEXT("U görünən lazer"), O->LzNov == 1), Sk(TEXT("02_lazer")); } });
+		A.Add({ 4.2, [=, this] { Duy(EKeys::RightMouseButton, 1.5); } });
+		A.Add({ 5.4, [=, this] { Sk(TEXT("03_lazer_nisan")); } });
+		A.Add({ 6.0, [=, this] { Duy(EKeys::U); } });
+		A.Add({ 6.9, [=, this] { Yox(TEXT("U ikinci basış"), O->LzNov == (bGece ? 2 : 0)), Sk(TEXT("04_lazer2")); } });
+		if (bGece) A.Add({ 7.1, [=, this] { Duy(EKeys::U); } });
+		A.Add({ 7.4, [=, this] { Duy(EKeys::J); } });
+		A.Add({ 8.4, [=, this] { Yox(TEXT("J istilik kamerası"), O->Istilik() && AMuhit::Al(GetWorld())->IstilikVar()), Sk(TEXT("05_istilik")); } });
+		A.Add({ 8.6, [=, this] { Duy(EKeys::RightMouseButton, 1.6); } });
+		A.Add({ 9.9, [=, this] { Sk(TEXT("06_istilik_nisan")); } });
+		A.Add({ 10.3, [=, this] { // tüstünün arxasında düşmən
+			const FVector P = O->Ayaq() / METR + O->GetActorForwardVector() * 9;
+			AEffekt::Al(this)->Perde(P);
+			if (const ACanli *E = EnYaxin(O->GetActorLocation())) const_cast<ACanli *>(E)->SetActorLocation(G->YerTap(P.X + O->GetActorForwardVector().X * 9, P.Y + O->GetActorForwardVector().Y * 9) + FVector(0, 0, 92), false, nullptr, ETeleportType::TeleportPhysics);
+		} });
+		A.Add({ 15.0, [=, this] { Sk(TEXT("07_istilik_tustu")); } });
+		A.Add({ 15.2, [=, this] { Duy(EKeys::J); } });
+		A.Add({ 16.0, [=, this] { Yox(TEXT("J söndü"), !O->Istilik() && O->Cihaz() == bGece), Sk(TEXT("08_tustu")); } });
+		A.Add({ 16.3, [=, this] { Duy(EKeys::V); } });
+		A.Add({ 17.0, [=, this] { Yox(TEXT("V dron"), O->Dronda()), Duy(EKeys::SpaceBar, 4.5); } });
+		A.Add({ 19.0, [=, this] { Sk(TEXT("09_dron_qalxir")); } });
+		A.Add({ 22.5, [=, this] { Yox(TEXT("dron qalxır"), O->Dron && O->Dron->Hund() > 14), DronBax(), Duy(EKeys::W, 1.0); } });
+		A.Add({ 24.3, [=, this] { DronBax(); } });
+		A.Add({ 24.8, [=, this] { Sk(TEXT("10_dron")), Duy(EKeys::J); } });
+		A.Add({ 25.5, [=, this] { Sk(TEXT("11_dron_j")); } });
+		A.Add({ 25.7, [=, this] { for (int32 I = 0; I < 2; I++) Bas(EKeys::MouseScrollUp, IE_Pressed), Bas(EKeys::MouseScrollUp, IE_Released); } });
+		A.Add({ 25.9, [=, this] { for (int32 I = 0; I < 2; I++) Bas(EKeys::MouseScrollUp, IE_Pressed), Bas(EKeys::MouseScrollUp, IE_Released); } });
+		A.Add({ 26.2, [=, this] { DronBax(); } });
+		A.Add({ 26.8, [=, this] { Yox(TEXT("təkər yaxınlaşdırma"), O->Dron && O->Dron->Boyutme() > 1.3), Yox(TEXT("düşmən işarələnir"), G->Kesf.Num() > 0), Sk(TEXT("12_dron_yaxin")); } });
+		A.Add({ 27.0, [=, this] { for (int32 I = 0; I < 4; I++) O->Dron->Yaxinlas(-1); } });
+		// qumbaranı düşmənin üstünə aparıb atmaq
+		A.Add({ 27.1, [=, this] {
+			if (const ACanli *E = O->Dron ? EnYaxin(O->Dron->GetActorLocation()) : nullptr) O->Dron->SetActorLocation(E->GetActorLocation() + FVector(-60, 0, 2600)), O->Dron->V = FVector::ZeroVector, Hd = Cast<AEsger>(const_cast<ACanli *>(E));
+		} });
+		A.Add({ 28.4, [=, this] { DronBax(); } });
+		A.Add({ 28.8, [=, this] { Sk(TEXT("13_dron_atmaq")), Duy(EKeys::LeftMouseButton); } });
+		A.Add({ 32.0, [=, this] { Yox(TEXT("sol düymə qumbara"), O->Dron && O->Dron->Qumbara == 1); UE_LOG(LogTaktiki, Display, TEXT("CİHAZ hədəf qumbaradan sonra: %s"), Hd.IsValid() && Hd->Doyuscu() ? TEXT("salamat") : TEXT("döyüşdən çıxdı")); Sk(TEXT("14_dron_partladi")); } });
+		A.Add({ 32.3, [=, this] { Duy(EKeys::V); } });
+		A.Add({ 33.3, [=, this] { Yox(TEXT("V özünə qayıtdı"), !O->Dronda() && O->Dron), Sk(TEXT("15_isareler")); } });
+		A.Add({ 33.5, [=, this] { Duy(EKeys::M); } });
+		A.Add({ 33.8, [=, this] { Bas(EKeys::MouseX, IE_Axis, 60), Bas(EKeys::MouseY, IE_Axis, 190); } });
+		A.Add({ 34.2, [=, this] { Duy(EKeys::RightMouseButton); } });
+		A.Add({ 34.5, [=, this] { Duy(EKeys::N); } });
+		A.Add({ 35.2, [=, this] { Yox(TEXT("M xəritə"), O->bXerite), Yox(TEXT("sağ düymə nişan"), O->bIsare), Sk(TEXT("16_xerite")); } });
+		A.Add({ 35.4, [=, this] { Duy(EKeys::N); } });
+		A.Add({ 36.0, [=, this] { if (G->S->Topcu) Yox(TEXT("N topçu"), G->Ucanlar.Num() == 6), Hd = nullptr; Duy(EKeys::M); } });
+		A.Add({ 36.6, [=, this] { Yox(TEXT("M bağlandı"), !O->bXerite), Duy(EKeys::L); } });
+		A.Add({ 37.2, [=, this] { Yox(TEXT("L məsafəölçən"), O->Mesafe() >= 0), Duy(EKeys::V); } });
+		if (bGece) {
+			A.Add({ 38.0, [=, this] { Duy(EKeys::V); } });
+			A.Add({ 38.3, [=, this] { O->CihazQoy(false), AIsiqRaketi::At(GetWorld(), O->Ayaq() + O->GetActorForwardVector() * 2500); } });
+			A.Add({ 43.0, [=, this] { Sk(TEXT("17_isiq_raketi")); } });
+			A.Add({ 43.2, [=, this] { O->CihazQoy(true); } });
+			A.Add({ 44.5, [=, this] { Sk(TEXT("18_isiq_cihaz")), Duy(EKeys::V); } });
+		}
+		A.Add({ 46.0, [=, this] { Yox(TEXT("drona yenidən baxış"), O->Dronda()), Duy(EKeys::G); } });
+		A.Add({ 47.0, [=, this] { Yox(TEXT("G dron qayıdır"), !O->Dronda() && O->Dron && O->Dron->bEvde); } });
+		for (int32 I = 0; I < 4; I++) A.Add({ 58.6 + I * 1.2, [=, this] { if (G->S->Topcu) Sk(*FString::Printf(TEXT("19_topcu%d"), I)); } });
+		A.Add({ 64, [=, this] { Yox(TEXT("dron geri qayıtdı"), !IsValid(O->Dron) && O->DronSay == G->S->Dron); UE_LOG(LogTaktiki, Display, TEXT("CİHAZ dron sayı %d, olmalıdır %d"), O->DronSay, G->S->Dron); } });
+		A.Add({ 64.5, [=, this] { UE_LOG(LogTaktiki, Display, TEXT("CİHAZ nəticə: %d səhv"), Pis); Hesabat(TEXT("cihaz")); Bitir(); } });
+		if (G->S->Topcu) A.Add({ 58.0, [=, this] { // mərmilərin düşəcəyi yerə bax
+			if (G->Ucanlar.Num()) O->Bax((G->Ucanlar[0].P - O->GetActorLocation()).Rotation().Yaw, .03);
+			else UE_LOG(LogTaktiki, Display, TEXT("CİHAZ topçu artıq düşüb"));
+		} });
+		A.Sort([](const FAn &P, const FAn &Q) { return P.T < Q.T; });
+	}
+	static float Sonu = 1e9f; // -Sonu=8: yalnız ilk addımlar (lazerin görünüşünü tez yoxlamaq üçün)
+	FParse::Value(FCommandLine::Get(), TEXT("Sonu="), Sonu);
+	if (T > Sonu) return Bitir();
+	if (T > 3) Vaxtlar.Add(Dt);
+	O->Beden = FBeden();
+	while (No + 1 < A.Num() && T >= A[No + 1].T) A[++No].F();
+}
+
 /// Silahlar və partlayışlar: hər anın şəkli `Saved/Sinaq/silah` qovluğuna düşür
 void ASinaq::Silahlar(float Dt) {
 	AOyuncu *O = G->Oyuncu();
@@ -466,7 +624,7 @@ void ASinaq::Foto(float Dt) {
 	const FNokte &X = N[No];
 	if (AMuhit::Al(GetWorld())->Gecedir() != X.bGece) G->Gece(X.bGece);
 	O->CihazQoy(X.bCihaz);
-	O->LazerQoy(X.bLazer);
+	O->LazerQoy(X.bLazer ? 2 : 0);
 	O->Sn.bNisan = X.bNisan;
 	O->Beden = FBeden();
 	FHitResult H;
