@@ -1,5 +1,6 @@
 // Xəritələrin yaradılması və saxlanması
 #include "XeriteQur.h"
+#include "NavMesh/RecastNavMesh.h"
 
 namespace Hazirliq {
 void Xerite(const FString &Ad) {
@@ -9,6 +10,7 @@ void Xerite(const FString &Ad) {
 		{ TEXT("Kend"), Xr::KendQur, { -92, 34, 0 }, { -12, 3 }, { 236, 216 } },
 		{ TEXT("Korpu"), Xr::KorpuQur, { -66, -14, 0 }, { -12, -26 }, { 280, 176 } },
 		{ TEXT("Susa"), Xr::SusaQur, { -74, 108, 0 }, { 0, -9 }, { 190, 258 }, -14, 76 },
+		{ TEXT("Qarabag"), Xr::QarabagQur, { 0, 0, 0 }, { 0, 0 }, { 1420, 1420 }, 0, 1100 },
 	};
 	const FX *X = nullptr;
 	for (const FX &K : L)
@@ -45,6 +47,13 @@ void Xerite(const FString &Ad) {
 	FAssetCompilingManager::Get().FinishAllCompilation();
 	if (!FNavigationSystem::GetCurrent<UNavigationSystemV1>(W)) FNavigationSystem::AddNavigationSystemToWorld(*W, FNavigationSystemRunMode::EditorMode);
 	if (auto *N = FNavigationSystem::GetCurrent<UNavigationSystemV1>(W)) {
+		if (Ad == TEXT("Qarabag")) { // böyük sahə: iri xana, iri parça; tor oyunda qurulur
+			auto *Rc = Cast<ARecastNavMesh>(N->GetDefaultNavDataInstance(FNavigationSystem::Create));
+			if (Rc) {
+				for (uint8 I = 0; I < uint8(ENavigationDataResolution::MAX); I++) Rc->SetCellSize(ENavigationDataResolution(I), 24), Rc->SetCellHeight(ENavigationDataResolution(I), 12);
+				Rc->TileSizeUU = 3072;
+			} else UE_LOG(LogTaktiki, Error, TEXT("Qarabağ: yol toru aktoru yoxdur"));
+		}
 		N->OnNavigationBoundsUpdated(V);
 		N->RemoveNavigationBuildLock(uint8(~0), UNavigationSystemV1::ELockRemovalRebuildAction::NoRebuild);
 		for (int32 I = 0; I < 3; I++) N->Tick(.1f);

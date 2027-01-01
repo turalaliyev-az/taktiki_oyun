@@ -9,6 +9,7 @@ class UStaticMeshComponent;
 class UPointLightComponent;
 
 namespace Partlayis {
+extern double CariTnt; ///< hazırda hesablanan partlayışın gücü (kq): zirehli texnika təzyiqdən başqa onu da nəzərə alır
 /// Sadovski düsturu: zərbə dalğasının artıq təzyiqi (kPa). W: TNT ekvivalenti (kq), yerüstü partlayışda ×2.
 inline double Tezyiq(double W, double R) {
 	const double Z = FMath::Pow(W * 2.0, 1.0 / 3.0) / FMath::Max(R, .3);

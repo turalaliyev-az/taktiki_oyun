@@ -1,4 +1,7 @@
 #include "Oyuncu.h"
+#include "Texnika.h"
+#include "Qosun.h"
+#include "Dunya.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -368,7 +371,7 @@ void AOyuncu::ElIsi(double Dt) {
 			if (!E || !E->Hazirdir()) continue;
 			const ACanli *C = Cast<ACanli>(*I);
 			const FVector V = (C ? C->Merkez() : I->GetActorLocation() + FVector(0, 0, 20)) - Kam->GetComponentLocation();
-			if (V.Size() > 260) continue;
+			if (V.Size() > E->ElUzaq()) continue;
 			const double K = FVector::DotProduct(V.GetSafeNormal(), Kam->GetForwardVector());
 			if (K > En) En = K, ElH = *I;
 		}
@@ -460,7 +463,7 @@ void AOyuncu::ZerbeEffekti(bool bZireh, const FVector &Yn) {
 }
 void AOyuncu::Vuruldu(const FGulle &B, int32 Z, const FVector &Imp, const FVector &P) {
 	Super::Vuruldu(B, Z, Imp, P);
-	UE_LOG(LogTaktiki, Display, TEXT("OYUNÇU YARA %s: %s, ayaq %.2f qol %.2f qan %.2f axın %.2f%s"), *Ad, FBeden::HisseAdi(Zona::Hisse(Z)), Beden.Ayaq, Beden.Qol, Beden.Qan, Beden.Axin(), Beden.bOlu ? TEXT(" ölüm") : TEXT(""));
+	UE_LOG(LogTaktiki, Display, TEXT("OYUNÇU YARA %.0f s %s: kim %s, %.0f m, %s, ayaq %.2f qol %.2f qan %.2f axın %.2f%s"), GetWorld()->GetTimeSeconds(), *Ad, B.Sahib.IsValid() ? *FString::Printf(TEXT("%s (%s)"), *GetNameSafe(B.Sahib.Get()), *B.Ad.ToString()) : *GetNameSafe(B.Atan.Get()), B.Sahib.IsValid() ? FVector::Dist(B.Sahib->GetActorLocation(), GetActorLocation()) / METR : B.Atan.IsValid() ? FVector::Dist(B.Atan->GetActorLocation(), GetActorLocation()) / METR : -1.0, FBeden::HisseAdi(Zona::Hisse(Z)), Beden.Ayaq, Beden.Qol, Beden.Qan, Beden.Axin(), Beden.bOlu ? TEXT(" ölüm") : TEXT(""));
 	const FVector Yn = (B.Bas - B.P).GetSafeNormal();
 	if (bYerli) ZerbeEffekti(false, Yn);
 	else KlientZerbe(false, Yn);
@@ -637,9 +640,55 @@ bool AOyuncu::BaxisYeri(FHitResult &H, double M, FVector *Yn) const {
 
 // ---------- topçu və xəritə ----------
 /// Birinci basış hədəfi göstərir, 5 saniyə ərzində ikinci basış atəşi çağırır
+bool AOyuncu::HedefYeri(FVector &P) const {
+	if (const ATexnika *T = Cast<ATexnika>(Minik)) {
+		P = T->NisanP;
+		return true;
+	}
+	FHitResult H;
+	if (!Minik && BaxisYeri(H, 900)) {
+		P = H.ImpactPoint;
+		return true;
+	}
+	const ADunya *D = ADunya::Al(this);
+	const auto *Pc = Cast<APlayerController>(GetController());
+	if (!D || !Pc || !Pc->PlayerCameraManager) return false;
+	const FVector A = Pc->PlayerCameraManager->GetCameraLocation() / METR;
+	FVector C;
+	if (!Qarabag::FTorpaq::Al().Sua(FVector(A.X + D->M0.X, A.Y + D->M0.Y, A.Z + D->H0), Pc->PlayerCameraManager->GetCameraRotation().Vector(), 5000, C)) return false;
+	P = FVector(C.X - D->M0.X, C.Y - D->M0.Y, C.Z - D->H0) * METR;
+	return true;
+}
+bool AOyuncu::DestekIsi() {
+	AQosun *Q = TopcuT > 0 ? AQosun::Al(this) : nullptr;
+	if (!Q) return false;
+	static const FKey L[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+	for (int32 I = 0; I < 4; I++)
+		if (Bas(L[I], true)) {
+			if (Q->Say(I)) Q->Secilen = I, TopcuT = 8, Ses::Ui(this, TEXT("klik"), -8, 1.2);
+			else ATaktikiOyun::MesajY(this, TEXT("Bu dəstək qalmayıb"), AQosun::DestekAd(I));
+		}
+	return true;
+}
 void AOyuncu::TopcuDuyme() {
 	ATaktikiOyun *G = ATaktikiOyun::Al(this);
 	if (!G || !G->S) return;
+	if (AQosun *Q = AQosun::Al(this)) { // Qarabağ döyüşü: topçu, aviasiya, PUA
+		if (!Q->DestekVar()) {
+			ATaktikiOyun::MesajY(this, TEXT("Dəstək qalmayıb"), TEXT("Qərargah"));
+		} else if (TopcuT > 0) {
+			TopcuT = 0;
+			Q->Cagir(this, TopcuP);
+		} else if (bXerite || HedefYeri(TopcuP)) {
+			if (bXerite) TopcuP = G->XeriteYeri(XrK);
+			if (!Q->Say(Q->Secilen)) Q->Novbeti();
+			TopcuT = 8;
+			Ses::Ui(this, TEXT("klik"), -8, 1.2);
+		} else {
+			ATaktikiOyun::MesajY(this, TEXT("Hədəf görünmür, yerə və ya binaya bax"));
+		}
+		return;
+	}
 	if (G->TopcuSay <= 0) {
 		ATaktikiOyun::MesajY(this, G->S->Topcu ? TEXT("Batareyanın mərmisi qurtarıb") : TEXT("Bu əməliyyatda topçu dəstəyi yoxdur"));
 		return;
@@ -983,6 +1032,7 @@ void AOyuncu::Tick(float Dtf) {
 		return;
 	}
 	if (!bHazir) return;
+	if (MinikIsi(Dt)) return;
 	ates_t = maxf(ates_t - Dt, -Dt);
 	Mexanizm(Dt);
 	const auto *Pc = Cast<APlayerController>(GetController());
@@ -999,11 +1049,13 @@ void AOyuncu::Tick(float Dtf) {
 		meyl = clampf(meyl + Y * h, -1.45, 1.45);
 	}
 	if (Indi(EKeys::R)) Doldur();
-	if (Indi(EKeys::One)) Deyis(0);
-	if (Indi(EKeys::Two)) Deyis(1);
+	if (!DestekIsi()) {
+		if (Indi(EKeys::One)) Deyis(0);
+		if (Indi(EKeys::Two)) Deyis(1);
+		if (Indi(EKeys::Three)) QumbaraAt(true);
+		if (Indi(EKeys::Four)) YukQoy();
+	}
 	if (Indi(EKeys::G)) QumbaraAt(false);
-	if (Indi(EKeys::Three)) QumbaraAt(true);
-	if (Indi(EKeys::Four)) YukQoy();
 	if (Indi(EKeys::B)) YukPartlat();
 	// cihazlar: dronda da işləyir
 	TopcuT = maxf(TopcuT - Dt, 0);
@@ -1063,7 +1115,15 @@ void AOyuncu::Tick(float Dtf) {
 	if (bAt || SalvoQ > 0) AtisCehdi(bAt && !bTetik);
 	bTetik = bAt;
 
-	HereketIsi(Dt);
+	if (Ds.Hal) { // paraşütlə
+		Ds.Idare = Sn.bVar ? Sn.Get : FVector2D(Basili(EKeys::D) - Basili(EKeys::A), Basili(EKeys::W) - Basili(EKeys::S));
+		if ((KulekT -= Dt) <= 0) KulekT = 1.9, Ses::Ui(this, TEXT("tx_kulek"), Ds.Hal == 1 ? 2 : -9);
+		DesantIsi(Dt);
+		Her.Hiz = 0, Her.bQac = false;
+		KameraIsi(Dt);
+	} else {
+		HereketIsi(Dt);
+	}
 	const bool bQac = Her.bQac;
 	const double Hiz = Her.Hiz;
 	// sarğı

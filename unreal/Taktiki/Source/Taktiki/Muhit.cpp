@@ -12,6 +12,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dron.h"
+#include "Dunya.h"
 #include "GameFramework/PlayerController.h"
 #include "Obyekt.h"
 #include "Components/StaticMeshComponent.h"
@@ -62,6 +63,10 @@ AMuhit *AMuhit::Al(const UWorld *W) {
 	for (TActorIterator<AMuhit> I(W); I; ++I) M = *I;
 	return M.Get();
 }
+bool AMuhit::Suda(const FVector &Ayaq) const {
+	if (const ADunya *D = ADunya::Al(this)) return D->Suda(Ayaq);
+	return Ayaq.Z < (SuY - .15) * METR;
+}
 void AMuhit::BeginPlay() {
 	Super::BeginPlay();
 	EkranM = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Material/M_Cihaz.M_Cihaz")), this);
@@ -109,8 +114,9 @@ void AMuhit::Qur(EGun Gn) {
 	Gunes->SetLightSourceAngle(H.Bucaq);
 	Gunes->SetVolumetricScatteringIntensity(H.Sepelenme);
 	Goy->SetIntensity(1);
-	Duman->SetFogDensity(H.DumanS);
-	Duman->SetFogHeightFalloff(H.DumanH);
+	const bool bDy = ADunya::Al(this) != nullptr; // açıq dünyada üfüq onlarla kilometrdir
+	Duman->SetFogDensity(bDy ? .00022f + H.DumanS * .012f : H.DumanS);
+	Duman->SetFogHeightFalloff(bDy ? .010f : H.DumanH);
 	Duman->SetFogInscatteringColor(H.DumanR);
 	Duman->SetDirectionalInscatteringColor(H.DumanG);
 	Duman->SetFogMaxOpacity(.92f);

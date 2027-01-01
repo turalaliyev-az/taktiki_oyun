@@ -27,6 +27,7 @@ public:
 	void Partlayis(const FVector &P, double Tnt);
 	/// Bir tüstü topası: raketin izi, arxa qaz
 	void Tustu(const FVector &P, double Olcu, double Omur, double Six, const FVector &V = FVector::ZeroVector);
+	void IstiTele(const FVector &P, const FVector &V); ///< helikopterin istilik tələsi
 	/// Tüstü pərdəsi (qumbaradan)
 	void Perde(const FVector &P);
 	/// Yanğın. Qaytarır: söndürmək üçün nömrə
@@ -84,6 +85,8 @@ private:
 	TArray<FOdIsiq> Od;
 	TArray<TWeakObjectPtr<UDecalComponent>> Hisler;
 	int32 MenbeNo = 0, FxKohne[4] = {};
+	struct FTele { FVector P, V; double Yas = 0, D = 0; };
+	TArray<FTele> Teleler;
 	struct FGec { double T; TFunction<void()> F; };
 	TArray<FGec> Gecikme;
 	void Topa(const FTopa &T, const FVector &P, int32 Say = 0);

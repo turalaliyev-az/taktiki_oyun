@@ -3,6 +3,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Dunya.h"
 #include "Effekt.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -16,8 +18,12 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "NavigationSystem.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Obyekt.h"
 #include "Oyuncu.h"
+#include "Qosun.h"
+#include "Texnika.h"
 #include "Partlayis.h"
 #include "Net/UnrealNetwork.h"
 #include "Sebeke.h"
@@ -440,7 +446,9 @@ FVector ATaktikiOyun::YerTap(double X, double Z, double Y) const {
 	FCollisionQueryParams Q(NAME_None, false);
 	FVector P = GV(X, 0, Z);
 	double Yz = 0;
-	for (int32 I = 0; I < 24; I++) { // ağac və dam üst-üstə ola bilər: relyefə çatana qədər keçirik
+	const ADunya *Dn = ADunya::Al(this);
+	if (Dn) Yz = Dn->Hund(X, Z) * METR;
+	for (int32 I = Dn ? 24 : 0; I < 24; I++) { // ağac və dam üst-üstə ola bilər: relyefə çatana qədər keçirik
 		FHitResult H;
 		if (!W->LineTraceSingleByChannel(H, FVector(P.X, P.Y, 30000), FVector(P.X, P.Y, -10000), ECC_Visibility, Q)) break;
 		const auto *C = Cast<UStaticMeshComponent>(H.GetComponent());
@@ -473,6 +481,12 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 		if (UTaktikiGi *G = GetGameInstance<UTaktikiGi>()) G->Qosul(Qs);
 		return;
 	}
+	if (Sn == TEXT("dunya")) { // torpağın şəkilləri: döyüş yoxdur
+		Hal = MENYU;
+		if (!ADunya::Al(this)) UGameplayStatics::OpenLevel(this, TEXT("/Game/Xerite/Qarabag"));
+		else W->SpawnActor<ASinaq>()->Basla(Sn, this);
+		return;
+	}
 	FString Rj = UGameplayStatics::ParseOption(OptionsString, TEXT("Rejim"));
 	if (Rj.IsEmpty()) FParse::Value(FCommandLine::Get(), TEXT("Rejim="), Rj);
 	Rejim = ERejim(FMath::Clamp(FCString::Atoi(*Rj), 0, 2));
@@ -481,6 +495,23 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 		if (Kod == L[I].Kod) S = &L[SNo = I];
 	for (int32 I = 0; I < Ssenariler::Meydanlar().Num(); I++)
 		if (Kod == Ssenariler::Meydanlar()[I].Kod) S = &Ssenariler::Meydanlar()[I], SNo = 100 + I, Rejim = KOMANDA;
+	if (Kod.StartsWith(TEXT("qarabag"))) { // açıq dünya: əməliyyatı plan qurur
+		UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
+		const bool bPl = Kod == TEXT("qarabag_plan");
+		if (bPl) {
+			Hal = MENYU;
+			if (!ADunya::Al(this)) UGameplayStatics::OpenLevel(this, TEXT("/Game/Xerite/Qarabag"), true, TEXT("Ssenari=qarabag_plan"));
+			else Gi->Ac(EMenyu::PLAN);
+			if (bSinaq && ADunya::Al(this)) W->SpawnActor<ASinaq>()->Basla(Sn, this);
+			return;
+		}
+		const int32 No = Kod == TEXT("qarabag_serbest") ? -1 : FCString::Atoi(*Kod.RightChop(8));
+		if (!Gi->Emr.bHazir || Gi->Emr.No != No) Gi->Emr = Emeliyyat::Yeni(FMath::Max(No, 0));
+		S = Emeliyyat::Ssenari(Gi->Emr);
+		Kod = S->Kod;
+		SNo = Ssenariler::QARABAG;
+		Rejim = TEK;
+	}
 	if (!S && bSinaq && Sn != TEXT("axin") && Sn != TEXT("menyu")) S = &L[0], Kod = S->Kod;
 	if (S && Kod == S->Kod && (!W->GetMapName().EndsWith(S->Xerite) || (Rejim != TEK && GetNetMode() == NM_Standalone))) { // ssenarinin öz xəritəsi açılsın
 		UGameplayStatics::OpenLevel(this, FName(*(FString(TEXT("/Game/Xerite/")) + S->Xerite)), true, (Rejim == TEK ? FString() : FString::Printf(TEXT("listen?Rejim=%d?"), int32(Rejim))) + TEXT("Ssenari=") + Kod);
@@ -496,6 +527,8 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 			return;
 		}
 		MenyuQur();
+	} else if (ADunya::Al(this)) {
+		QarabagBasla();
 	} else {
 		Qur();
 	}
@@ -503,6 +536,46 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 		bKomek = false;
 		W->SpawnActor<ASinaq>()->Basla(Sn, this);
 	}
+}
+
+/// Torpaq, binalar və yol toru hazırlanana qədər yükləmə ekranı qalır, sonra qüvvələr yerləşir
+void ATaktikiOyun::QarabagBasla() {
+	UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
+	ADunya *D = ADunya::Al(this);
+	const FEmr &E = Gi->Emr;
+	auto Ac = [&](const FVector2D &P, double R) { D->Aciq.Add(FVector((P - E.Mk) * METR, R * METR)); };
+	for (const FQuvve &Q : E.Biz)
+		if (Q.Noqte.Num()) Ac(Q.Noqte[0], Q.Daxil == EDaxil::HELI ? 15 : 5);
+	for (const FDusmenQ &Q : E.Dus) Ac(Q.P, Q.Nov >= EDusmen::TANK ? 6 : 1.5);
+	Ac(E.H, 4);
+	AMuhit::Al(GetWorld())->Qur(S->Gun);
+	D->Qur(E.Mk, false);
+	SGoz = S;
+	S = nullptr;
+	Hal = MENYU;
+	bGozle = true;
+	Gi->Ac(EMenyu::YUKLE);
+}
+/// Taktiki xəritə üçün döyüş sahəsinin yuxarıdan şəkli
+void ATaktikiOyun::PlanCek() {
+	const double En = Ssenariler::PlanYeri(TEXT("Qarabag")).Z * METR;
+	PlanRt = NewObject<UTextureRenderTarget2D>(this);
+	PlanRt->RenderTargetFormat = RTF_RGBA8_SRGB;
+	PlanRt->InitAutoFormat(2048, 2048);
+	PlanRt->UpdateResourceImmediate(true);
+	ASceneCapture2D *A = GetWorld()->SpawnActor<ASceneCapture2D>(FVector(0, 0, 90000), FRotator(-90, -90, 0));
+	USceneCaptureComponent2D *C = A->GetCaptureComponent2D();
+	C->ProjectionType = ECameraProjectionMode::Orthographic;
+	C->OrthoWidth = float(En);
+	C->TextureTarget = PlanRt;
+	C->CaptureSource = SCS_BaseColor;
+	C->bCaptureEveryFrame = false;
+	C->bCaptureOnMovement = false;
+	C->ShowFlags.SetFog(false);
+	C->ShowFlags.SetAtmosphere(false);
+	C->ShowFlags.SetDistanceCulledPrimitives(true); // 900 m-dən binalar da görünsün
+	C->CaptureScene();
+	A->SetLifeSpan(3);
 }
 
 /// Əsas menyu: azad Şuşa, meydanda bayraq, bizim əsgərlər gəzir, kamera yavaş süzülür
@@ -632,6 +705,7 @@ FVector ATaktikiOyun::HedefYeri(int32 I) const {
 			break;
 		default: break;
 	}
+	if (ADunya::Al(this)) return YerTap(H.Yer.X, H.Yer.Y) + FVector(0, 0, 150);
 	FHitResult Q;
 	const FVector P = GV(H.Yer.X, 0, H.Yer.Y);
 	return GetWorld()->LineTraceSingleByChannel(Q, FVector(P.X, P.Y, 20000), FVector(P.X, P.Y, -10000), ECC_Visibility) ? FVector(Q.ImpactPoint) + FVector(0, 0, 150) : P;
@@ -639,8 +713,23 @@ FVector ATaktikiOyun::HedefYeri(int32 I) const {
 void ATaktikiOyun::DalgaCagir() {
 	const FDalgaT &D = S->Dalgalar[Dalga];
 	const FVector Mk = YerTap(S->Merkez.X, S->Merkez.Y);
+	TArray<FVector2D> Gr = D.Giris;
+	if (ADunya::Al(this)) { // dağda bəzi yamaclardan hədəfə yol yoxdur: yalnız çatıla bilən yerdən girirlər
+		auto Catir = [&](const FVector2D &Q) {
+			const TArray<FVector> L = YolTap(GetWorld(), YerTap(Q.X, Q.Y), Mk, this);
+			return L.Num() > 1 && FVector::Dist2D(L.Last(), Mk) < 6 * METR;
+		};
+		Gr.RemoveAll([&](const FVector2D &Q) { return !Catir(Q); });
+		const FVector2D Oy = Oyuncu() ? FVector2D(Oyuncu()->GetActorLocation()) / METR : S->Merkez;
+		for (int32 I = 0; I < 40 && Gr.Num() < 2; I++) {
+			const FVector2D Q = S->Merkez + (D.Giris[I % D.Giris.Num()] - S->Merkez).GetRotated(Ixtiyari(-25, 25) * (1 + I * .1)) * Ixtiyari(.5, 1.0);
+			if (FVector2D::Distance(Q, Oy) > 110 && Catir(Q)) Gr.Add(Q);
+		}
+		UE_LOG(LogTaktiki, Display, TEXT("DALĞA %d: çatıla bilən giriş %d / %d"), Dalga + 1, Gr.Num(), D.Giris.Num());
+		if (!Gr.Num()) Gr = D.Giris;
+	}
 	for (int32 I = 0; I < D.Say; I++) {
-		const FVector2D G = D.Giris[I % D.Giris.Num()];
+		const FVector2D G = Gr[I % Gr.Num()];
 		FDusmenT X;
 		X.X = G.X + Ixtiyari(-5, 5);
 		X.Z = G.Y + Ixtiyari(-5, 5);
@@ -650,6 +739,8 @@ void ATaktikiOyun::DalgaCagir() {
 	}
 	Dusmen += D.Say; // elə bu kadrda "düşmən qalmadı" sayılmasın
 	Dalga++;
+	SonDalgaV = Vaxt;
+	if (Qosun) Qosun->Dalga(Dalga - 1, D.Say);
 	Mesaj(this, FString::Printf(TEXT("Dalğa %d / %d gəlir!"), Dalga, S->Dalgalar.Num()));
 	Ses::Ui(this, TEXT("klik"), -4, .6);
 }
@@ -710,11 +801,20 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 	int32 Hucumda = Dusmen;
 	if (bMudafie && Dalga > 0) {
 		const FVector Mr = YerTap(S->Merkez.X, S->Merkez.Y);
+		// dalğadan iki dəqiqə keçib, sağ qalan uzaqdadır və döyüşmür: hücum sınıb, düşmən geri çəkilir
+		const bool bSinib = Vaxt - SonDalgaV > 120;
+		int32 Cek = 0;
 		for (ACanli *K : ACanli::Hami(GetWorld())) {
 			AEsger *E = Cast<AEsger>(K);
 			if (!E || E->Teref != 1 || !E->Doyuscu()) continue;
-			if (!E->Sabitdir()) E->HucumaKec(Mr);
-			else if (!E->Gorur()) Hucumda--;
+			if (!E->Sabitdir()) {
+				E->HucumaKec(Mr);
+				if (bSinib && !E->Gorur() && FVector::Dist2D(E->GetActorLocation(), Mr) > 60 * METR) Cek++;
+			} else if (!E->Gorur()) Hucumda--;
+		}
+		if (Cek && Hucumda - Cek <= 0) {
+			Hucumda -= Cek;
+			if (!bCekildi && Dalga >= S->Dalgalar.Num()) bCekildi = true, Mesaj(this, TEXT("Hücum sındı: düşmənin qalanı geri çəkilir"));
 		}
 	}
 	if (bMudafie && Dalga < S->Dalgalar.Num()) {
@@ -771,6 +871,23 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 					b = Dalga >= S->Dalgalar.Num() && Hucumda <= 0;
 					break;
 				case EHedef::BAYRAQ: b = Direk && Direk->Qalxdi(); break;
+				case EHedef::TUT: { // zonada bizimki var, yaxında döyüşə bilən düşmən yoxdur
+					const FVector P = HedefYeri(I);
+					bool bBiz = false;
+					int32 Dn = 0;
+					for (const ACanli *K : ACanli::Hami(GetWorld())) {
+						const AEsger *E = Cast<AEsger>(K);
+						const double Ms = FVector::Dist2D(P, K->GetActorLocation()) / METR;
+						if (K->bIcerde || !(E ? E->Doyuscu() : K->Sagdir())) continue;
+						if (K->Teref == 0) bBiz |= Ms < H.R;
+						else Dn += Ms < H.R + 30;
+					}
+					for (const ATexnika *M : ATexnika::Hami(GetWorld())) Dn += M->Teref == 1 && M->Sagdir() && FVector::Dist2D(P, M->GetActorLocation()) < (H.R + 40) * METR;
+					X.Say = Dn;
+					TutT = bBiz && !Dn ? TutT + Dt : 0;
+					b = TutT > 6;
+					break;
+				}
 				case EHedef::CIX: {
 					const FVector P = HedefYeri(I);
 					if (!bCixNisan && bSon) { // aralıq nöqtədə tüstü yerimizi verər
@@ -822,6 +939,19 @@ void ATaktikiOyun::Tick(float Dt) {
 	UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
 	HalT += Dt;
 	if (!HasAuthority() && !bQurulub) OnRep_Nt();
+	if (bGozle) {
+		const ADunya *D = ADunya::Al(this);
+		if (!D || !D->Hazirdir()) return;
+		bGozle = false;
+		S = SGoz;
+		Hal = GEDIR;
+		HalT = Vaxt = 0;
+		Qur();
+		Qosun = GetWorld()->SpawnActor<AQosun>();
+		Qosun->Qur(Gi->Emr);
+		PlanCek();
+		return;
+	}
 	if (Hal == MENYU) {
 		struct FN { FVector A, B, Ba, Bb; };
 		static const FN N[3] = {

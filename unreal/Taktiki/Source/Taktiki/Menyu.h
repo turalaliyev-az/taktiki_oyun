@@ -1,10 +1,11 @@
 #pragma once
 #include "Engine/GameInstance.h"
+#include "Emeliyyat.h"
 #include "GameFramework/SaveGame.h"
 #include "Umumi.h"
 #include "Menyu.generated.h"
 
-enum class EMenyu : uint8 { YOX, ANA, SECIM, SILAHXANA, AYAR, FASILE, NETICE, YUKLE, ONLAYN };
+enum class EMenyu : uint8 { YOX, ANA, SECIM, SILAHXANA, AYAR, FASILE, NETICE, YUKLE, ONLAYN, PLAN };
 
 /// Azərbaycan əlifbası ilə böyük hərflər (i -> İ, ı -> I, ə -> Ə)
 TAKTIKI_API FString Boyuk(const FString &S);
@@ -53,6 +54,11 @@ public:
 	bool EvSahibi() const;            ///< otağı bu kompüter açıb
 	bool Onlayn() const;
 	UPROPERTY() TArray<TObjectPtr<class UTexture2D>> Referans; ///< menyuda göstərilən şəkillər
+	FEmr Emr;                     ///< planlanan Qarabağ əməliyyatı: xəritədən xəritəyə keçəndə qalır
+	bool bPlanDavam = false;      ///< planlama otağı hazır planla açılır (döyüşdən qayıdanda)
+	void Planla(bool bDavam = false); ///< planlama otağını aç
+	void DoyuseBasla();           ///< hazır planla döyüşə
+	double Proqnoz = -1;          ///< simulyasiyanın verdiyi uğur ehtimalı, nəticə səhifəsi üçün
 	void Ac(EMenyu S);
 	EMenyu Sehife() const { return Sh; }
 	void Basla(int32 No); ///< əməliyyatı yüklə

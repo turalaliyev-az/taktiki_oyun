@@ -97,7 +97,14 @@ struct FQur {
 	TArray<FTransform> Qaya;                ///< əllə qoyulan iri daşlar
 	TArray<FTransform> Cinar;               ///< əllə qoyulan iri ağaclar
 
+	/// Verilibsə, hissələr ayrıca fayl olmur, bir modeldə yığılır (açıq dünyanın evləri)
+	FMeshQur *Top = nullptr;
+	const FMeshQur *SonQ = nullptr;
 	UStaticMesh *M(const FString &Ad, FMeshQur &Q, bool bToqqusma = true, bool bNanite = true) {
+		if (Top) {
+			SonQ = Ad.EndsWith(TEXT("_suse")) ? nullptr : &Q;
+			return nullptr;
+		}
 		FMeshQur::FSecim S;
 		S.bNanite = bNanite;
 		S.bToqqusma = bToqqusma;
@@ -107,6 +114,7 @@ struct FQur {
 	}
 	/// Yaw: Godot bucağı (radian)
 	AStaticMeshActor *Qoy(UStaticMesh *X, const FVector &P, double Yaw = 0, const TCHAR *Qovluq = TEXT("Baza"), double B = 1) {
+		if (Top && !X && SonQ) Top->Elave(*SonQ, FTransform(FRotator(0, -FMath::RadiansToDegrees(Yaw), 0), P)), SonQ = nullptr;
 		if (!X) return nullptr;
 		if (Qeyd) { // bina nümunəsi yığılır: yerləşdirmə sonradır
 			Qeyd->Add({ X, P, Yaw });
@@ -883,4 +891,5 @@ void BazaQur(FQur &Q);
 void KendQur(FQur &Q);
 void KorpuQur(FQur &Q);
 void SusaQur(FQur &Q);
+void QarabagQur(FQur &Q);
 } // namespace Hazirliq::Xr

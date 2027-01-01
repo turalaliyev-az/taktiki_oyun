@@ -61,6 +61,21 @@ const TMap<FName, FPatron> &Patronlar() {
 		// partlayan mərmilər: uçuşu AMermi hesablayır
 		Elave(TEXT("40x46"), TEXT("40×46 mm qəlpəli"), .230, .040, 76, .22, EEyri::G1, 0, 1, 1);
 		Elave(TEXT("PG-7V"), TEXT("PG-7V kumulyativ"), 2.20, .085, 115, .30, EEyri::G1, 0, 1, 1);
+		// texnikanın sursatı
+		auto Top = [&](const TCHAR *Kod, const TCHAR *Ad, double Kutle, double Cap, double V0, double BC, double Tnt, double Polad, int32 Ql, double Ds) {
+			Elave(Kod, Ad, Kutle, Cap, V0, BC, EEyri::G7, 0, 1, 1);
+			FPatron &P = M[Kod];
+			P.Tnt = Tnt, P.Polad = Polad, P.Qelpe = Ql, P.Desme = Ds;
+		};
+		Top(TEXT("125 BPS"), TEXT("125 mm altkalibrli"), 4.85, .032, 1715, 3.9, 0, 0, 0, 455);
+		Top(TEXT("125 BK"), TEXT("125 mm kumulyativ"), 19, .125, 905, 1.05, 2.0, 5, 900, 490);
+		Top(TEXT("125 OF"), TEXT("125 mm qəlpəli-fuqas"), 23, .125, 850, 1.75, 5.3, 16, 0, 48);
+		Top(TEXT("122 OF"), TEXT("122 mm qəlpəli-fuqas"), 21.8, .122, 690, 1.8, 3.9, 15, 0, 42);
+		Top(TEXT("30x165"), TEXT("30 mm"), .389, .030, 960, .48, .05, .2, 150, 34);
+		Top(TEXT("S-8"), TEXT("80 mm idarə olunmayan raket"), 11.3, .080, 45, 1.1, 1.3, 3, 500, 320);
+		M[TEXT("S-8")].MotorT0 = .03, M[TEXT("S-8")].MotorT1 = .72, M[TEXT("S-8")].MotorA = 820;
+		Top(TEXT("FAB-250"), TEXT("250 kq-lıq bomba"), 250, .325, 0, 3.4, 99, 110, 0, 120);
+		Top(TEXT("MAM"), TEXT("idarə olunan bomba"), 22, .160, 0, 1.6, 3.2, 6, 1200, 650);
 		FPatron &Q = M[TEXT("12/70")];
 		Q.Say = 9, Q.Yayilma = .0062;
 		FPatron &R = M[TEXT("PG-7V")];

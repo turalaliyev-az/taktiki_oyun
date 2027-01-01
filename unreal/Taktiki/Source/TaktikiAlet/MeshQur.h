@@ -12,7 +12,7 @@ public:
 	FMeshQur();
 	/// N: tərəflərin normalı. Üçbucağın istiqaməti normala görə özü düzəldilir.
 	void Ucbucaq(const FVector (&P)[3], const FVector (&N)[3], const FVector2D (&UV)[3], FName Mat, const FVector4f &Reng = FVector4f(1, 1, 1, 1)) { UcbucaqR(P, N, UV, Mat, { Reng, Reng, Reng }); }
-	void UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVector2D (&UV)[3], FName Mat, const FVector4f (&Reng)[3]); ///< hər təpənin öz rəngi
+	void UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVector2D (&UV)[3], FName Mat, const FVector4f (&Reng)[3], const FVector4f *Ek = nullptr); ///< hər təpənin öz rəngi. Ek: ikinci və üçüncü uv (çarx və tırtılın hərəkəti)
 	void Dord(const FVector (&P)[4], const FVector &N, FName Mat);
 	/// Kənarları yonulmuş qutu. Faska < 0: ölçüyə görə seçilir
 	void Qutu(const FVector &Merkez, const FVector &Olcu, FName Mat, double Faska = -1, const FQuat &Don = FQuat::Identity);
@@ -22,6 +22,8 @@ public:
 	void Silindr(const FVector &A, const FVector &B, double R0, double R1, int32 Teref, FName Mat, double UvMetr = 1.0);
 	/// Yumşaq qum kisəsi
 	void Kise(const FVector &Merkez, const FVector &Olcu, double Yaw, FName Mat);
+	/// Başqa qurucunun üçbucaqlarını yerdəyişmə ilə əlavə et
+	void Elave(const FMeshQur &B, const FTransform &T);
 	bool Bos() const { return D.Triangles().Num() == 0; }
 	int32 Say() const { return D.Triangles().Num(); }
 
@@ -36,6 +38,7 @@ public:
 private:
 	FMeshDescription D;
 	FStaticMeshAttributes A;
+	bool bEk = false;
 	TMap<FName, FPolygonGroupID> Qrup;
 	TMap<FIntVector, FVertexID> Tepe;
 	FVertexID TepeAl(const FVector &P);

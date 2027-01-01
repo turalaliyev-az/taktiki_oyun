@@ -6,6 +6,8 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 
 | | |
 |---|---|
+| ![Planlama otağı: Füzuli istiqaməti, simulyasiyanın proqnozu](sekil/planlama.jpg) | ![Tank atəş açır](sekil/tank.jpg) |
+| ![Helikopter desantı](sekil/helikopter.jpg) | ![Paraşüt desantı](sekil/parasut.jpg) |
 | ![Əsas menyu: Şuşa meydanı](sekil/menyu.jpg) | ![Şuşa, Cıdır düzü](sekil/susa.jpg) |
 | ![Sükut, gecə görmə cihazı ilə](sekil/sukut.jpg) | ![Karvan, dumanlı səhər](sekil/karvan.jpg) |
 | ![Ovçu, uzaq atış](sekil/ovcu.jpg) | ![Qala, yağışda müdafiə](sekil/qala.jpg) |
@@ -13,6 +15,7 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 
 ## İçində nə var
 
+- **Qarabağ: planla və döyüş.** Bütün Qarabağ real relyefi, yolları və kəndləri ilə (184 × 184 km). Xəritədə yer seçilir, tank, piyada döyüş maşını, helikopter və paraşüt desantı, Su-25, Mi-24, PUA və topçu yerləşdirilir, plan simulyasiyada yoxlanır, sonra döyüş həmin planla gedir
 - Yeddi əməliyyat, dörd xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə, bazaya hücum və Şuşanın azad edilməsi (Vətən müharibəsi, 2020)
 - Gecə görmə cihazı, istilik kamerası, görünən və infraqırmızı lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər
 - Kəşfiyyat dronu (istilik kamerası, düşmən işarələmə, qumbara), taktiki xəritə, 155 mm topçu atəşi
@@ -33,7 +36,8 @@ Repoda hazır oyun yoxdur, onu mənbədən yığmaq lazımdır.
 
 1. [Unreal Engine 5.9-un Linux arxivini](https://www.unrealengine.com/linux) yükləyib açın (Epic hesabı lazımdır).
 2. `unreal/*.sh` skriptlərində yollar müəllifin kompüterinə görə yazılıb. `/media/tural/D/UnrealLayihe` əvəzinə `unreal` qovluğunun, `/media/tural/D/UnrealEngine/Linux_Unreal_Engine_5.9.0` əvəzinə mühərrikin yerini yazın.
-3. `unreal/yig.sh` kodu yığır, `unreal/paketle.sh` müstəqil oyun hazırlayır, `unreal/basla.sh` onu açır.
+3. Peyk şəkli böyük olduğu üçün repoda yoxdur: `unreal/xam/qarabag` qovluğunda `yukle.sh`, `peyk.py`, `peyk2.py`, `osm.py`, `qur.py`, sonra `unreal/hazirla.sh tekstur` işlədin. Onsuz ərazi düz rəngdə görünür.
+4. `unreal/yig.sh` kodu yığır, `unreal/paketle.sh` müstəqil oyun hazırlayır, `unreal/basla.sh` onu açır.
 
 **Godot versiyası**
 
@@ -47,6 +51,10 @@ Düymələr, sınaqlar, kadr sürəti ölçmələri və kodun quruluşu: [OXU.md
 
 Oyunun öz kodu üçün açıq lisenziya hələ seçilməyib. Xarici materiallar:
 
+- Qarabağın ərazisi (ətraflı: [OXU.md](OXU.md)):
+  - relyef: SRTM, NASA / USGS, ictimai mülkiyyət
+  - örtük və peyk rəngi: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - yollar, çaylar, binalar, yer adları: © [OpenStreetMap](https://www.openstreetmap.org/copyright) iştirakçıları, ODbL
 - Əsgər modelləri və hərəkətlər: Microsoft Rocketbox, [MIT](lisenziya/Microsoft-Rocketbox-MIT.txt)
 - Şrift: Inter, [SIL OFL 1.1](lisenziya/Inter-OFL.txt)
 - `cpp/godot-cpp`: [MIT](cpp/godot-cpp/LICENSE.md)

@@ -22,7 +22,7 @@ FVertexID FMeshQur::TepeAl(const FVector &P) {
 	return Tepe.Add(K, V);
 }
 
-void FMeshQur::UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVector2D (&UV)[3], FName Mat, const FVector4f (&Reng)[3]) {
+void FMeshQur::UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVector2D (&UV)[3], FName Mat, const FVector4f (&Reng)[3], const FVector4f *Ek) {
 	const FVector Uz = FVector::CrossProduct(P[2] - P[0], P[1] - P[0]);
 	if (Uz.SizeSquared() < 1e-10) return;
 	const bool bTers = FVector::DotProduct(Uz, N[0] + N[1] + N[2]) < 0;
@@ -31,6 +31,7 @@ void FMeshQur::UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVec
 		G = &Qrup.Add(Mat, D.CreatePolygonGroup());
 		A.GetPolygonGroupMaterialSlotNames()[*G] = Mat;
 	}
+	if (Ek && !bEk) bEk = true, A.GetVertexInstanceUVs().SetNumChannels(3);
 	const FVertexID T[3] = { TepeAl(P[0]), TepeAl(P[1]), TepeAl(P[2]) };
 	if (T[0] == T[1] || T[1] == T[2] || T[0] == T[2]) return;
 	TArray<FVertexInstanceID, TInlineAllocator<3>> I;
@@ -40,9 +41,33 @@ void FMeshQur::UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVec
 		A.GetVertexInstanceNormals()[V] = FVector3f(N[X].GetSafeNormal());
 		A.GetVertexInstanceUVs().Set(V, 0, FVector2f(UV[X]));
 		A.GetVertexInstanceColors()[V] = Reng[X];
+		if (Ek) A.GetVertexInstanceUVs().Set(V, 1, FVector2f(Ek[X].X, Ek[X].Y)), A.GetVertexInstanceUVs().Set(V, 2, FVector2f(Ek[X].Z, Ek[X].W));
 		I.Add(V);
 	}
 	D.CreatePolygon(*G, I);
+}
+
+void FMeshQur::Elave(const FMeshQur &B, const FTransform &T) {
+	FStaticMeshConstAttributes Ba(B.D);
+	const auto Yer = Ba.GetVertexPositions();
+	const auto Nr = Ba.GetVertexInstanceNormals();
+	const auto Uv = Ba.GetVertexInstanceUVs();
+	const auto Rg = Ba.GetVertexInstanceColors();
+	const auto Ad = Ba.GetPolygonGroupMaterialSlotNames();
+	for (const FTriangleID U : B.D.Triangles().GetElementIDs()) {
+		const auto V = B.D.GetTriangleVertexInstances(U);
+		FVector P[3], N[3];
+		FVector2D Uu[3];
+		FVector4f R[3], E[3];
+		for (int32 K = 0; K < 3; K++) {
+			if (B.bEk) E[K] = FVector4f(Uv.Get(V[K], 1).X, Uv.Get(V[K], 1).Y, Uv.Get(V[K], 2).X, Uv.Get(V[K], 2).Y);
+			P[K] = T.TransformPosition(FVector(Yer[B.D.GetVertexInstanceVertex(V[K])]));
+			N[K] = T.TransformVectorNoScale(FVector(Nr[V[K]]));
+			Uu[K] = FVector2D(Uv.Get(V[K], 0));
+			R[K] = Rg[V[K]];
+		}
+		UcbucaqR(P, N, Uu, Ad[B.D.GetTrianglePolygonGroup(U)], R, B.bEk ? E : nullptr);
+	}
 }
 
 void FMeshQur::Dord(const FVector (&P)[4], const FVector &N, FName Mat) {
@@ -263,7 +288,8 @@ void FGlb::Elave(FMeshQur &Q, const FDuyun &N, bool bYer, double Miq) const {
 		const TArray<double> V = Ededler(At->GetIntegerField(TEXT("POSITION")), K);
 		const TArray<double> Nr = At->HasField(TEXT("NORMAL")) ? Ededler(At->GetIntegerField(TEXT("NORMAL")), K) : TArray<double>();
 		const TArray<double> Uv = At->HasField(TEXT("TEXCOORD_0")) ? Ededler(At->GetIntegerField(TEXT("TEXCOORD_0")), K) : TArray<double>();
-		TArray<double> Ix;
+		TArray<double> U1, U2, Ix;
+		if (At->HasField(TEXT("TEXCOORD_2"))) U1 = Ededler(At->GetIntegerField(TEXT("TEXCOORD_1")), K), U2 = Ededler(At->GetIntegerField(TEXT("TEXCOORD_2")), K);
 		if (P->HasField(TEXT("indices"))) Ix = Ededler(P->GetIntegerField(TEXT("indices")), K);
 		else
 			for (int32 I = 0; I < V.Num() / 3; I++) Ix.Add(I);
@@ -277,8 +303,10 @@ void FGlb::Elave(FMeshQur &Q, const FDuyun &N, bool bYer, double Miq) const {
 		for (int32 I = 0; I + 2 < Ix.Num(); I += 3) {
 			FVector Pp[3], Nn[3];
 			FVector2D Uu[3];
+			FVector4f Ek[3];
 			for (int32 T = 0; T < 3; T++) {
 				const int32 X = int32(Ix[I + T]);
+				if (U2.Num()) Ek[T] = FVector4f(float(U1[X * 2]), float(1 - U1[X * 2 + 1]), float(U2[X * 2]), float(1 - U2[X * 2 + 1])); // glTF v oxunu çevirir
 				const FVector Pg = N.Don.RotateVector(FVector(V[X * 3], V[X * 3 + 1], V[X * 3 + 2])), Ng = Nr.Num() ? N.Don.RotateVector(FVector(Nr[X * 3], Nr[X * 3 + 1], Nr[X * 3 + 2])) : FVector::ZeroVector;
 				Pp[T] = GV(Pg.X, Pg.Y, Pg.Z) * Miq + (bYer ? N.Yer : FVector::ZeroVector);
 				Nn[T] = GY(Ng.X, Ng.Y, Ng.Z);
@@ -289,7 +317,8 @@ void FGlb::Elave(FMeshQur &Q, const FDuyun &N, bool bYer, double Miq) const {
 				const FVector G = -FVector::CrossProduct(Pp[1] - Pp[0], Pp[2] - Pp[0]).GetSafeNormal();
 				Nn[0] = Nn[1] = Nn[2] = G;
 			}
-			Q.Ucbucaq(Pp, Nn, Uu, Mat);
+			const FVector4f Ag(1, 1, 1, 1);
+			Q.UcbucaqR(Pp, Nn, Uu, Mat, { Ag, Ag, Ag }, U2.Num() ? Ek : nullptr);
 		}
 	}
 }

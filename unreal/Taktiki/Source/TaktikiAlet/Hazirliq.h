@@ -30,6 +30,8 @@ bool BedenFizikasi(); ///< Beden.cpp: zərbə zonaları və reqdoll oynaqları
 bool Mocap();         ///< Mocap.cpp: mühərrikdəki aktyor hərəkəti yazıları -> /Game/Mocap
 bool OzGovdeler(); ///< OzGovde.cpp: aşağı baxanda görünən başsız, qolsuz gövdə
 void Sesler();
+void SesIdxal(const TArray<FString> &F); ///< wav faylları -> /Game/Ses
+void Texnika(); ///< TexnikaModel.cpp: tank, PDM, helikopter, təyyarə, paraşüt və onların səsləri
 UStaticMesh *Model(const FString &Ad); ///< /Game/Model/<Ad>
 
 // XeriteQur.cpp

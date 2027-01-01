@@ -2,10 +2,12 @@
 
 #include "Beden.h"
 #include "Canli.h"
+#include "Dunya.h"
 #include "Effekt.h"
 #include "Engine/World.h"
 #include "Muhit.h"
 #include "Oyuncu.h"
+#include "Partlayis.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Ses.h"
 
@@ -40,6 +42,7 @@ void UGulleSistemi::At(const FVector &P, const FVector &V, FName Patron, ACanli 
 	B.Eyri = D.Eyri;
 	B.bIzli = bIzli;
 	B.Sahib = Sahib;
+	B.Teref = Sahib ? Sahib->Teref : -1;
 	if (D.Say <= 1) {
 		G.Add(B);
 		return;
@@ -50,6 +53,28 @@ void UGulleSistemi::At(const FVector &P, const FVector &V, FName Patron, ACanli 
 		B.bIzli = false;
 		G.Add(B);
 	}
+}
+
+void UGulleSistemi::AtMermi(const FVector &P, const FVector &V, FName Pt, ACanli *Sahib, int32 Teref, AActor *Atan, bool bIzli) {
+	const FPatron &D = Balistika::Patron(Pt);
+	FGulle B;
+	B.Ad = Pt;
+	B.P = B.Bas = P;
+	B.V = V;
+	B.D = D;
+	B.BC = D.BC * Balistika::BC_SI;
+	B.Eyri = D.Eyri;
+	B.bIzli = bIzli;
+	B.Sahib = Sahib;
+	B.Teref = Teref;
+	B.Atan = Atan;
+	B.Tnt = D.Tnt, B.Polad = D.Polad, B.Desme = D.Desme, B.Say = D.Qelpe;
+	B.MotorT0 = D.MotorT0, B.MotorT1 = D.MotorT1, B.MotorA = D.MotorA;
+	B.bMermi = D.Desme > 0;
+	G.Add(B);
+}
+void UGulleSistemi::Partla(const FGulle &B, const FVector &P) {
+	if (B.Tnt > 0) Partlayis::Partlat(GetWorld(), P, B.Tnt, B.Polad, B.Say, B.Sahib.Get());
 }
 
 void UGulleSistemi::Qelpe(const FVector &P, const FVector &V, double Kutle, ACanli *Sahib) {
@@ -77,6 +102,8 @@ void UGulleSistemi::Tick(float Dt) {
 	const FVector Din = Ses::Dinleyici(GetWorld()) / METR;
 	const int32 N = FMath::Clamp(FMath::CeilToInt(Dt * 60), 1, 6);
 	int32 Iz = 0;
+	const ADunya *Dn = ADunya::Al(this);
+	const double Alt = Dn ? -2500 : -60;
 	for (int32 I = G.Num() - 1; I >= 0; I--) {
 		FGulle B = MoveTemp(G[I]);
 		const FVector P0 = B.P;
@@ -84,8 +111,19 @@ void UGulleSistemi::Tick(float Dt) {
 		for (int32 K = 0; K < N && bYasa; K++) {
 			const double H = double(Dt) / N;
 			B.Yas += H;
+			if (B.MotorA > 0 && B.Yas >= B.MotorT0 && B.Yas < B.MotorT1) {
+				B.V += B.V.GetSafeNormal() * B.MotorA * H;
+				if (Fx && (B.IzM += B.V.Size() * H) > 5) B.IzM = 0, Fx->Tustu(B.P - B.V.GetSafeNormal() * 1.2, .55, 2.6, .26);
+			}
 			const Balistika::FAddim R = Balistika::Addim(B.P, B.V, B.BC, B.Eyri, H);
 			bYasa = Ucur(B, R.P, R.V);
+			if (!bYasa || !Dn || B.bQelpe || FMath::Abs(B.P.X) + FMath::Abs(B.P.Y) < Dn->Doyus * .5) continue;
+			if (const double Hy = Dn->Hund(B.P.X, B.P.Y); B.P.Z < Hy && !Dn->Toqqusur(B.P)) { // toqquşma torundan kənarda yer hündürlüklə yoxlanır
+				bYasa = false;
+				const FVector Py(B.P.X, B.P.Y, Hy);
+				if (B.Tnt > 0) Partla(B, Py + FVector(0, 0, .15));
+				else if (Fx && FVector::Dist(Py, Din) < 700) Fx->Toz(Py, FVector::UpVector, EMat::Torpaq, B.bMermi ? 4 : 1);
+			}
 		}
 		const double V = B.V.Size();
 		if (V > SesS && !B.bQelpe && !(B.Sahib.IsValid() && B.Sahib->bOyuncu && B.Sahib->IsLocallyControlled())) { // yanından keçən səsüstü güllə: şaqqıltı
@@ -98,15 +136,16 @@ void UGulleSistemi::Tick(float Dt) {
 			}
 		}
 		// yaxından keçən güllə düşməni basdırır
-		if (B.Sahib.IsValid() && !B.bQelpe && GetWorld()->GetNetMode() != NM_Client)
+		if (B.Teref >= 0 && !B.bQelpe && GetWorld()->GetNetMode() != NM_Client)
 			for (ACanli *C : ACanli::Hami(GetWorld())) {
-				if (C->bOyuncu || C->Teref == B.Sahib->Teref || !C->Sagdir()) continue;
+				if (C->bOyuncu || C->Teref == B.Teref || !C->Sagdir() || C->bIcerde) continue;
 				const FVector M = C->Merkez() / METR, Q = FMath::ClosestPointOnSegment(M, P0, B.P);
 				const double D = FVector::Dist(Q, M);
 				if (D < 2.6 && Q != P0 && Q != B.P) C->BasdiGulle(.55 / (1.0 + D), B);
 			}
 		if (B.bIzli && bYasa && B.Yas > .03 && Fx) Fx->Izli(Iz++, P0, B.P, Din);
-		if (!bYasa || B.Yas > 6 || V < 45 || B.P.Z < -60) G.RemoveAtSwap(I);
+		if (bYasa && B.bMermi && B.Yas > 30) bYasa = false, Partla(B, B.P);
+		if (!bYasa || (!B.bMermi && (B.Yas > 6 || V < 45)) || B.P.Z < Alt) G.RemoveAtSwap(I);
 		else G[I] = MoveTemp(B);
 	}
 	if (Fx) Fx->IzliBitir(Iz);
@@ -121,6 +160,7 @@ bool UGulleSistemi::Ucur(FGulle &B, const FVector &P1, const FVector &V1) {
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(Gulle), true);
 	Q.bReturnPhysicalMaterial = true;
 	if (B.Sahib.IsValid() && !B.bQelpe) Q.AddIgnoredActor(B.Sahib.Get()); // öz qumbarasının qəlpəsi atana da dəyir
+	if (B.Atan.IsValid()) Q.AddIgnoredActor(B.Atan.Get());
 	for (int32 K = 0; K < 12; K++) {
 		const FVector Son = A + Yon * Qaldi;
 		FCollisionQueryParams Qx = Q;
@@ -133,8 +173,13 @@ bool UGulleSistemi::Ucur(FGulle &B, const FVector &P1, const FVector &V1) {
 		}
 		const FVector P = H.ImpactPoint / METR, N = H.ImpactNormal;
 		const double V = B.V.Size();
+		if (B.bMermi) UE_LOG(LogTaktiki, Verbose, TEXT("MƏRMİ %s: %.1f m uçdu, dəydi %s / %s, hündürlük %.1f"), *B.Ad.ToString(), FVector::Dist(B.Bas, P), *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent()), P.Z);
 		Qaldi -= FVector::Dist(A, P);
 		if (ACanli *C = Cast<ACanli>(H.GetActor())) {
+			if (B.Tnt > 0) { // mərmi bədəndə partlayır
+				Partla(B, P - Yon * .1);
+				return false;
+			}
 			if (!Bedene(B, C, H, C->SumukZonasi(H.BoneName), Yon)) return false;
 			A = B.P;
 			Qaldi = FMath::Max(Qaldi, .01);
@@ -142,7 +187,21 @@ bool UGulleSistemi::Ucur(FGulle &B, const FVector &P1, const FVector &V1) {
 		}
 		const EMat M = Mati(H);
 		const Maneler::FMaterial &Mt = Maneler::M(M);
-		if (IHedef *Hd = Cast<IHedef>(H.GetActor())) Hd->GulleDeydi(B, Maneler::Derinlik(B.D, M, V));
+		if (IHedef *Hd = Cast<IHedef>(H.GetActor())) {
+			B.P = P;
+			Hd->GulleDeydi(B, B.bMermi ? B.Desme / 1000 : Maneler::Derinlik(B.D, M, V));
+		}
+		if (B.Tnt > 0) {
+			if (Fx && M == EMat::Polad) Fx->Qigilcim(P, N);
+			Partla(B, P - Yon * .12);
+			return false;
+		}
+		if (B.bMermi && M == EMat::Polad) { // altkalibrli ox zirehdə qalır
+			if (Fx)
+				for (int32 I = 0; I < 5; I++) Fx->Qigilcim(P, N);
+			Ses::Cal(this, TEXT("metal"), P * METR, 12, 20, .5);
+			return false;
+		}
 		const double Buc = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FMath::Abs(FVector::DotProduct(Yon, N)), 0.0, 1.0)));
 		if (Buc < Mt.Rikoset + Qauss(0, 2)) {
 			const FVector Vn = N * FVector::DotProduct(B.V, N), Vt = B.V - Vn;

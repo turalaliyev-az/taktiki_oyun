@@ -25,7 +25,12 @@ private:
 	void Foto(float Dt);
 	void Gez(float Dt);   ///< cari xəritənin nöqtələri
 	void Plan();
+	void Dunya(float Dt); ///< DunyaSinaq.cpp: Qarabağın müxtəlif yerlərindən şəkil və sürət
 	void Yol();          ///< hava şəkli
+	bool bHesab = false;
+	void Hesab();     ///< QosunSinaq.cpp: bütün əməliyyatların simulyasiyası, cədvəl
+	void PlanOtagi(); ///< QosunSinaq.cpp: xəritə, planlama, simulyasiya, əsl siçanla sürükləmə, döyüşə keçid
+	void Meydan(float Dt); ///< QosunSinaq.cpp: texnika, aviasiya, desant: şəkil
 	void Menyu();         ///< menyu səhifələrinin şəkli
 	void Vitrin();        ///< hər silah modelinin yandan şəkli
 	UPROPERTY() TArray<TObjectPtr<AActor>> Vt;

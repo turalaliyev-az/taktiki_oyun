@@ -339,6 +339,14 @@ void AEffekt::Tick(float Dt) {
 		}
 		I[N]->BatchUpdateInstancesTransforms(0, T, true, true, true);
 	}
+	for (int32 K = Teleler.Num() - 1; K >= 0; K--) { // istilik tələlərinin izi
+		FTele &X = Teleler[K];
+		X.V *= FMath::Exp(-.8 * Dt);
+		X.V.Z -= 6 * Dt;
+		X.P += X.V * Dt;
+		if ((X.Yas += Dt) > 3.4) Teleler.RemoveAtSwap(K);
+		else if ((X.D -= Dt) <= 0) X.D = .07, Tustu(X.P, .55, 2.6, .30);
+	}
 	FxTick(Dt, Goz);
 	// gilzlər
 	for (int32 K = Gz.Num() - 1; K >= 0; K--) {
@@ -511,6 +519,16 @@ void AEffekt::Tustu(const FVector &P, double Olcu, double Omur, double Six, cons
 	FFx &X = Fx[F_BULUD].Last();
 	X.V += V;
 	X.Sonme = V.Size() * 1.6;
+}
+void AEffekt::IstiTele(const FVector &P, const FVector &V) {
+	FZerre &X = Yeni(ALOV);
+	X.P = P, X.V = V;
+	X.Agir = 6, X.Cekil = .8;
+	X.Omur = 3.6;
+	X.O0 = .9, X.O1 = .35;
+	X.R = FLinearColor(1, .80f, .50f) * 60;
+	X.R.A = 1;
+	Teleler.Add({ P, V });
 }
 void AEffekt::His(const FVector &P, double En) {
 	UDecalComponent *D = Dekal(TEXT("M_His"), P, FVector::UpVector, En, nullptr, 130);

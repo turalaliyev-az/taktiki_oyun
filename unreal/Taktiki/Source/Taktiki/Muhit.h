@@ -40,7 +40,7 @@ public:
 	EGun Gun = EGun::Gunduz;
 	/// Su səthinin hündürlüyü (m); su yoxdursa çox aşağıdır
 	UPROPERTY(EditAnywhere) double SuY = -1e6;
-	bool Suda(const FVector &Ayaq) const { return Ayaq.Z < (SuY - .15) * METR; }
+	bool Suda(const FVector &Ayaq) const;
 	/// Tüstünün işığı: günəşə tərəf istiqamət, günəş və göyün rəngi, alovun gücü
 	FVector FxYon = FVector::UpVector;
 	FLinearColor FxGunes = FLinearColor::White, FxGoy = FLinearColor::White;

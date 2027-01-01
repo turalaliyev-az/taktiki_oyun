@@ -33,6 +33,12 @@ struct FGulle {
 	FName Ad;           ///< patronun adı (qəlpədə boş)
 	TWeakObjectPtr<ACanli> Sahib;
 	TWeakObjectPtr<UPrimitiveComponent> Xaric; ///< içindən çıxdığı cisim
+	TWeakObjectPtr<AActor> Atan; ///< atəş açan texnika: öz gülləsi ona dəymir
+	int32 Teref = -1;
+	double Tnt = 0, Polad = 0, Desme = 0; ///< partlayan mərmi (kq, kq), zirehdeşmə (mm)
+	int32 Say = 0;
+	double MotorT0 = 0, MotorT1 = 0, MotorA = 0, IzM = 0;
+	bool bMermi = false;
 };
 
 /// Bütün güllələrin uçuşu, rikoşet, deşmə və bədənə dəymə
@@ -42,6 +48,8 @@ class TAKTIKI_API UGulleSistemi : public UTickableWorldSubsystem {
 public:
 	/// P: m, V: m/s
 	void At(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, bool bIzli, bool bUzaq = false);
+	/// Texnikanın mərmisi və ya gülləsi. Sahib: atəşi açan oyunçu (süni intellektdə boş)
+	void AtMermi(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, int32 Teref, AActor *Atan, bool bIzli);
 	void Deydi(const FDeymeNet &D, ACanli *Sahib); ///< serverdə: müştərinin dəydiyi güllə
 	void Qelpe(const FVector &P, const FVector &V, double Kutle, ACanli *Sahib);
 	int32 Say() const { return G.Num(); }
@@ -54,6 +62,7 @@ public:
 private:
 	TArray<FGulle> G;
 	bool Ucur(FGulle &B, const FVector &P1, const FVector &V1);
+	void Partla(const FGulle &B, const FVector &P);
 	bool Bedene(FGulle &B, ACanli *K, const FHitResult &H, int32 Zona, FVector &Yon);
 	bool Yara(FGulle &B, ACanli *K, int32 Zona, const FVector &P, const FVector &Lp, const FVector &Ly, FVector &Yon);
 };

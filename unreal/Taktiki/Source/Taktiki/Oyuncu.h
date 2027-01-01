@@ -90,6 +90,14 @@ public:
 	UFUNCTION() void OnRep_Dron();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 
+	// texnika, helikopter və paraşüt (Minik.cpp)
+	UPROPERTY() TObjectPtr<AActor> Minik; ///< içində olduğu maşın və ya helikopter
+	void Min(AActor *M);
+	void Dus(const FVector &P, double Yaw); ///< ayaqların yeri (sm)
+	void ParasutleAtil(const FVector &P, const FVector &V, double Yaw);
+	virtual void YereEndi() override;
+	bool DuymeIndi(const FKey &K) const { return Bas(K, true); }
+
 	// topçu: N hədəfi göstərir, ikinci N təsdiq edir
 	UFUNCTION(Server, Reliable) void ServerTopcu(FVector_NetQuantize100 P);
 	double TopcuT = 0; ///< >0: təsdiq gözlənilir (s)
@@ -179,6 +187,8 @@ private:
 	void Sec(int32 I);
 	double HundHedef() const;
 	void HereketIsi(double Dt);
+	bool MinikIsi(double Dt);
+	double KulekT = 0;
 	void KameraIsi(double Dt);
 	UFUNCTION() void HereketBitdi(float Dt, FVector EvYer, FVector EvSur);
 	bool AsmaTap();
@@ -195,7 +205,12 @@ private:
 	bool bIstilik = false, bDronIst = false, bDronBax = false, bDronGozle = false;
 	void GorunusYenile(); ///< ekranın rejimi: gözlə, gecə cihazı, istilik
 	void DronDuyme();
+public:
 	void TopcuDuyme();
+	bool DestekIsi();                 ///< N basılandan sonra 1-4 dəstəyin növünü seçir. Qaytarır: rəqəm düymələri məşğuldur
+	bool HedefYeri(FVector &P) const; ///< baxılan yer: yaxında binalar, uzaqda relyef (sm)
+
+private:
 	void XeriteIsi();
 	void LazerQutusu();
 	gd::Vector3 LazerYeri() const;

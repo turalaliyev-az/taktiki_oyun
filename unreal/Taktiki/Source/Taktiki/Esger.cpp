@@ -1,9 +1,12 @@
 #include "Esger.h"
+#include "Dunya.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Dron.h"
+#include "Minik.h"
+#include "Texnika.h"
 #include "Effekt.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -64,7 +67,19 @@ AEsger *AEsger::Yarat(UWorld *W, const FVector &P, double Yaw, const FEsgerQur &
 	const FUzunIs Uz_(TEXT("əsgər yaratmaq"));
 	FActorSpawnParameters Sp;
 	Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AEsger *E = W->SpawnActor<AEsger>(AEsger::StaticClass(), P + FVector(0, 0, 89), FRotator(0, Yaw, 0), Sp);
+	FVector Yr = P; // ağacın, daşın və ya divarın içində yaranmasın: yaxındakı boş yer
+	if (const UNavigationSystemV1 *Nv = ADunya::Al(W) ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(W) : nullptr) {
+		auto Dolu = [&](const FVector &X) { return W->OverlapBlockingTestByChannel(X + FVector(0, 0, 105), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(32, 78)); };
+		if (Dolu(P))
+			for (int32 I = 0; I < 28; I++) {
+				FNavLocation L;
+				const double A = I * 2.4, R = (70 + I * 14);
+				if (!Nv->ProjectPointToNavigation(P + FVector(FMath::Cos(A), FMath::Sin(A), 0) * R, L, FVector(60, 60, 250)) || Dolu(L.Location)) continue;
+				Yr = L.Location;
+				break;
+			}
+	}
+	AEsger *E = W->SpawnActor<AEsger>(AEsger::StaticClass(), Yr + FVector(0, 0, 89), FRotator(0, Yaw, 0), Sp);
 	if (E) E->Qur(Q);
 	return E;
 }
@@ -205,6 +220,28 @@ void AEsger::DronaBax(double Dt, FVector &Ist) {
 	Durus = 0;
 	Ist = FVector::ZeroVector;
 }
+// ---------- texnika ----------
+void AEsger::TexnikaGor(ATexnika *T) {
+	if (bKor || !Doyuscu() || Silah.Mermi != EMermi::Raket || (bDeste && !bAtesIcaze)) return;
+	if (TexH.IsValid() && TexH.Get() != T && TexT > 2) return;
+	if (TexH.Get() != T) NisanT = 0;
+	TexH = T;
+	TexT = 3;
+	if (Hl == NOVBE) Xeber(T->GetActorLocation(), 3);
+}
+void AEsger::TexnikayaBax(double Dt, FVector &Ist) {
+	TexT -= Dt;
+	ATexnika *T = TexH.Get();
+	bTex = false;
+	if (!T || TexT <= 0 || !T->Sagdir() || Raket < 0 || Silah.Mermi != EMermi::Raket || Fz == QACQ || Fz == AT) return;
+	const double M = Mes(T->GetActorLocation());
+	if (M < 18 || M > 300) return;
+	bTex = true;
+	Ist = FVector::ZeroVector;
+	Durus = FMath::Min(Durus, 1);
+	Govde.hazir = true;
+}
+
 void AEsger::BasdiGulle(double X, const FGulle &B) {
 	if (Hl == YERDE) return;
 	if (X > .12 && Basqi < 1) Govde.diksin(FMath::Clamp(X * 1.7, .2, .85));
@@ -268,7 +305,7 @@ void AEsger::Bax(double Dt) {
 	double Ym = 1e9;
 	const double Uzaq = Silah.Optikali() ? 700 : 450;
 	for (ACanli *D : Hami(GetWorld())) {
-		if (D->Teref == Teref) continue;
+		if (D->Teref == Teref || D->bIcerde) continue;
 		const AEsger *De = Cast<AEsger>(D);
 		if (!D->Sagdir() || D->Beden.bHussuz || (De && (De->Hl == YERDE || De->bGirov))) { // yerə sərilən huşsuz hədəf deyil
 			Gorme.Remove(D);
@@ -347,8 +384,26 @@ void AEsger::Tick(float Dt) {
 		UzaqTick(Dt);
 		return;
 	}
+	if (bIcerde) { // texnikanın içində
+		if (const AActor *M = MinikA.Get()) SetActorLocation(M->GetActorLocation() + FVector(0, 0, 120), false, nullptr, ETeleportType::TeleportPhysics);
+		return;
+	}
 	Beden.Yenile(Dt);
 	BedenYay(Dt);
+	if (Ds.Hal) { // paraşütlə enir
+		if (!Beden.bOlu && !Yixilib()) {
+			if (const ACanli *O = Lider(GetWorld()); O && Teref == 0) { // komandirin yanına enməyə çalışır
+				const FVector Y = FRotator(0, -GetActorRotation().Yaw, 0).RotateVector((O->GetActorLocation() - GetActorLocation()) * FVector(1, 1, 0));
+				Ds.Idare = Y.Size2D() > 1500 ? FVector2D(Y.Y, Y.X).GetSafeNormal() : FVector2D::ZeroVector;
+			}
+			DesantIsi(Dt);
+			Govde.hazir = true;
+			Poza(0, 0, false, GetActorRotation().Yaw, Dt);
+			return;
+		}
+		if (AActor *P = Cast<AActor>(Ds.Pr.Get())) P->Destroy();
+		Ds.Hal = 0;
+	}
 	Basqi = FMath::Max(Basqi - Dt * .35, 0.0);
 	if (Beden.bOlu) {
 		if (!Yixilib()) Yixil(FVector::ZeroVector, 3, Merkez() / METR);
@@ -375,9 +430,12 @@ void AEsger::Tick(float Dt) {
 	}
 	FVector Ist = Dusun(Dt);
 	DronaBax(Dt, Ist);
+	TexnikayaBax(Dt, Ist);
 	// ilişib: getmək istəyir, yerindən tərpənmir. Yana addım atır, yolu təzədən axtarır, alınmasa maneəni keçir
 	if (FVector::Dist2D(TixYer, Ayaq()) > 250) TixYer = Ayaq(), TixSay = 0;
-	TixT = Ist.Size2D() > .6 && GetVelocity().Size2D() < 30 ? TixT + Dt : 0;
+	const double Esl = FVector::Dist2D(TixSon, Ayaq()) / FMath::Max(Dt, .001);
+	TixSon = Ayaq();
+	TixT = Ist.Size2D() > .6 && FMath::Min(Esl, GetVelocity().Size2D()) < 30 ? TixT + Dt : FMath::Max(TixT - Dt * 3, 0.0);
 	if (YanT > 0) {
 		if ((YanT -= Dt) <= 0) YolHedef = FVector(1e9);
 		Ist = FRotator(0, 80 * YanI, 0).RotateVector(Ist);
@@ -395,7 +453,12 @@ void AEsger::Tick(float Dt) {
 	}
 	// nişan bucağı
 	double M = 0;
-	if (bDrn) {
+	if (bTex) {
+		const FRotator R = (TexH->Merkez() - Goz()).Rotation();
+		Baxis = R.Yaw;
+		M = FMath::DegreesToRadians(R.Pitch);
+		bNis = true;
+	} else if (bDrn) {
 		const FRotator R = (Drn->GetActorLocation() - Goz()).Rotation();
 		Baxis = R.Yaw;
 		M = FMath::DegreesToRadians(R.Pitch);
@@ -726,9 +789,14 @@ void AEsger::Qerar() {
 		else if (Mes(Dy) > 9) Q = Dy;
 	} else if ((T > 0 || bHucum) && Basqi < .9 && Uz > 14 && Hereketde() < 3) {
 		const FVector Yn = V.GetSafeNormal();
-		Q += (T == 2 ? Yn.RotateAngleAxis(Sira % 2 ? 54 : -54, FVector::UpVector) : Yn) * FMath::Clamp(Uz * .5, 6.0, 17.0) * METR;
+		Q += (T == 2 ? Yn.RotateAngleAxis(Sira % 2 ? 54 : -54, FVector::UpVector) : Yn) * FMath::Clamp(Uz * .5, 6.0, bHucum && Uz > 80 ? 30.0 : 17.0) * METR;
 	}
 	Mv = MovqeTap(Q, R);
+	if (bHucum && !bDeste && Uz > 45 && Basqi < .9 && (!Mv || FVector::Dist2D(Mv.Yer, SonYer) > (Uz - 4) * METR)) { // açıq çöl, qabaqda örtük yoxdur: hücum dayanmır, qısa qaçışla irəli
+		FNavLocation L;
+		UNavigationSystemV1 *Nv = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		if (Nv && Nv->ProjectPointToNavigation(P0 + V.GetSafeNormal().RotateAngleAxis(Ixtiyari(-35, 35), FVector::UpVector) * Ixtiyari(10, 20) * METR, L, FVector(300, 300, 400))) Mv = { M_UST, L.Location, L.Location };
+	}
 	if (!Mv) Mv = MovqeTap(P0, 24);
 	if (!Mv) {
 		Kec(ACIQ, Ixtiyari(2.2, 4.5));
@@ -801,13 +869,21 @@ FVector AEsger::Addimla(const FVector &P, double Hiz) const {
 }
 FVector AEsger::Yeri(const FVector &P, double Hiz) {
 	const FVector P0 = Ayaq();
+	if (!Yol.Num() && Vaxt() < YolBosT && FVector::Dist(YolHedef, P) < 120) return FVector::ZeroVector; // ora yol yoxdur: yamaca qarşı yerində qaçmır
 	if (FVector::Dist(YolHedef, P) > 120 || !Yol.Num()) {
 		const FUzunIs Uz_(TEXT("yol axtarışı"));
 		YolHedef = P;
 		Yol.Reset();
 		Yol = YolTap(GetWorld(), P0, P, this);
 		Yi = 0;
-		if (Yol.Num() < 2) Yol = { P0, P };
+		if (Yol.Num() < 2) {
+			if (Mes(P) > 25 && ADunya::Al(this)) {
+				Yol.Reset();
+				YolBosT = Vaxt() + Ixtiyari(2.5, 4);
+				return FVector::ZeroVector;
+			}
+			Yol = { P0, P };
+		}
 	}
 	while (Yi + 1 < Yol.Num() && Mes(Yol[Yi]) < .45 + Hiz * .05) Yi++;
 	const FVector D0 = (Yol[Yi] - P0) * FVector(1, 1, 0) / METR;
@@ -815,6 +891,7 @@ FVector AEsger::Yeri(const FVector &P, double Hiz) {
 	const bool bSon = Yi == Yol.Num() - 1;
 	if (bSon && M < .3) {
 		Yol.Reset();
+		if (Mes(P) > 3) YolBosT = Vaxt() + Ixtiyari(2.5, 4); // yol yarımçıq idi
 		return FVector::ZeroVector;
 	}
 	FVector D = D0 / FMath::Max(M, .01);
@@ -882,7 +959,12 @@ void AEsger::Ates(double Dt) {
 	FVector Nk, Hz = FVector::ZeroVector;
 	double Gen = 0;
 	const ACanli *D = bGorur ? Hedef.Get() : nullptr;
-	if (D && D->Sagdir()) {
+	if (bTex) {
+		NisanT += Dt;
+		Nk = TexH->Merkez();
+		Hz = TexH->SuretV();
+		Gen = .003;
+	} else if (D && D->Sagdir()) {
 		NisanT += Dt;
 		Nk = D->Merkez();
 		Hz = D->GetVelocity() / METR;
@@ -906,7 +988,7 @@ void AEsger::Ates(double Dt) {
 	}
 	const FVector G = (Goz() - FVector(0, 0, 8)) / METR, V = Nk / METR - G;
 	const double M = V.Size();
-	if (M > AtesM() * (Teref == 0 ? 1.4 : 1.0)) return;
+	if (M > (bTex ? 300 : AtesM() * (Teref == 0 ? 1.4 : 1.0))) return;
 	if (Silah.Mermi != EMermi::Gulle) { // yaxında, girov və ya yoldaş yanında atmır
 		if (M < 20) {
 			EhtiyatSilah();

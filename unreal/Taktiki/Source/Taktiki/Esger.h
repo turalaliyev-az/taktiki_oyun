@@ -48,6 +48,7 @@ public:
 	static inline bool bAtesIcaze = true; ///< bizim dəstəyə atəş icazəsi
 	bool Doyuscu() const { return Sagdir() && Hl != YERDE && !bGirov; }
 	bool Sabitdir() const { return bSabit; }
+	bool Hucumda() const { return bHucum; }
 	void HucumaKec(const FVector &P); ///< əks-hücum: növbəni atıb verilən yerə gedir
 	const ACanli *HedefC() const { return Hedef.Get(); }
 	EHal Hal() const { return Hl; }
@@ -56,6 +57,12 @@ public:
 	void Xeber(const FVector &P, double XetaM);
 	/// Səs eşidildi (atəş, addım). GucM: eşidilmə məsafəsi
 	void SesEsitdi(const FVector &P, double GucM);
+	void Icerde(AActor *M);                            ///< texnikanın içinə
+	void Cole(const FVector &P, double Yw);            ///< texnikadan düşür (ayaqların yeri, sm)
+	void Parasut(const FVector &P, const FVector &V);  ///< helikopterdən atılır
+	virtual void YereEndi() override;
+	void TexnikaGor(class ATexnika *T);                ///< qumbaraatanla vurmaq üçün
+	bool TexnikayaAtir() const { return bTex; }
 	bool DronaAtir() const { return bDrn; }
 	void DronEsitdi(class ADron *D); ///< yaxındakı dronun vızıltısı: axtarır, görəndə atır
 
@@ -82,6 +89,7 @@ private:
 	double TixT = 0, YanT = 0, YanI = 1; ///< ilişmə: nə qədər tərpənmir, yana addımın vaxtı və tərəfi
 	int32 TixSay = 0;
 	FVector TixYer = FVector::ZeroVector;
+	FVector TixSon = FVector(1e9); ///< əvvəlki kadrdakı yer: əsl sürət (maneənin içində mühərrik sürəti saxlayır)
 	TMap<TWeakObjectPtr<ACanli>, double> Gorme; ///< hər hədəfin seçilmə yığımı
 	TWeakObjectPtr<ACanli> Hedef;
 	bool bCihaz = false, bHucum = false, bTemas = false, bGedir = false, bAtildi = false, bSozDedi = false;
@@ -96,6 +104,7 @@ private:
 	int32 Daraq = 30, Salvo = 0, SalvoM = 3, PikSay = 0, PikMaks = 2, PikD = 0;
 	TArray<FVector> Yol;
 	int32 Yi = 0;
+	double YolBosT = 0; ///< yol tapılmayıb: bu vaxta qədər yenidən axtarılmır
 	FVector YolHedef = FVector(1e9);
 	double AddimM = 0, Tq = 0;
 	UPROPERTY() TObjectPtr<USpotLightComponent> Fener;
@@ -104,6 +113,10 @@ private:
 	double DrnT = 0;  ///< dronu yaddan çıxarana qədər (s)
 	bool bDrn = false; ///< bu kadrda drona nişan alır
 	void DronaBax(double Dt, FVector &Ist);
+	TWeakObjectPtr<class ATexnika> TexH;
+	double TexT = 0;
+	bool bTex = false;
+	void TexnikayaBax(double Dt, FVector &Ist);
 
 	double Vaxt() const;
 	double Yaw(const FVector &P) const;

@@ -712,9 +712,12 @@ TArray<FString> Sintezler() {
 void Sesler() {
 	TArray<FString> F;
 	IFileManager::Get().FindFiles(F, *(Menbe / TEXT("ses/*.wav")), true, false);
-	TArray<UAssetImportTask *> Is;
 	for (FString &X : F) X = Menbe / TEXT("ses") / X;
 	F.Append(Sintezler());
+	SesIdxal(F);
+}
+void SesIdxal(const TArray<FString> &F) {
+	TArray<UAssetImportTask *> Is;
 	for (const FString &X : F) {
 		if (X.IsEmpty()) continue;
 		const FString Ad = FPaths::GetBaseFilename(X);

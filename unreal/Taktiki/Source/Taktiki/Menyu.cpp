@@ -1,4 +1,7 @@
 #include "Menyu.h"
+#include "MenyuGorunus.h"
+#include "Dunya.h"
+#include "Planlama.h"
 
 #include "HAL/PlatformApplicationMisc.h"
 #include "Kanal.h"
@@ -59,30 +62,8 @@ FString Boyuk(const FString &S) {
 	return R;
 }
 
-// ---------- görünüş ----------
+using namespace Gorunus;
 namespace {
-const FLinearColor Ag(.84f, .87f, .84f), Boz(.38f, .42f, .40f), Vurgu(1, .56f, .13f), Yasil(.36f, .80f, .48f), Qirmizi(.95f, .20f, .10f), Qara(.004f, .006f, .006f, 1), Lovhe(.012f, .016f, .016f, .90f), Setir(.030f, .036f, .036f, .85f), SetirUst(.060f, .070f, .068f, .95f);
-
-FSlateFontInfo Sr(double Px, bool bQalin = false) {
-	static TSharedPtr<FStandaloneCompositeFont> F;
-	if (!F) {
-		F = MakeShared<FStandaloneCompositeFont>();
-		F->DefaultTypeface.AppendFont(TEXT("Regular"), FPaths::ProjectContentDir() / TEXT("Srift/Inter-Regular.otf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-		F->DefaultTypeface.AppendFont(TEXT("Bold"), FPaths::ProjectContentDir() / TEXT("Srift/Inter-Bold.otf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-	}
-	return FSlateFontInfo(TSharedPtr<const FCompositeFont>(F), float(Px * .75), bQalin ? TEXT("Bold") : TEXT("Regular"));
-}
-const FSlateBrush *Ag1() {
-	static const FSlateColorBrush B(FLinearColor::White);
-	return &B;
-}
-const FButtonStyle &Bos() { // görünməz düymə: rəngi içindəki çərçivə verir
-	static const FButtonStyle S = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource()).SetDisabled(FSlateNoResource()).SetNormalPadding(0).SetPressedPadding(0);
-	return S;
-}
-TSharedRef<STextBlock> Yazi(const FString &S, double Px, const FLinearColor &C = Ag, bool bQalin = false, bool bSarinsin = false) {
-	return SNew(STextBlock).Text(FText::FromString(S)).Font(Sr(Px, bQalin)).ColorAndOpacity(C).AutoWrapText(bSarinsin).LineHeightPercentage(bSarinsin ? 1.18f : 1.f);
-}
 FString Ulduzlar(int32 N) {
 	FString S;
 	for (int32 I = 0; I < 3; I++) S += I < N ? TEXT("★") : TEXT("☆");
@@ -200,11 +181,12 @@ private:
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(110, 0, 0, 40)[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[Yazi(TEXT("TAKTİKİ"), 104, Ag, true)]
-				+ SVerticalBox::Slot().AutoHeight().Padding(6, 0, 0, 56)[Yazi(TEXT("Yeddi əməliyyat, bir dəstə"), 24, Boz)]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Əməliyyatlar"), [this] { Gi->Rejim = 0; if (Ssenariler::Meydandir(Gi->Secilen)) Gi->Secilen = 0; Gi->Ac(EMenyu::SECIM); }, 28, true)]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Onlayn oyun"), [this] { Gi->Ac(EMenyu::ONLAYN); }, 28)]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Ayarlar"), [this] { Gi->Ac(EMenyu::AYAR); }, 28)]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Duyme(TEXT("Oyundan çıx"), [this] { UKismetSystemLibrary::QuitGame(Gi.Get(), Gi->GetFirstLocalPlayerController(), EQuitPreference::Quit, false); }, 28)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(6, 0, 0, 56)[Yazi(TEXT("Bütün Qarabağ. Əvvəl plan, sonra döyüş"), 24, Boz)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Qarabağ: planla və döyüş"), [this] { Gi->Planla(); }, 28, true, 420)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Hazır əməliyyatlar"), [this] { Gi->Rejim = 0; if (!Ssenariler::Hami().IsValidIndex(Gi->Secilen)) Gi->Secilen = 0; Gi->Ac(EMenyu::SECIM); }, 28, false, 420)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Onlayn oyun"), [this] { Gi->Ac(EMenyu::ONLAYN); }, 28, false, 420)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Ayarlar"), [this] { Gi->Ac(EMenyu::AYAR); }, 28, false, 420)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[Duyme(TEXT("Oyundan çıx"), [this] { UKismetSystemLibrary::QuitGame(Gi.Get(), Gi->GetFirstLocalPlayerController(), EQuitPreference::Quit, false); }, 28, false, 420)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(6, 44, 0, 0)[Yazi(FString::Printf(TEXT("★  %d / %d"), Gi->CemUlduz(), Ssenariler::Hami().Num() * 3), 22, Vurgu)]];
 	}
 
@@ -576,6 +558,7 @@ private:
 			}
 		V->AddSlot().AutoHeight().Padding(0, 34, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Davam et"), [this] { Gi->Ac(EMenyu::YOX); }, 26, true)];
 		if (!Gi->Onlayn() || Gi->EvSahibi()) V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Yenidən başla"), [this] { Gi->Basla(Oyun()->SNo); }, 26)];
+		if (G && G->SNo == Ssenariler::QARABAG) V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Planı dəyiş"), [this] { Gi->Planla(true); }, 26)];
 		if (Gi->Onlayn()) { // seçilən silah növbəti canlananda verilir
 			V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Silahı dəyiş"), [this] { Gi->Secilen = Oyun()->SNo; Gi->Sinif = 0; Gi->SilahdanGeri = EMenyu::FASILE; Gi->Ac(EMenyu::SILAHXANA); }, 26)];
 			V->AddSlot().AutoHeight().Padding(3, 0, 0, 12)[Yazi(TEXT("Yeni silah növbəti canlananda verilir"), 16, Boz)];
@@ -619,6 +602,8 @@ private:
 		Say(TEXT("Atış və dəymə"), St.Atis ? FString::Printf(TEXT("%d / %d (%d%%)"), St.Atis, St.Deyen, St.Deyen * 100 / St.Atis) : FString(TEXT("0")));
 		Say(TEXT("Ən uzaq dəymə"), FString::Printf(TEXT("%.0f m"), St.Uzaq));
 		if (G->S->Deste) Say(TEXT("Dəstədə itki"), FString::FromInt(G->Itki));
+		const bool bQb = G->SNo == Ssenariler::QARABAG;
+		if (bQb && Gi->Proqnoz >= 0) Say(TEXT("Planlamada uğur ehtimalı"), FString::Printf(TEXT("%d%%"), FMath::RoundToInt32(Gi->Proqnoz * 100)));
 		TSharedRef<SHorizontalBox> D = SNew(SHorizontalBox);
 		if (Gi->Onlayn() && !Gi->EvSahibi()) { // otağın sahibi davam etdirir
 			V->AddSlot().AutoHeight().Padding(3, 30, 0, 16)[Yazi(TEXT("Otağın sahibi növbəti əməliyyatı seçir..."), 19, Vurgu)];
@@ -627,7 +612,11 @@ private:
 		}
 		const int32 Nv = G->SNo + 1;
 		if (b && Nv < Ssenariler::Hami().Num()) D->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(FString::Printf(TEXT("Növbəti: %s"), Ssenariler::Hami()[Nv].Ad), [this, Nv] { Gi->Secilen = Nv; Gi->Silah.Reset(); Gi->Ac(EMenyu::SECIM); }, 22, true, 290)];
-		D->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Yenidən"), [this] { Gi->Basla(Oyun()->SNo); }, 22, !b, 190)];
+		if (bQb) {
+			if (b) D->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Başqa əməliyyat"), [this] { Gi->Planla(); }, 22, true, 240)];
+			D->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Planı dəyiş"), [this] { Gi->Planla(true); }, 22, !b, 210)];
+		}
+		D->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Yenidən"), [this] { Gi->Basla(Oyun()->SNo); }, 22, !b && !bQb, 190)];
 		D->AddSlot().AutoWidth()[Duyme(TEXT("Əsas menyu"), [this] { Gi->AnaMenyu(); }, 22, false, 210)];
 		V->AddSlot().AutoHeight().Padding(0, 34, 0, 0)[D];
 		return NeticeYeri(V);
@@ -661,12 +650,20 @@ private:
 
 	TSharedRef<SWidget> Yukle() {
 		const FSsenari &S = *Ssenariler::Nomre(Gi->Secilen);
+		const bool bQb = !Gi->bAnaya && Gi->Secilen == Ssenariler::QARABAG;
+		TSharedRef<SWidget> Zolaq = SNew(SBox).HeightOverride(5.f).WidthOverride(520.f).Visibility(bQb ? EVisibility::Visible : EVisibility::Collapsed)[SNew(SOverlay)
+			+ SOverlay::Slot()[SNew(SImage).Image(Ag1()).ColorAndOpacity(FLinearColor(1, 1, 1, .12f))]
+			+ SOverlay::Slot().HAlign(HAlign_Left)[SNew(SBox).WidthOverride_Lambda([G = TWeakObjectPtr<UTaktikiGi>(Gi)] { // ərazinin hazırlığı
+				const ADunya *Dn = G.IsValid() ? ADunya::Al(G->GetWorld()) : nullptr;
+				return FOptionalSize(float(520 * (Dn ? Dn->Pay() : 0)));
+			})[SNew(SImage).Image(Ag1()).ColorAndOpacity(Vurgu)]]];
 		return SNew(SOverlay)
 			+ SOverlay::Slot()[SNew(SImage).Image(Ag1()).ColorAndOpacity(Qara)]
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(110, 90)[SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[Yazi(Gi->bAnaya ? TEXT("TAKTİKİ") : S.Ad, 72, Ag, true)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(3, 0, 0, 20)[Yazi(Gi->bAnaya ? FString() : FString::Printf(TEXT("%s.  %s"), S.AltAd, S.Vaxt), 22, Vurgu)]
-				+ SVerticalBox::Slot().AutoHeight().Padding(3, 0, 0, 0)[Yazi(TEXT("Yüklənir..."), 18, Boz)]];
+				+ SVerticalBox::Slot().AutoHeight().Padding(3, 0, 0, 0)[Yazi(bQb ? TEXT("Ərazi hazırlanır: relyef, yollar, binalar, meşə") : TEXT("Yüklənir..."), 18, Boz)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(3, 12, 0, 0)[Zolaq]];
 	}
 };
 
@@ -844,7 +841,8 @@ void UTaktikiGi::Init() {
 void UTaktikiGi::Saxla() { UGameplayStatics::SaveGameToSlot(Sx, TEXT("gedis"), 0); }
 int32 UTaktikiGi::CemUlduz() const {
 	int32 N = 0;
-	for (const auto &P : Sx->Ulduz) N += P.Value;
+	for (const FSsenari &S : Ssenariler::Hami())
+		if (const int32 *U = Sx->Ulduz.Find(S.Kod)) N += *U;
 	return N;
 }
 void UTaktikiGi::NeticeYaz(const FString &Kod, int32 U, double V) {
@@ -883,7 +881,7 @@ void UTaktikiGi::Ac(EMenyu S) {
 		return;
 	}
 	if (On == EMenyu::SILAHXANA && S != EMenyu::SILAHXANA && GetWorld()) AVitrin::Al(GetWorld())->Destroy();
-	TSharedRef<SMenyu> M = SNew(SMenyu, this, S, On);
+	TSharedRef<SWidget> M = S == EMenyu::PLAN ? Planlama::Yarat(this) : StaticCastSharedRef<SWidget>(SNew(SMenyu, this, S, On));
 	Vid = M;
 	V->AddViewportWidgetContent(M, 100);
 	if (C) {
@@ -919,6 +917,19 @@ void UTaktikiGi::Basla(int32 No) {
 		return;
 	}
 	Kec(S->Xerite, (Rejim ? FString::Printf(TEXT("listen?Rejim=%d?"), Rejim) : FString()) + FString::Printf(TEXT("Ssenari=%s"), S->Kod));
+}
+void UTaktikiGi::Planla(bool bDavam) {
+	bAnaya = true;
+	bPlanDavam = bDavam && Emr.bHazir;
+	Rejim = 0;
+	Kec(TEXT("Qarabag"), TEXT("Ssenari=qarabag_plan"));
+}
+void UTaktikiGi::DoyuseBasla() {
+	Emr.bHazir = true;
+	bAnaya = false;
+	Rejim = 0;
+	Secilen = Ssenariler::QARABAG;
+	Kec(TEXT("Qarabag"), FString(TEXT("Ssenari=")) + Emeliyyat::Ssenari(Emr)->Kod);
 }
 void UTaktikiGi::AnaMenyu() {
 	if (Kanal && !Kanal->bEv) KanalBagla();

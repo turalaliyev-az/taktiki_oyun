@@ -2,6 +2,7 @@
 
 #include "Canli.h"
 #include "Dron.h"
+#include "Dunya.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -17,8 +18,11 @@
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Ses.h"
 #include "TaktikiOyun.h"
+#include "Hava.h"
+#include "Texnika.h"
 
 namespace Partlayis {
+double CariTnt = 0;
 void Goster(UWorld *W, const FVector &P, double Tnt, double Polad, bool bTop) {
 	Ses::Partlayis(W, P * METR, 6.7 * FMath::LogX(10.0, Tnt / 7.0) + 7.0);
 	if (AEffekt *F = AEffekt::Al(W)) F->Partlayis(P, Tnt);
@@ -42,6 +46,7 @@ void Partlat(UWorld *W, const FVector &P, double Tnt, double Polad, int32 Sayi, 
 	const TArray<ACanli *> Cn = ACanli::Hami(W); // nüsxə: dalğa siyahını dəyişə bilər
 	UGulleSistemi *Gs = W->GetSubsystem<UGulleSistemi>();
 	for (ACanli *K : Cn) {
+		if (K->bIcerde) continue; // zirehin içindədir
 		const FVector Q = K->Merkez() / METR;
 		const double R = FVector::Dist(P, Q);
 		if (R > 160) continue;
@@ -49,10 +54,18 @@ void Partlat(UWorld *W, const FVector &P, double Tnt, double Polad, int32 Sayi, 
 	}
 	for (TActorIterator<AActor> I(W); I; ++I)
 		if (IHedef *H = Cast<IHedef>(*I)) {
-			FVector O, E;
-			I->GetActorBounds(false, O, E);
-			const double R = FMath::Sqrt(FBox(O - E, O + E).ComputeSquaredDistanceToPoint(P * METR)) / METR;
-			if (R < 60) H->Partladi(Tezyiq(Tnt, FMath::Max(R, .5)), P, Sahib);
+			double R;
+			if (const AHava *Hv = Cast<AHava>(*I)) { // modelin boş hissələri mühərrikin ölçüsünü şişirdir, ona görə öz ölçüləri götürülür
+				R = FMath::Max(FVector::Dist(Hv->GetActorLocation() / METR, P) - Hv->N().R * .6, 0.0);
+			} else if (const ATexnika *Tx = Cast<ATexnika>(*I)) {
+				const FVector L = Tx->GetActorTransform().InverseTransformPositionNoScale(P * METR) / METR, Kn(Tx->N().Uz, Tx->N().En, Tx->N().Hund);
+				R = FMath::Sqrt(FBox(FVector(-Kn.X, -Kn.Y, 0), Kn).ComputeSquaredDistanceToPoint(L));
+			} else {
+				FVector O, E;
+				I->GetActorBounds(false, O, E);
+				R = FMath::Sqrt(FBox(O - E, O + E).ComputeSquaredDistanceToPoint(P * METR)) / METR;
+			}
+			if (R < 60) CariTnt = Tnt, H->Partladi(Tezyiq(Tnt, FMath::Max(R, .5)), P, Sahib);
 		}
 	for (ACanli *K : Cn)
 		if (AEsger *E = Cast<AEsger>(K); E && E->Sagdir()) E->SesEsitdi(P * METR, 400);
@@ -63,7 +76,7 @@ void Partlat(UWorld *W, const FVector &P, double Tnt, double Polad, int32 Sayi, 
 	for (ACanli *K : Cn) {
 		const FVector Q = K->Merkez() / METR;
 		const double R = FMath::Max(FVector::Dist(P, Q), 1.0);
-		if (R > Uzq) continue;
+		if (R > Uzq || K->bIcerde) continue;
 		const double G = N * K->Sahe() / (4 * UE_DOUBLE_PI * R * R) * 1.6;
 		const int32 Say = FMath::Min(int32(G) + (FMath::FRand() < G - int32(G) ? 1 : 0), 9);
 		for (int32 I = 0; I < Say; I++) {
@@ -279,6 +292,20 @@ void AMermi::Tick(float Dtf) {
 			UWorld *W = GetWorld();
 			const FVector Pp = P;
 			const bool bR = bRaket;
+			ATexnika *Tx = Cast<ATexnika>(X.GetActor());
+			AHava *Hv = Cast<AHava>(X.GetActor());
+			if (bR && Tx) Tx->Vur(330, Pp, Y, S, S ? S->Teref : -1);
+			if (Hv) Hv->Vur(bR ? 1.2 : .5, Pp, S);
+			Destroy();
+			if (bR) Partlayis::Partlat(W, Pp, .65, .25, 500, S);
+			else Partlayis::Partlat(W, Pp, .055, .16, 320, S);
+			return;
+		}
+		if (const ADunya *Dn = ADunya::Al(this); Dn && HasAuthority() && !Dn->Toqqusur(R.P) && R.P.Z < Dn->Hund(R.P.X, R.P.Y)) {
+			ACanli *S = Sahib.Get();
+			UWorld *W = GetWorld();
+			const FVector Pp(R.P.X, R.P.Y, Dn->Hund(R.P.X, R.P.Y) + .1);
+			const bool bR = bRaket;
 			Destroy();
 			if (bR) Partlayis::Partlat(W, Pp, .65, .25, 500, S);
 			else Partlayis::Partlat(W, Pp, .055, .16, 320, S);
@@ -300,7 +327,7 @@ void AMermi::Tick(float Dtf) {
 		const FVector Pp = P;
 		Destroy();
 		Partlayis::Partlat(W, Pp, .65, .25, 500, S);
-	} else if (Yas > 12 || P.Z < -60) {
+	} else if (Yas > 12 || (P.Z < -60 && !ADunya::Al(this))) {
 		Destroy();
 	}
 }

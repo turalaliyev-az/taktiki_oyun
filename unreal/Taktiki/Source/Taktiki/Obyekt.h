@@ -15,6 +15,7 @@ public:
 	virtual FString ElYazi() const = 0;
 	virtual void Et(AOyuncu *O) = 0;
 	virtual bool Hazirdir() const { return true; }
+	virtual double ElUzaq() const { return 260; }      ///< əl çatan məsafə (sm)
 	virtual double ElMuddet() const { return .6; } ///< düyməni saxlamaq lazım olan saniyə
 };
 

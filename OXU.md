@@ -173,7 +173,7 @@ Kərpic, beton, taxta, qum və toxuma əmsalları təxminidir, ayrıca mənbə i
 | Girov (gecə, gecə görmə ilə) | 85 FPS | ölçülməyib |
 | Kənd, 12 nəfərlik komanda döyüşü | 106 FPS | 73 FPS |
 
-Yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, Şuşa):
+Hazır əməliyyatlar: yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, Şuşa):
 
 | Əməliyyat | Yer, vaxt | Vəzifə |
 |---|---|---|
@@ -184,6 +184,61 @@ Yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, Şuşa):
 | Qala | Kənd, yağış | dörd dalğanı dəf et |
 | Şimşək | Baza, qürub | bazaya hücum, anbarları partlat |
 | Şuşa | Şuşa, dumanlı səhər | Vətən müharibəsi, 2020: qayaya dırmaş, səngərləri keç, sursat və yanacağı partlat, meydanda üç dalğanı dəf et, bayrağı qaldır |
+
+### Qarabağ: planla və döyüş
+
+Əsas menyuda birinci düymə. Bütün Qarabağ və ətrafı (184 × 184 km) real relyefi, çayları, yolları, kəndləri və meşələri ilə oyunun içindədir. Hər yerdə döyüş qurmaq olur.
+
+**1. Xəritə.** Narıncı nişanlar 16 hazır əməliyyatdır (Füzuli, Cəbrayıl, Xudafərin, Zəngilan, Qubadlı, Laçın, Hadrut, Şuşa, Daşaltı, Xocavənd, Ağdam, Xocalı, Suqovuşan, Talış, Kəlbəcər, Mincivan). Xəritənin başqa yerinə basanda öz əməliyyatın qurulur. Günün vaxtı və düşmənin gücü seçilir. Qüvvələrin sayı və düşmənin yerləşməsi uydurmadır, tarixi döyüşlərin eyni deyil.
+
+**2. Planlama.** Ərazi üçölçülü görünür, kəşfiyyatın tapdığı düşmən qırmızı ilə göstərilir (hamısı tapılmır). Qərargah 10 variantı simulyasiyada yoxlayıb ən yaxşısını təklif edir, onu dəyişmək olar.
+
+| Qüvvə | Xal | Nə edir |
+|---|---|---|
+| Sənin dəstən | 0 | sən və dörd döyüşçü: piyada, helikopterlə və ya paraşütlə |
+| Piyada manqası | 2 | altı əsgər, pulemyot və qumbaraatan: piyada, helikopterlə və ya paraşütlə |
+| Tank | 4 | göstərilən mövqeyə qədər gedir, düşmənin texnikasını və atəş nöqtələrini vurur. İçinə minmək olar |
+| Piyada döyüş maşını | 3 | 30 mm top, piyadaya yaxın dəstək. İçinə minmək olar |
+| Mi-24 cütü | 4 | raket və top, bir neçə gediş |
+| Su-25 | 4 | iki bomba gedişi |
+| Zərbə PUA-sı | 4 | uzaqdakı haubitsanı, zeniti və tankı dəqiq vurur |
+| Topçu zərbəsi | 1 | altı mərmi, 23 saniyəyə çatır |
+
+Büdcə 20 xaldır, güclü düşmənə qarşı 27.
+
+| Hərəkət | İş |
+|---|---|
+| nöqtəni sürüklə | başlanğıcı, dönüşü və ya hədəfi dəyiş. Yol relyefə, çaya, binaya və düşmənin görüşünə görə özü tapılır |
+| seçilmiş yolun üstünü çək | yeni dönüş nöqtəsi |
+| sağ düymə nöqtədə | dönüş nöqtəsini sil |
+| sağ düymə boş yerdə, Q / E | kameranı fırlat |
+| W A S D, təkər | kameranı gəzdir, yaxınlaşdır |
+| F | bütün planı kadra sığdır |
+| siyahıda − / + | başlama vaxtı, 10 saniyə addımla |
+| Delete | seçilmiş qüvvəni çıxar |
+| Boşluq | simulyasiyanı oynat, dayandır |
+
+**3. Simulyasiya.** Hər dəyişiklikdən sonra döyüş arxa planda 240 dəfə hesablanır: uğur ehtimalı, gözlənilən itki, müddət və qərargahın qeydləri çıxır. "Simulyasiyaya bax" ən tipik gedişi xəritədə vaxt xətti ilə göstərir. Ehtimal təxminidir: real döyüş sənin hərəkətindən asılıdır. Qərargahın dəyişilməmiş planı 16 yerdə orta hesabla zəif düşmənə qarşı 92%, ortaya qarşı 60%, güclüyə qarşı 33% uğur verir (2 yanvar 2027, `hesab` sınağı).
+
+**4. Döyüş.** Qüvvələr plandakı vaxtda hərəkətə başlayır. Məntəqəni tutandan sonra əks-hücumu dəf etmək və bayrağı qaldırmaq lazımdır. Fasilədə və sonda "Planı dəyiş" həmin planla planlama otağına qaytarır.
+
+| Düymə | İş |
+|---|---|
+| F | tanka, maşına, helikopterə min və düş; təyyarədə yaşıl işıqda atıl; paraşütü aç |
+| N, sonra 1-4, sonra N | dəstək çağır: topçu, Su-25, PUA, Mi-24 (plandan qalanlar) |
+| M | taktiki xəritə: planın yolları, bizim texnika, aviasiya, görünən düşmən |
+
+Texnikanın içində: W A S D sür, Boşluq əyləc, siçan qüllə, sağ düymə nişangah, təkər böyütmə, 1 / 2 / 3 mərmi növü, sol düymə top, E pulemyot, G tüstü pərdəsi, F düş. Düymələrin siyahısı F1-də maşına görə dəyişir.
+
+Hələlik bu rejim tək oyunçu üçündür, onlayn deyil.
+
+**Ərazinin mənbələri** (hazırlayan skriptlər: `unreal/xam/qarabag`, ardıcıllıq: `yukle.sh`, `peyk.py`, `peyk2.py`, `osm.py`, `qur.py`):
+
+- Relyef: SRTM 1 arc-second, NASA / USGS (ictimai mülkiyyət)
+- Meşə, əkin, su, yaşayış yerləri: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0)
+- Yerin rəngi: ESA WorldCover Sentinel-2 mozaikası, contains modified Copernicus Sentinel data 2021 (CC BY 4.0)
+- Yollar, çaylar, binalar, yer adları: © OpenStreetMap iştirakçıları ([ODbL](https://www.openstreetmap.org/copyright)). Çevrilmiş məlumat `unreal/Taktiki/Content/Qarabag/vektor.bin` faylındadır və ODbL şərtləri ilə verilir
+- Tank, maşın, helikopter və təyyarə modelləri bu layihədə Blender skriptləri ilə qurulub (`unreal/xam/texnika`)
 
 Onlayn oyun (əsas menyu → Onlayn oyun):
 
@@ -208,7 +263,8 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/zerbe.sh` | Oyunçuya əsl güllə dəyir (bud, baldır, onurğa, bazu, zireh, ağciyər, baş, qan itkisi, dronda ikən), sonra əsl düymələrlə yerimə, atəş, sarğı və qaçış yoxlanır. 10 hal, 1 dəqiqə, nəticə `unreal/log/zerbe.log` |
 | `unreal/olumlu.sh <saniyə> <ssenari> ...` | Bot ölümlü oyunçu ilə döyüşür. Nəticə `unreal/log/olumlu.log` |
 | `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
-| `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. Yekun: `unreal/log/paralel.log` |
+| `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. `CELD=1` ilə oyun vaxtı kompüterin gücü çatdığı qədər sürətli gedir. Yekun: `unreal/log/paralel.log` |
+| `unreal/sina.sh planla 100 -Ssenari=qarabag_plan -Yer=0` | Planlama otağı başdan-axıra: xəritə, plan, əsl siçanla sürükləmə, simulyasiya, helikopter desantı, döyüşə keçid. `meydan 200 -Ssenari=qarabag_0 -Bolme=123456789` texnika, aviasiya və desantın şəkilləri, `hesab 60 -Ssenari=qarabag_plan` 16 yerin simulyasiya cədvəli |
 | `unreal/internet.sh <saniyə> <ssenari> <1\|2> [-KanalRele]` | İnternet otağının sınağı: biri kod alır, o biri kodla qoşulur. `-KanalRele` birbaşa yolu bağlayır, `YERLI=29990` Cloudflare olmadan yoxlayır, `PAKET=1` hazır paketi yoxlayır. Cloudflare bir ünvandan qısa müddətdə çox otaq açmağa icazə vermir, ona görə arada 15 dəqiqə gözləyin |
 | `unreal/dosta.sh` | Dosta göndəriləcək arxivi hazırlayır: `unreal/buraxilis/Taktiki-Linux.tar.gz` |
 | `unreal/cut_arxa.sh <saniyə> <ssenari> <1\|2>` | Şəbəkə yoxlaması: iki proqram, biri otaq açır, o biri qoşulur. Nəticə: `unreal/cut_bax.sh`. `PAKET=1` ilə hazır paket yoxlanır |

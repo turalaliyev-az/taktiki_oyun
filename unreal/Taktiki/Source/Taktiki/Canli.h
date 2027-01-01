@@ -72,6 +72,15 @@ public:
 	FString Ad;
 	int32 Teref = 0;        ///< 0 = bizimkilər, 1 = düşmən
 	bool bOyuncu = false;
+	bool bIcerde = false;   ///< texnikanın içindədir: görünmür və vurulmur
+	TWeakObjectPtr<AActor> MinikA;
+	void IceriGir(AActor *M);
+	void ColeCix(const FVector &AyaqP, double Yaw); ///< sm
+	struct FDesant { int32 Hal = 0; FVector V = FVector::ZeroVector, P0 = FVector::ZeroVector; double T = 0, YerT = -99; FVector2D Idare = FVector2D::ZeroVector; TWeakObjectPtr<class AParasut> Pr; } Ds; ///< Hal: 1 sərbəst düşmə, 2 günbəz
+	void DesantBasla(const FVector &P, const FVector &V); ///< P: sm, V: m/s
+	void DesantIsi(double Dt);
+	virtual void YereEndi() {}
+	double YerdenHund() const; ///< ayaqdan yerə (m)
 	double Basqi = 0;       ///< basdırılma 0..1.5
 	int32 Durus = 0;        ///< 0 ayaq üstə, 1 çöməlmə, 2 uzanma
 

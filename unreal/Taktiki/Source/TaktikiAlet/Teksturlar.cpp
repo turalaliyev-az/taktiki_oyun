@@ -112,6 +112,7 @@ void Teksturlar() {
 		Al(Y + TEXT("_nor.jpg"), FString(A) + TEXT("_n"), ENov::Normal);
 		Al(Y + TEXT("_arm.jpg"), FString(A) + TEXT("_a"), ENov::Xetti, 1024);
 	}
+	Al(TEXT("../unreal/xam/qarabag/yuk/reng.png"), TEXT("qarabag_reng"), ENov::Reng, 8192); // Qarabağın peyk rəngi (xam/qarabag/qur.py)
 	Al(TEXT("model/tex/kuknar_t.png"), TEXT("kuknar_t"), ENov::Reng, 2048, true);
 	Al(TEXT("model/tex/kolb.png"), TEXT("kolb"), ENov::Reng, 1024, true);
 	// əsgər: d dost, e düşmən geyimi

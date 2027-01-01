@@ -22,6 +22,9 @@ struct FPatron : FGulleFiz {
 	int32 Say = 1;          ///< qırmanın sayı
 	double Yayilma = 0;     ///< qırmanın səpələnməsi (radian, σ)
 	double MotorT0 = 0, MotorT1 = 0, MotorA = 0; ///< raket mühərriki: işləmə vaxtı (s) və təcil (m/s²)
+	double Tnt = 0, Polad = 0; ///< partlayan mərmi: TNT ekvivalenti və qəlpə kütləsi (kq)
+	int32 Qelpe = 0;           ///< xırda qəlpələrin sayı, 0: iri mərmi qəlpəsi
+	double Desme = 0;          ///< zirehdeşmə (mm polad)
 };
 
 /// Xarici ballistika: G7/G1 əyriləri, hava sıxlığı, külək, cazibə. SI vahidləri, z yuxarı.

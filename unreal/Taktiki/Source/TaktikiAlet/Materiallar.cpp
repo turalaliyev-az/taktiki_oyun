@@ -19,7 +19,9 @@
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionTruncateLWC.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -110,6 +112,18 @@ UMaterialExpression *DunyaYeri(FQraf &G) {
 	return T;
 }
 
+/// Modelin (və ya çoxaldılmış nüsxənin) dayaq nöqtəsinin dünya yeri
+UMaterialExpression *NusxeYeri(FQraf &G) {
+	auto *S = G.E<UMaterialExpressionConstant3Vector>();
+	auto *X = G.E<UMaterialExpressionTransformPosition>();
+	X->TransformSourceType = TRANSFORMPOSSOURCE_Instance;
+	X->TransformType = TRANSFORMPOSSOURCE_World;
+	X->Input.Expression = S;
+	auto *T = G.E<UMaterialExpressionTruncateLWC>();
+	T->Input.Expression = X;
+	return T;
+}
+
 /// Tikili səthi: dünya fəzasında üç müstəvidən tekstura, iri ləkələr, aşağıda palçıq
 void MUc() {
 	FQraf G(TEXT("M_Uc"));
@@ -128,7 +142,7 @@ float iri = Kuy.Sample(KuySampler, mu / 9.0).r, orta = Kuy.Sample(KuySampler, mu
 c *= Reng.rgb * lerp(0.80, 1.14, iri);
 float ks = 0;
 if (Kir > 0) {
-	float h = P.z / 100.0 - BazaZ;
+	float h = (P.z - (Dunya > 0.5 ? Pv.z : 0.0)) / 100.0 - BazaZ;
 	ks = Kir * saturate(1.0 - h / (0.35 + 0.75 * orta)) * (1.0 - saturate(abs(n.z) * 1.4 - 0.4)) * 0.85;           // yerdən sıçrayan palçıq
 	ks = max(ks, Kir * 0.55 * smoothstep(0.55, 0.82, Kuy.Sample(KuySampler, float2(mu.x / 1.1, mu.y / 11.0)).b) * (1.0 - abs(n.z))); // yağışın axıtdığı ləkə
 	c = lerp(c, c * 0.45 + float3(0.050, 0.038, 0.024), ks);
@@ -148,7 +162,7 @@ return c;
 )"), F3,
 			{ { TEXT("P"), DunyaYeri(G) }, { TEXT("D"), G.TObj(TEXT("D"), TEXT("concrete_wall_004_d"), SAMPLERTYPE_Color) }, { TEXT("N"), G.TObj(TEXT("N"), TEXT("concrete_wall_004_n"), SAMPLERTYPE_Normal) }, { TEXT("A"), G.TObj(TEXT("A"), TEXT("concrete_wall_004_a"), SAMPLERTYPE_Masks) },
 					{ TEXT("Kuy"), G.TObj(TEXT("Kuy"), TEXT("kuy"), SAMPLERTYPE_Masks) }, { TEXT("Reng"), G.V(TEXT("Reng"), FLinearColor::White) }, { TEXT("Metr"), G.S(TEXT("Metr"), 3) }, { TEXT("NormK"), G.S(TEXT("NormK"), 1) }, { TEXT("KobudK"), G.S(TEXT("KobudK"), 1) },
-					{ TEXT("MetalK"), G.S(TEXT("MetalK"), 0) }, { TEXT("MetalD"), G.S(TEXT("MetalD"), 0) }, { TEXT("Kir"), G.S(TEXT("Kir"), 0) }, { TEXT("BazaZ"), G.S(TEXT("BazaZ"), 0) }, { TEXT("Yas"), G.Hava(TEXT("Yas")) } },
+					{ TEXT("MetalK"), G.S(TEXT("MetalK"), 0) }, { TEXT("MetalD"), G.S(TEXT("MetalD"), 0) }, { TEXT("Kir"), G.S(TEXT("Kir"), 0) }, { TEXT("BazaZ"), G.S(TEXT("BazaZ"), 0) }, { TEXT("Yas"), G.Hava(TEXT("Yas")) }, { TEXT("Dunya"), G.Hava(TEXT("Dunya")) }, { TEXT("Pv"), NusxeYeri(G) } },
 			{ { TEXT("Rough"), F1 }, { TEXT("Metal"), F1 }, { TEXT("Ao"), F1 }, { TEXT("Nor"), F3 } });
 	G.M->bTangentSpaceNormal = false;
 	G.Q(K, TEXT("return"), MP_BaseColor);
@@ -231,6 +245,136 @@ return c;
 	G.Q(K, TEXT("Nor"), MP_Normal);
 	G.M->SetUsageByFlag(MATUSAGE_Nanite, true);
 	G.M->PhysMaterial = FizMat(EMat::Torpaq);
+	G.Bitir();
+}
+
+/// Qarabağ torpağı. Uzaqda peykdən çəkilmiş rəng, yaxında ot, meşə döşəməsi, torpaq, çınqıl və qaya; aradakı keçid hamardır.
+/// Təpə rəngi: r çılpaq torpaq, g çınqıl, b yolun oxuna məsafə / 8 m, a meşə. İkinci uv: x əkin, y su
+void MDunya() {
+	FQraf G(TEXT("M_Dunya"));
+	auto *Uv0 = G.E<UMaterialExpressionTextureCoordinate>();
+	auto *Uv1 = G.E<UMaterialExpressionTextureCoordinate>();
+	Uv1->CoordinateIndex = 1;
+	auto *K = G.Kod(TEXT(R"(
+struct FZ { static float3 T(float3 c, float3 t, float d) { return lerp(dot(c, float3(0.30, 0.59, 0.11)).xxx, c, d) * t; } };
+float2 p = P.xy / 100.0;
+float uz = length(Parameters.WorldPosition_CamRelative) / 100.0;
+float yx = 1.0 - smoothstep(25.0, 380.0, uz);
+float3 s = Peyk.Sample(PeykSampler, U).rgb;
+float iri = Kuy.Sample(KuySampler, p / 41.0).r, orta = Kuy.Sample(KuySampler, p / 7.3).g, xir = Kuy.Sample(KuySampler, p / 1.9).b, dag = Kuy.Sample(KuySampler, p / 230.0).g;
+float3 n = normalize(Parameters.TangentToWorld[2]);
+float mese = Parameters.VertexColor.a, ekin = W.x, suu = W.y;
+// uzaq görünüş: peyk rəngi, üstündə təbii ləkələr
+float3 uzaq = s * lerp(0.80, 1.20, iri * 0.55 + dag * 0.45) * lerp(0.90, 1.10, orta);
+float mg = smoothstep(0.25, 0.7, mese + (orta - 0.5) * 0.3);
+float tac = Kuy.Sample(KuySampler, p / 27.0 + 0.13).b;
+uzaq = lerp(uzaq, uzaq * float3(0.80, 0.98, 0.66) * lerp(0.45, 1.25, tac * 0.6 + orta * 0.4), mg);
+float3 c = uzaq;
+float2 t = 0;
+float kob = 0.92;
+float dik = smoothstep(0.82, 0.66, n.z + (orta - 0.5) * 0.16 + (xir - 0.5) * 0.08);
+[branch] if (yx > 0.003) {
+	float ince = Kuy.Sample(KuySampler, p / 0.53).r;
+	float yan = V.b * 8.0 + (iri - 0.5) * 0.4;
+	float baza = saturate((V.r + (orta - 0.5) * 0.9 + (xir - 0.5) * 0.35 - 0.5) * 2.2 + 0.5) * step(0.02, V.r);
+	float yol = saturate((V.g + (orta - 0.5) * 0.6 + (xir - 0.5) * 0.4 - 0.5) * 2.6 + 0.5) * step(0.02, V.g);
+	float acq = smoothstep(0.60, 0.74, orta * 0.6 + iri * 0.4);
+	float g_to = max(max(baza, yol), max(acq * 0.7 * (1.0 - mese), ekin * (0.45 + 0.35 * xir)));
+	float g_me = saturate(smoothstep(0.38, 0.62, iri + (xir - 0.5) * 0.22) * 0.6 + mg);
+	float2 u1 = p / 2.6, u2 = float2(p.y, -p.x) / 4.3;
+	float3 c4 = FZ::T(lerp(D4.Sample(D4Sampler, u1).rgb, D4.Sample(D4Sampler, u2).rgb, 0.45), float3(0.30, 0.37, 0.18), 0.80);
+	float3 c1 = FZ::T(lerp(D1.Sample(D1Sampler, u1).rgb, D1.Sample(D1Sampler, u2).rgb, 0.45), float3(0.46, 0.45, 0.33), 0.70);
+	float3 c2 = FZ::T(lerp(D2.Sample(D2Sampler, u1 * 1.1).rgb, D2.Sample(D2Sampler, u2).rgb, 0.40), float3(0.50, 0.46, 0.38), 0.45);
+	float3 c3 = FZ::T(lerp(D3.Sample(D3Sampler, u1 * 1.15).rgb, D3.Sample(D3Sampler, u2 * 1.1).rgb, 0.40), float3(0.62, 0.62, 0.57), 0.26);
+	float l4 = dot(c4, 0.33), l1 = dot(c1, 0.33), l2 = dot(c2, 0.33), l3 = dot(c3, 0.33), q = (ince - 0.5) * 0.55;
+	float k1 = saturate((g_me + (l1 - l4) * 1.6 + q - 0.5) * 2.2 + 0.5), k2 = saturate((g_to + (l2 - l1) * 1.6 + q - 0.5) * 2.2 + 0.5), k3 = saturate((yol + (l3 - l2) * 1.6 + q - 0.5) * 2.2 + 0.5);
+	float3 y = lerp(lerp(lerp(c4, c1, k1), c2, k2), c3, k3);
+	float2 n4 = UnpackNormalMap(N4.Sample(N4Sampler, u1)).xy, n1 = UnpackNormalMap(N1.Sample(N1Sampler, u1)).xy, n2 = UnpackNormalMap(N2.Sample(N2Sampler, u1 * 1.1)).xy, n3 = UnpackNormalMap(N3.Sample(N3Sampler, u1 * 1.15)).xy;
+	t = lerp(lerp(lerp(n4, n1, k1), n2, k2), n3, k3) * yx;
+	float iz = exp(-pow((yan - 0.85) / 0.24, 2.0)) * max(yol, baza) * step(V.b, 0.97) * smoothstep(0.25, 0.55, orta * 0.5 + iri * 0.5);
+	float yas = 1.0 - k2;
+	y = lerp(y, y * float3(1.10, 1.02, 0.74), yas * smoothstep(0.40, 0.70, iri * 0.6 + orta * 0.4));
+	y *= lerp(0.80, 1.14, iri) * lerp(0.88, 1.10, xir) * (1.0 - iz * 0.28);
+	// yaxın rəng peyk rənginə uyğunlaşır: eyni yer uzaqdan və yaxından eyni görünür
+	float3 h = s / max(dot(s, 0.3333), 0.02);
+	y = lerp(y, dot(y, 0.3333) * h, 0.55 * (1.0 - k3)) * lerp(1.0, clamp(dot(s, 0.3333) / 0.095, 0.65, 1.7), 0.7);
+	float zo = sin(dot(p, normalize(float2(0.8, 0.6) * (dag > 0.5 ? 1.0 : -1.0) + float2(0.0, step(0.5, dag)))) * 8.4) * 0.5 + 0.5; // şum zolaqları
+	y *= 1.0 - ekin * 0.16 * zo * smoothstep(90.0, 20.0, uz);
+	float h1 = saturate(Yas * 1.25);
+	kob = lerp(lerp(0.94, 0.66, k3 * 0.3), 0.45, h1 * (0.3 + 0.5 * k2));
+	y *= lerp(1.0, 0.66, h1 * 0.6);
+	c = lerp(uzaq, y, yx);
+}
+float3 Nn = normalize(n + float3(t, 0));
+[branch] if (dik > 0.01) {
+	float2 w = pow(abs(n.xy), 3.0); w /= w.x + w.y + 1e-4;
+	float3 q = P / 620.0;
+	float3 dx = ddx(q), dy = ddy(q);
+	float3 r = w.x * D5.SampleGrad(D5Sampler, float2(q.y, -q.z), float2(dx.y, -dx.z), float2(dy.y, -dy.z)).rgb + w.y * D5.SampleGrad(D5Sampler, float2(q.x, -q.z) + 0.37, float2(dx.x, -dx.z), float2(dy.x, -dy.z)).rgb;
+	float3 tx = UnpackNormalMap(N5.SampleGrad(N5Sampler, float2(q.y, -q.z), float2(dx.y, -dx.z), float2(dy.y, -dy.z))).xyz, ty = UnpackNormalMap(N5.SampleGrad(N5Sampler, float2(q.x, -q.z) + 0.37, float2(dx.x, -dx.z), float2(dy.x, -dy.z))).xyz;
+	float3 dn = w.x * float3(0, tx.x, -tx.y) + w.y * float3(ty.x, 0, -ty.y);
+	float lay = Kuy.Sample(KuySampler, float2((p.x + p.y) / 60.0, P.z / 620.0)).r;
+	r *= 0.80 * lerp(0.68, 1.22, lay) * lerp(0.85, 1.1, iri) * lerp(1.0, clamp(dot(s, 0.3333) / 0.11, 0.6, 1.5), 0.7);
+	r = lerp(r, c, max(0.35 * smoothstep(0.52, 0.75, orta), mg * 0.75));
+	c = lerp(c, r, dik);
+	kob = lerp(kob, 0.86 - 0.3 * Yas, dik);
+	Nn = normalize(lerp(Nn, normalize(n + dn * 1.5 * (1.0 - smoothstep(300.0, 2500.0, uz))), dik));
+}
+float ss = smoothstep(0.55, 0.9, suu);
+c = lerp(c, lerp(c * 0.55, c * 0.35 + float3(0.008, 0.014, 0.014), smoothstep(100.0, 900.0, uz)), ss);
+kob = lerp(kob, lerp(0.45, 0.12, smoothstep(100.0, 900.0, uz)), ss);
+Rough = kob;
+Nor = lerp(Nn, n, ss * smoothstep(100.0, 900.0, uz));
+return c * Parlaq;
+)"), F3,
+			{ { TEXT("P"), DunyaYeri(G) }, { TEXT("U"), Uv0 }, { TEXT("W"), Uv1 }, { TEXT("V"), G.E<UMaterialExpressionVertexColor>() }, { TEXT("Peyk"), G.TObj(TEXT("Peyk"), TEXT("qarabag_reng"), SAMPLERTYPE_Color) },
+					{ TEXT("D1"), G.TObj(TEXT("D1"), TEXT("leaves_forest_ground_d"), SAMPLERTYPE_Color) }, { TEXT("D2"), G.TObj(TEXT("D2"), TEXT("dirt_floor_d"), SAMPLERTYPE_Color) }, { TEXT("D3"), G.TObj(TEXT("D3"), TEXT("gravel_road_d"), SAMPLERTYPE_Color) }, { TEXT("D4"), G.TObj(TEXT("D4"), TEXT("grass_path_2_d"), SAMPLERTYPE_Color) },
+					{ TEXT("N1"), G.TObj(TEXT("N1"), TEXT("leaves_forest_ground_n"), SAMPLERTYPE_Normal) }, { TEXT("N2"), G.TObj(TEXT("N2"), TEXT("dirt_floor_n"), SAMPLERTYPE_Normal) }, { TEXT("N3"), G.TObj(TEXT("N3"), TEXT("gravel_road_n"), SAMPLERTYPE_Normal) }, { TEXT("N4"), G.TObj(TEXT("N4"), TEXT("grass_path_2_n"), SAMPLERTYPE_Normal) },
+					{ TEXT("D5"), G.TObj(TEXT("D5"), TEXT("marble_cliff_05_d"), SAMPLERTYPE_Color) }, { TEXT("N5"), G.TObj(TEXT("N5"), TEXT("marble_cliff_05_n"), SAMPLERTYPE_Normal) }, { TEXT("Kuy"), G.TObj(TEXT("Kuy"), TEXT("kuy"), SAMPLERTYPE_Masks) }, { TEXT("Yas"), G.Hava(TEXT("Yas")) }, { TEXT("Parlaq"), G.S(TEXT("Parlaq"), 1) } },
+			{ { TEXT("Rough"), F1 }, { TEXT("Nor"), F3 } });
+	G.M->bTangentSpaceNormal = false;
+	G.Q(K, TEXT("return"), MP_BaseColor);
+	G.Q(K, TEXT("Rough"), MP_Roughness);
+	G.Q(K, TEXT("Nor"), MP_Normal);
+	G.M->PhysMaterial = FizMat(EMat::Torpaq);
+	G.Bitir();
+}
+/// Asfalt lenti: çatlar, yamaqlar, solğun cizgilər, ovulmuş kənar. uv0: eninə -1..1, uzununa m; uv1: növ, yarım en
+void MYol() {
+	FQraf G(TEXT("M_Yol"));
+	G.M->BlendMode = BLEND_Masked;
+	auto *Uv0 = G.E<UMaterialExpressionTextureCoordinate>();
+	auto *Uv1 = G.E<UMaterialExpressionTextureCoordinate>();
+	Uv1->CoordinateIndex = 1;
+	auto *K = G.Kod(TEXT(R"(
+float2 p = P.xy / 100.0;
+float uz = length(Parameters.WorldPosition_CamRelative) / 100.0;
+float iri = Kuy.Sample(KuySampler, p / 23.0).r, orta = Kuy.Sample(KuySampler, p / 4.1).g, xir = Kuy.Sample(KuySampler, p / 0.9).b;
+float en = W.y, x = U.x * en, kn = en - abs(x);
+float3 d = D.Sample(DSampler, p / 2.1).rgb;
+float3 c = lerp(float3(0.060, 0.059, 0.057), float3(0.115, 0.112, 0.105), iri * 0.6 + orta * 0.4) * lerp(0.75, 1.25, d.g * 1.6);
+float cat = smoothstep(0.035, 0.0, abs(Kuy.Sample(KuySampler, p / 6.7 + 0.31).b - 0.5)) * smoothstep(0.45, 0.62, iri);
+c *= 1.0 - 0.55 * cat;
+c = lerp(c, float3(0.035, 0.034, 0.033), smoothstep(0.66, 0.69, Kuy.Sample(KuySampler, p / 11.0 + 0.7).r) * 0.7);           // yamaq
+float iz = exp(-pow((abs(abs(x) - en * 0.5) - 0.75) / 0.30, 2.0));
+c *= 1.0 - 0.16 * iz;
+c = lerp(c, float3(0.20, 0.165, 0.12), smoothstep(0.9, 0.0, kn + (orta - 0.5) * 0.9) * 0.75);                                  // kənarda toz
+float sol = smoothstep(0.30, 0.62, xir * 0.5 + orta * 0.5);
+float cz = (1.0 - smoothstep(0.05, 0.08, abs(x))) * (W.x < 0.5 ? 1.0 : step(frac(U.y / 9.0), 0.38)) + (W.x < 0.5 ? 1.0 - smoothstep(0.05, 0.08, abs(kn - 0.45)) : 0.0);
+c = lerp(c, float3(0.50, 0.49, 0.46), saturate(cz) * sol * 0.75 * (en > 2.9 ? 1.0 : 0.0));
+if (W.x > 4.0) { c = float3(0.26, 0.25, 0.23) * lerp(0.7, 1.15, orta); kn = 1.0; }                                            // körpünün betonu
+Mask = W.x > 4.0 ? 1.0 : smoothstep(0.0, 0.12, kn - 0.30 * xir * xir);
+Rough = lerp(0.88, 0.22, saturate(Yas * 1.2) * (0.5 + 0.5 * orta));
+Nor = normalize(float3(UnpackNormalMap(N.Sample(NSampler, p / 2.1)).xy * 0.6, 1.0));
+return c * lerp(1.0, 0.6, Yas);
+)"), F3,
+			{ { TEXT("P"), DunyaYeri(G) }, { TEXT("U"), Uv0 }, { TEXT("W"), Uv1 }, { TEXT("D"), G.TObj(TEXT("D"), TEXT("concrete_floor_02_d"), SAMPLERTYPE_Color) }, { TEXT("N"), G.TObj(TEXT("N"), TEXT("concrete_floor_02_n"), SAMPLERTYPE_Normal) }, { TEXT("Kuy"), G.TObj(TEXT("Kuy"), TEXT("kuy"), SAMPLERTYPE_Masks) }, { TEXT("Yas"), G.Hava(TEXT("Yas")) } },
+			{ { TEXT("Rough"), F1 }, { TEXT("Mask"), F1 }, { TEXT("Nor"), F3 } });
+	G.Q(K, TEXT("return"), MP_BaseColor);
+	G.Q(K, TEXT("Rough"), MP_Roughness);
+	G.Q(K, TEXT("Mask"), MP_OpacityMask);
+	G.Q(K, TEXT("Nor"), MP_Normal);
+	G.M->PhysMaterial = FizMat(EMat::Beton);
 	G.Bitir();
 }
 
@@ -375,6 +519,78 @@ return lerp(r, Alt.rgb, w);
 	G.Q(N, TEXT("return"), MP_Normal);
 	G.M->SetUsageByFlag(MATUSAGE_Nanite, true);
 	G.M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true); // gilizlər
+	G.Bitir();
+}
+
+/// Döyüş texnikası: kamuflyaj ləkələri, toz, yanıq izi. Çarx və tırtıl bəndləri ikinci/üçüncü uv-dəki məlumatla təpə şeyderində hərəkət edir.
+/// Nüsxə məlumatı: 0 yanıq payı, 1 getdiyi yol (m), 2 ləkə rəngi (0 bizim, 1 düşmən)
+void MZireh() {
+	FQraf G(TEXT("M_Zireh"));
+	auto Nm = [&G](const TCHAR *Ad, int32 No) {
+		auto *X = G.E<UMaterialExpressionScalarParameter>();
+		X->ParameterName = Ad;
+		X->bUseCustomPrimitiveData = true;
+		X->PrimitiveDataIndex = uint8(No);
+		return X;
+	};
+	auto *Uv1 = G.E<UMaterialExpressionTextureCoordinate>();
+	auto *Uv2 = G.E<UMaterialExpressionTextureCoordinate>();
+	Uv1->CoordinateIndex = 1, Uv2->CoordinateIndex = 2;
+	auto *Nl = G.E<UMaterialExpressionTransform>();
+	Nl->Input.Expression = G.E<UMaterialExpressionVertexNormalWS>();
+	Nl->TransformSourceType = TRANSFORMSOURCE_World;
+	Nl->TransformType = TRANSFORM_Local;
+	auto *K = G.Kod(TEXT(R"(
+struct FU { static float4 Uc(Texture2D T, SamplerState S, float3 q, float3 a) { return T.Sample(S, q.yz) * a.x + T.Sample(S, q.xz) * a.y + T.Sample(S, q.xy) * a.z; } };
+float3 p = L / 100.0, n0 = normalize(On), a = pow(abs(n0), 4.0); a /= a.x + a.y + a.z;
+float3 k1 = FU::Uc(Kuy, KuySampler, p * 0.17 + 0.13, a).rgb, k2 = FU::Uc(Kuy, KuySampler, p * 1.1, a).rgb, k3 = FU::Uc(Kuy, KuySampler, p * 5.3 + 0.4, a).rgb;
+float3 m2 = lerp(Reng2.rgb, Reng2.rgb * float3(0.62, 0.66, 0.60), Dus), m3 = lerp(Reng3.rgb, float3(0.085, 0.060, 0.036), Dus);
+float l = k1.r + (k2.g - 0.5) * 0.14, q = k1.b + (k2.r - 0.5) * 0.14;
+float3 c = Reng.rgb;
+c = lerp(c, m2, smoothstep(0.535, 0.550, l) * Kamu);
+c = lerp(c, m3, smoothstep(0.575, 0.590, q) * Kamu);
+c *= (0.80 + 0.40 * k2.b) * (0.92 + 0.16 * k3.g);
+float cz = smoothstep(0.66, 0.80, k3.r * 0.55 + k2.b * 0.45) * 0.55 * Asinma;
+c = lerp(c, float3(0.16, 0.15, 0.14), cz);
+float ust = saturate(Parameters.TangentToWorld[2].z);
+float tz = Toz * saturate(smoothstep(0.30, 0.72, k2.g * 0.5 + k1.g * 0.5) * (0.35 + 0.5 * ust) + smoothstep(1.1, 0.25, p.z) * 0.75 * smoothstep(0.25, 0.6, k2.r));
+c = lerp(c, float3(0.245, 0.200, 0.140) * (0.85 + 0.3 * k3.b), tz);
+float yn = saturate(Yan * (0.55 + 0.9 * k2.r));
+c = lerp(c, lerp(float3(0.012, 0.011, 0.010), float3(0.11, 0.045, 0.020), smoothstep(0.52, 0.72, k2.g) * 0.7), yn);
+Metal = lerp(MetalD, 0.0, max(tz, yn));
+Rough = clamp(lerp(lerp(Kobud + (k3.b - 0.5) * 0.2, 0.94, tz), 0.92, yn) - Yas * 0.25, 0.05, 1.0);
+float3 g = float3(k3.g - 0.5, k3.b - 0.5, k3.r - 0.5); g -= n0 * dot(g, n0);
+Meyl = g * 0.10;
+return c * lerp(1.0, 0.72, Yas);
+)"), F3,
+			{ { TEXT("L"), G.E<UMaterialExpressionLocalPosition>() }, { TEXT("On"), Nl }, { TEXT("Kuy"), G.TObj(TEXT("Kuy"), TEXT("kuy"), SAMPLERTYPE_Masks) }, { TEXT("Reng"), G.V(TEXT("Reng"), FLinearColor(.095f, .105f, .055f)) }, { TEXT("Reng2"), G.V(TEXT("Reng2"), FLinearColor(.24f, .20f, .12f)) }, { TEXT("Reng3"), G.V(TEXT("Reng3"), FLinearColor(.030f, .034f, .024f)) },
+					{ TEXT("Kamu"), G.S(TEXT("Kamu"), 1) }, { TEXT("MetalD"), G.S(TEXT("MetalD"), 0) }, { TEXT("Kobud"), G.S(TEXT("Kobud"), .7f) }, { TEXT("Asinma"), G.S(TEXT("Asinma"), 1) }, { TEXT("Toz"), G.S(TEXT("Toz"), .8f) }, { TEXT("Yan"), Nm(TEXT("Yan"), 0) }, { TEXT("Dus"), Nm(TEXT("Dus"), 2) }, { TEXT("Yas"), G.Hava(TEXT("Yas")) } },
+			{ { TEXT("Metal"), F1 }, { TEXT("Rough"), F1 }, { TEXT("Meyl"), F3 } });
+	auto *Mw = G.E<UMaterialExpressionTransform>();
+	Mw->Input.Expression = K;
+	Mw->Input.OutputIndex = 3;
+	Mw->TransformSourceType = TRANSFORMSOURCE_Local;
+	Mw->TransformType = TRANSFORM_World;
+	auto *N = G.Kod(TEXT("return normalize(normalize(Parameters.TangentToWorld[2]) + G);"), F3, { { TEXT("G"), Mw } });
+	auto *H = G.Kod(TEXT(R"(
+if (B.x > 1.5) return float3(-A.x, 0.0, -A.y) * frac(Yol / B.y) * B.y * 100.0;
+if (B.x > 0.5) {
+	float s, c; sincos(Yol * B.y, s, c);
+	float2 d = L.xz - A * 100.0;
+	return float3(d.x * c + d.y * s - d.x, 0.0, d.y * c - d.x * s - d.y);
+}
+return float3(0.0, 0.0, 0.0);
+)"), F3, { { TEXT("L"), G.E<UMaterialExpressionLocalPosition>() }, { TEXT("A"), Uv1 }, { TEXT("B"), Uv2 }, { TEXT("Yol"), Nm(TEXT("Yol"), 1) } });
+	auto *Hw = G.E<UMaterialExpressionTransform>();
+	Hw->Input.Expression = H;
+	Hw->TransformSourceType = TRANSFORMSOURCE_Local;
+	Hw->TransformType = TRANSFORM_World;
+	G.M->bTangentSpaceNormal = false;
+	G.Q(K, TEXT("return"), MP_BaseColor);
+	G.Q(K, TEXT("Metal"), MP_Metallic);
+	G.Q(K, TEXT("Rough"), MP_Roughness);
+	G.Q(N, TEXT("return"), MP_Normal);
+	G.Q(Hw, TEXT(""), MP_WorldPositionOffset);
 	G.Bitir();
 }
 
@@ -765,11 +981,18 @@ void Materiallar() {
 		X.ParameterName = TEXT("Yas");
 		X.DefaultValue = 0;
 		C->ScalarParameters.Add(X);
+		FCollectionScalarParameter Dy; // 1: açıq dünya, evlərin dibi sıfır hündürlükdə deyil
+		Dy.ParameterName = TEXT("Dunya");
+		Dy.DefaultValue = 0;
+		C->ScalarParameters.Add(Dy);
 		C->PostEditChange();
 		Yazici::Saxla(C);
 	}
 	MUc();
 	MZemin();
+	MDunya();
+	MZireh();
+	MYol();
 	MModel(TEXT("M_Esya"), true, false, false);
 	MModel(TEXT("M_Esger"), false, true, false);
 	MModel(TEXT("M_Deri"), false, true, true);
@@ -823,6 +1046,8 @@ void Materiallar() {
 	Uc(TEXT("dam_q"), TEXT("worn_corrugated_iron"), 2.6f, FLinearColor(1.05f, .36f, .25f), EMat::Polad, .25f, 1, 0);
 	Uc(TEXT("kules"), TEXT("hessian_230"), .9f, FLinearColor(1.5f, 1.15f, .55f), EMat::Qum, 0, 1.6f, .3f);
 	FNus(TEXT("zemin2"), TEXT("M_Zemin"), EMat::Torpaq).S(TEXT("Xr"), 1).S(TEXT("Islaq"), .25f);
+	FNus(TEXT("qarabag_yer"), TEXT("M_Dunya"), EMat::Torpaq);
+	FNus(TEXT("qarabag_yol"), TEXT("M_Yol"), EMat::Beton);
 	FNus(TEXT("dag"), TEXT("M_Dag"), EMat::Torpaq);
 	FNus(TEXT("dag_p"), TEXT("M_Dag"), EMat::Torpaq).V(TEXT("Mese1"), FLinearColor(.055f, .030f, .012f)).V(TEXT("Mese2"), FLinearColor(.090f, .058f, .016f)).V(TEXT("Cemen"), FLinearColor(.085f, .072f, .034f));
 	// Şuşa: payız yarpağı, dağ cığırı, əhəngdaşı qaya
@@ -874,6 +1099,7 @@ void Materiallar() {
 	Yarpaq2(TEXT("kolb_p"), TEXT("kolb"), 2, 4, FLinearColor(.90f, .55f, .20f), FLinearColor(.62f, .60f, .30f), true);
 	// iri yarpaqlı ağaclar: yay və payız
 	Yarpaq2(TEXT("yarpaq_y"), TEXT("kol0_d"), 12, 12, FLinearColor(.46f, .78f, .26f), FLinearColor(.82f, .98f, .38f), false);
+	Yarpaq2(TEXT("yarpaq_q"), TEXT("kol0_d"), 12, 12, FLinearColor(.34f, .47f, .17f), FLinearColor(.66f, .62f, .24f), false); // Qarabağ: payızın əvvəli
 	Yarpaq2(TEXT("yarpaq_p"), TEXT("kol0_d"), 12, 12, FLinearColor(1.55f, .62f, .16f), FLinearColor(1.35f, 1.12f, .30f), false);
 
 	// silah səthləri (cpp/src/silah_model.cpp cədvəli)
@@ -894,6 +1120,26 @@ void Materiallar() {
 	struct FFx { const TCHAR *Ad; float Yaxin, Yanir; };
 	for (const FFx &X : { FFx{ TEXT("partlayis"), 150, 0 }, { TEXT("torpaq"), 150, 0 }, { TEXT("bulud"), 90, 0 }, { TEXT("yanma"), 90, 1 } })
 		FNus(FString(TEXT("fx_")) + X.Ad, TEXT("M_Fx"), EMat::Suse).T(TEXT("Ta"), FString(TEXT("fx_")) + X.Ad + TEXT("_a")).T(TEXT("Tb"), FString(TEXT("fx_")) + X.Ad + TEXT("_b")).S(TEXT("Yaxin"), X.Yaxin).S(TEXT("Yanir"), X.Yanir);
+	auto Tx = [](const TCHAR *Ad, const FLinearColor &R, float Kamu, float Kobud, float Metal = 0, float Toz = .8f, float Asinma = 1, bool bIki = false) {
+		FNus X(FString(TEXT("tx_")) + Ad, TEXT("M_Zireh"), EMat::Polad);
+		X.I->BasePropertyOverrides.bOverride_TwoSided = bIki;
+		X.I->BasePropertyOverrides.TwoSided = bIki;
+		X.V(TEXT("Reng"), R).S(TEXT("Kamu"), Kamu).S(TEXT("Kobud"), Kobud).S(TEXT("MetalD"), Metal).S(TEXT("Toz"), Toz).S(TEXT("Asinma"), Asinma);
+	};
+	Tx(TEXT("zireh"), FLinearColor(.095f, .105f, .055f), 1, .72f);
+	Tx(TEXT("hava_boya"), FLinearColor(.105f, .125f, .075f), 1, .62f, 0, .15f, .3f);
+	Tx(TEXT("hava_alt"), FLinearColor(.28f, .36f, .42f), 0, .60f, 0, .1f, .2f);
+	Tx(TEXT("pua"), FLinearColor(.50f, .52f, .54f), 0, .50f, 0, .05f, .1f);
+	Tx(TEXT("metal"), FLinearColor(.040f, .040f, .042f), 0, .48f, .6f, .6f);
+	Tx(TEXT("teker"), FLinearColor(.022f, .022f, .023f), 0, .90f, 0, 1.1f, 0);
+	Tx(TEXT("suse"), FLinearColor(.012f, .018f, .022f), 0, .06f, .1f, .25f, 0);
+	Tx(TEXT("fara"), FLinearColor(.62f, .62f, .58f), 0, .15f, .1f, .5f, 0);
+	Tx(TEXT("perv"), FLinearColor(.035f, .036f, .038f), 0, .55f, 0, .1f, .2f);
+	Tx(TEXT("bomba"), FLinearColor(.085f, .105f, .062f), 0, .55f, 0, .2f, .5f);
+	Tx(TEXT("brezent"), FLinearColor(.13f, .14f, .09f), 0, .9f);
+	Tx(TEXT("qirmizi_u"), FLinearColor(.35f, .03f, .02f), 0, .5f);
+	Tx(TEXT("ip"), FLinearColor(.25f, .25f, .22f), 0, .8f, 0, 0, 0);
+	Tx(TEXT("parca"), FLinearColor(.16f, .19f, .11f), 0, .85f, 0, 0, 0, true);
 	FNus(TEXT("suse"), TEXT("M_Suse"), EMat::Suse);
 	FNus(TEXT("S_suse"), TEXT("M_Suse"), EMat::Suse).S(TEXT("Sef"), .10f).S(TEXT("Kobud"), .08f);
 

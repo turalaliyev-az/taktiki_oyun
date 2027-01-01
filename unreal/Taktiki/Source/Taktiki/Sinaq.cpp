@@ -26,6 +26,7 @@
 #include "Dron.h"
 #include "Effekt.h"
 #include "Menyu.h"
+#include "Planlama.h"
 #include "Muhit.h"
 #include "Partlayis.h"
 #include "NavigationPath.h"
@@ -73,6 +74,13 @@ void ASinaq::Bitir() {
 void ASinaq::Tick(float Dt) {
 	Super::Tick(Dt);
 	if (Nov == TEXT("axin")) return Axin(Dt);
+	if (Nov == TEXT("dunya")) return Dunya(Dt);
+	if (Nov == TEXT("meydan")) return Meydan(Dt);
+	if (Nov == TEXT("planla")) return PlanOtagi();
+	if (Nov == TEXT("hesab")) {
+		if (!bHesab) bHesab = true, Hesab();
+		return;
+	}
 	if (Nov != TEXT("menyu") && !G->Oyuncu()) return; // müştəridə oyunçu bir az sonra gəlir
 	if (GetWorld()->IsPaused() && G->Hal == ATaktikiOyun::GEDIR) return; // başlanğıc hazırlığı
 	T += Dt;
@@ -155,17 +163,19 @@ void ASinaq::Axin(float Dt) {
 		UE_LOG(LogTaktiki, Display, TEXT("AXIN %s, %s: %s"), G->S ? G->S->Ad : TEXT("menyu"), M, b ? TEXT("düzgün") : TEXT("SƏHV"));
 	};
 	auto Kecdi = [&] { Ad++; Son = Sm; };
-	auto Klik = [&](const FString &M) { // düymənin üstünə gəl, bas, burax
-		const TSharedPtr<SWidget> W = Tap(M);
-		if (!W) return Bax(*(M + TEXT(" düyməsi tapılır")), false);
-		const FGeometry &Gm = W->GetTickSpaceGeometry();
-		const FVector2f P = Gm.LocalToAbsolute(Gm.GetLocalSize() / 2);
+	auto KlikP = [&](const FString &M, const FVector2f &P) {
 		const TSet<FKey> Yox;
 		const TSet<FKey> Var = { EKeys::LeftMouseButton };
 		A.ProcessMouseMoveEvent(FPointerEvent(0, FSlateApplication::CursorPointerIndex, P, P - FVector2f(3, 3), Yox, EKeys::Invalid, 0, FModifierKeysState()), true);
 		A.ProcessMouseButtonDownEvent(nullptr, FPointerEvent(0, FSlateApplication::CursorPointerIndex, P, P, Var, EKeys::LeftMouseButton, 0, FModifierKeysState()));
 		A.ProcessMouseButtonUpEvent(FPointerEvent(0, FSlateApplication::CursorPointerIndex, P, P, Yox, EKeys::LeftMouseButton, 0, FModifierKeysState()));
 		UE_LOG(LogTaktiki, Display, TEXT("AXIN klik: %s (%.0f, %.0f)"), *M, P.X, P.Y);
+	};
+	auto Klik = [&](const FString &M) { // düymənin üstünə gəl, bas, burax
+		const TSharedPtr<SWidget> W = Tap(M);
+		if (!W) return Bax(*(M + TEXT(" düyməsi tapılır")), false);
+		const FGeometry &Gm = W->GetTickSpaceGeometry();
+		KlikP(M, Gm.LocalToAbsolute(Gm.GetLocalSize() / 2));
 	};
 	auto Duyme = [&](const FKey &Q, bool b) {
 		const FKeyEvent E(Q, FModifierKeysState(), 0, false, 0, 0);
@@ -180,7 +190,7 @@ void ASinaq::Axin(float Dt) {
 	}
 	switch (Ad) {
 		case 0: // əsas menyu
-			if (Gi->Sehife() == EMenyu::ANA && K > 2.5) Sekil(FString::Printf(TEXT("axin_%d_menyu"), Em)), Klik(TEXT("Əməliyyatlar")), Kecdi();
+			if (Gi->Sehife() == EMenyu::ANA && K > 2.5) Sekil(FString::Printf(TEXT("axin_%d_menyu"), Em)), Klik(TEXT("Hazır əməliyyatlar")), Kecdi();
 			break;
 		case 1:
 			if (K > .6) Bax(TEXT("əməliyyat siyahısı"), Gi->Sehife() == EMenyu::SECIM), Klik(H[Em].Ad), Kecdi();
@@ -275,7 +285,56 @@ void ASinaq::Axin(float Dt) {
 			else if (K < .1) Sekil(TEXT("axin_otaq2"));
 			break;
 		case 25:
-			if (!G->S && Gi->Sehife() == EMenyu::ANA) Bax(TEXT("otaqdan menyuya qayıtdı"), true), Ad = 100, Son = Sm;
+			if (!G->S && Gi->Sehife() == EMenyu::ANA) Bax(TEXT("otaqdan menyuya qayıtdı"), true), Ad = 30, Son = Sm;
+			break;
+		case 30: // Qarabağ: xəritə, planlama, döyüş, plana qayıdış
+			if (K > 2) Klik(TEXT("Qarabağ: planla və döyüş")), Kecdi();
+			break;
+		case 31:
+			if (K > 2 && Gi->Sehife() == EMenyu::PLAN && Planlama::Emr(TEXT("hal")) == TEXT("0")) {
+				FString X, Y;
+				Planlama::Emr(TEXT("nişan 3")).Split(TEXT(" "), &X, &Y);
+				KlikP(TEXT("xəritədə Zəngilan"), FVector2f(FCString::Atof(*X), FCString::Atof(*Y)));
+				Kecdi();
+			}
+			break;
+		case 32:
+			if (K > .6) Sekil(TEXT("axin_qarabag")), Klik(TEXT("Planlamaya keç")), Kecdi();
+			break;
+		case 33:
+			if (Planlama::Emr(TEXT("hazır?")) == TEXT("1")) Bax(TEXT("planlama otağı"), Gi->Emr.No == 3), Sekil(TEXT("axin_plan")), Kecdi();
+			break;
+		case 34:
+			if (K > .8) Klik(TEXT("Döyüşə başla")), Kecdi();
+			break;
+		case 35:
+			if (G->S && O && !GetWorld()->IsPaused() && G->Vaxt > 1.5) {
+				Bax(TEXT("döyüşdə səhifə ekrandan getdi"), Gi->Sehife() == EMenyu::YOX && G->SNo == Ssenariler::QARABAG);
+				Sekil(TEXT("axin_doyus"));
+				Bas0 = O->GetActorLocation();
+				Duyme(EKeys::W, true);
+				Kecdi();
+			}
+			break;
+		case 36:
+			if (K > 1.2) {
+				Duyme(EKeys::W, false);
+				Bax(TEXT("Qarabağda W ilə yerimə"), O && FVector::Dist2D(Bas0, O->GetActorLocation()) > 80);
+				Duyme(EKeys::Escape, true), Duyme(EKeys::Escape, false);
+				Kecdi();
+			}
+			break;
+		case 37:
+			if (K > .7) Klik(TEXT("Planı dəyiş")), Kecdi();
+			break;
+		case 38:
+			if (K > 2 && Planlama::Emr(TEXT("hazır?")) == TEXT("1")) Bax(TEXT("plana qayıtdı, plan qalıb"), Gi->Emr.No == 3 && Gi->Emr.Biz.Num() > 1), Klik(TEXT("Xəritəyə qayıt")), Kecdi();
+			break;
+		case 39:
+			if (K > 2 && Gi->Sehife() == EMenyu::PLAN && Planlama::Emr(TEXT("hal")) == TEXT("0")) Klik(TEXT("Əsas menyu")), Kecdi();
+			break;
+		case 40:
+			if (K > 1 && !G->S && Gi->Sehife() == EMenyu::ANA) Bax(TEXT("planlamadan menyuya qayıtdı"), true), Ad = 100, Son = Sm;
 			break;
 		default:
 			if (Ad > 0 && K > 1) {
@@ -1302,7 +1361,7 @@ void ASinaq::Doyus(float Dt) {
 			}
 		const auto &St = GetWorld()->GetSubsystem<UGulleSistemi>()->Stat;
 		UE_LOG(LogTaktiki, Display, TEXT("döyüş %3.0f s: yer (%.0f, %.0f) qan %.2f mərhələ %d hədəfə %.0f m düşmən %d [növbə %d şübhə %d döyüş %d yerdə %d] dost %d atış %d dəyən %d dalğa %d maşın %d"), T, O->GetActorLocation().X / 100, O->GetActorLocation().Y / 100, O->Beden.Qan, G->Merhele, Uzaq, G->Dusmen, Hl[0], Hl[1], Hl[2], Hl[3], Ds, St.Atis, St.Deyen, G->Dalga, G->Masinlar.Num());
-		if (G->Dusmen && G->Dusmen <= 3) { // kim qalıb, haradadır
+		if (G->Dusmen && G->Dusmen <= 5) { // kim qalıb, haradadır
 			FString L;
 			for (ACanli *K : ACanli::Hami(GetWorld()))
 				if (const AEsger *E = Cast<AEsger>(K); E && E->Teref != O->Teref && E->Doyuscu()) L += FString::Printf(TEXT("  (%.0f, %.0f, h %.1f) hal %d sabit %d görür %d sürət %.1f"), E->Ayaq().X / METR, E->Ayaq().Y / METR, E->Ayaq().Z / METR, int32(E->Hal()), E->Sabitdir(), E->Gorur(), E->GetVelocity().Size2D() / METR);

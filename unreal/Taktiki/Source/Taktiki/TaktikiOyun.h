@@ -104,6 +104,11 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<AEsyaEl> Sened;
 	UPROPERTY(Replicated) TArray<TObjectPtr<AAnbar>> Anbarlar;
 	UPROPERTY(Replicated) TObjectPtr<ABayraq> Direk;
+	UPROPERTY() TObjectPtr<class AQosun> Qosun;             ///< Qarabağ döyüşünün rəhbəri
+	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> PlanRt; ///< döyüş sahəsinin yuxarıdan görünüşü
+	bool bGozle = false;                                    ///< torpaq yüklənir
+	const FSsenari *SGoz = nullptr;                          ///< torpaq hazır olanda başlayan əməliyyat
+	void QarabagBasla();
 	AStansiya *Stansiya() const { return St.Get(); }
 
 	// kəşfiyyat: dronun gördüyü düşmənlər bir müddət xəritədə və ekranda qalır
@@ -149,7 +154,8 @@ private:
 	UPROPERTY() TObjectPtr<class ACameraActor> MenyuKam;
 	TWeakObjectPtr<AStansiya> St;
 	int32 Nomre = 0, SonDus = 0;
-	double TakviyeT = -1, XalT = 0;
+	double TakviyeT = -1, XalT = 0, TutT = 0;
+	void PlanCek();
 	TWeakObjectPtr<ACanli> TopcuKim;
 	void TopcuYenile(double Dt);
 	int32 IsiqSay = 3; ///< düşmənin qalan işıq raketləri
@@ -159,6 +165,8 @@ private:
 	void Qur();
 	void MenyuQur();
 	AEsger *DusmenQoy(const FDusmenT &D, bool bHucum = false, const FVector &Hucum = FVector::ZeroVector);
+	double SonDalgaV = 0;   ///< son dalğanın çağırıldığı vaxt
+	bool bCekildi = false; ///< "düşmən geri çəkildi" xəbəri verilib
 	void DalgaCagir();
 	void HedefYenile(double Dt);
 	void Bitir(bool b, const FString &Niye = FString());
@@ -192,6 +200,10 @@ private:
 	void Yazisma(const ATaktikiOyun *G);  ///< söhbət və kimin danışdığı
 	void Canlanma(const ATaktikiOyun *G); ///< həlak olanda gözləmə
 	void DronEkrani(const AOyuncu *O);
+	void TexnikaEkrani(const AOyuncu *O, const class ATexnika *T); ///< içində oturduğu maşın: nişangah, sursat, zədə
+	void HavaEkrani(const AOyuncu *O, const class AHava *M);       ///< desant helikopterində
+	void DestekEkrani(const ATaktikiOyun *G, const AOyuncu *O);    ///< çağırıla bilən topçu və aviasiya
+	void Cevre(double X, double Y, double R, double En, const FLinearColor &C, int32 N = 40); ///< pikseldə
 	void Xerite(const ATaktikiOyun *G, const AOyuncu *O);
 	void Dunyada(const FVector &P, const FLinearColor &C, const FString &Ad, double Olcu = 8); ///< dünyadakı nöqtənin romb nişanı və məsafəsi
 };

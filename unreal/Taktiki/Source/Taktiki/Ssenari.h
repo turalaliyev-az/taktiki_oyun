@@ -11,6 +11,7 @@ enum class EHedef : uint8 {
 	MUDAFIE,  ///< dalğaları dəf et
 	CIX,      ///< çıxış nöqtəsinə çat
 	BAYRAQ,   ///< bayrağı dirəyə qaldır
+	TUT,      ///< yeri ələ keçir və saxla (Qarabağ)
 };
 /// Vəzifənin bir bəndi. Yerlər Godot koordinatındadır (x sağ, z cənub; metr)
 struct FHedefT {
@@ -69,6 +70,8 @@ TAKTIKI_API const TArray<FSsenari> &Hami();
 /// Komanda döyüşünün meydanları. Bas: birinci komanda, Merkez: ikinci komanda. Ümumi nömrə 100-dən başlayır
 TAKTIKI_API const TArray<FSsenari> &Meydanlar();
 TAKTIKI_API const FSsenari *Nomre(int32 No); ///< 0-dan əməliyyat, 100-dən meydan
+inline constexpr int32 QARABAG = 50; ///< Qarabağ əməliyyatı: ssenarini Emeliyyat::Ssenari qurur
+inline const FSsenari *Umumi = nullptr;
 inline bool Meydandir(int32 No) { return No >= 100; }
 /// Körpüdən keçən yolun oxu (şərqdən qərbə). Xəritə və karvan eyni xətti işlədir
 TAKTIKI_API const TArray<FVector2D> &KorpuYolu();

@@ -21,6 +21,7 @@ double SusaQirag(double X) { return 44 + 7 * FMath::Sin((X + 20) / 31) + 3.5 * F
 FVector PlanYeri(const FString &X) {
 	if (X == TEXT("Susa")) return FVector(0, -6, 400);
 	if (X == TEXT("Kend")) return FVector(-12, 4, 250);
+	if (X == TEXT("Qarabag")) return FVector(0, 0, 1240);
 	if (X == TEXT("Korpu")) return FVector(-70, 50, 380);
 	return FVector(0, -32, 250);
 }
@@ -174,6 +175,7 @@ const TArray<FSsenari> &Meydanlar() {
 	return L;
 }
 const FSsenari *Nomre(int32 No) {
+	if (No == QARABAG) return Umumi;
 	const TArray<FSsenari> &L = Meydandir(No) ? Meydanlar() : Hami();
 	return L.IsValidIndex(No % 100) ? &L[No % 100] : nullptr;
 }
