@@ -509,9 +509,10 @@ void ABolme::UcusIsi(double Dt) {
 				H->TopAt(NisanP, O);
 				M.Say--, At1 = bH ? .11 : .06;
 			} else if (Sc == 1 && bBas) { // raketlər burnun baxdığı yerə gedir, nişana bir az düzəlir
-				const FVector On = H->LuleYonu(), Yn = (NisanP - H->GetActorLocation()).GetSafeNormal();
-				const double Uz = NisanM > 0 ? FMath::Min(NisanM, 2500.0) : 1500;
-				H->RaketAt((FMath::VInterpNormalRotationTo(On, Yn, 1, bH ? 14 : 5) + FVector(0, 0, .000018 * Uz)).GetSafeNormal(), O);
+				const FVector On = H->LuleYonu(), Hp = H->GetActorLocation();
+				FVector Yn = (NisanP - Hp).GetSafeNormal();
+				Balistika::Tusla("S-8", Hp / METR, (NisanM > 2600 || NisanM < 0 ? Hp + Yn * 260000 : NisanP) / METR, H->V, FVector::ZeroVector, Yn);
+				H->RaketAt(FMath::VInterpNormalRotationTo(On, Yn, 1, bH ? 14 : 5).GetSafeNormal(), O);
 				M.Say--, At1 = .12;
 			} else if (Sc == 2 && bIlk) {
 				if (bH) {

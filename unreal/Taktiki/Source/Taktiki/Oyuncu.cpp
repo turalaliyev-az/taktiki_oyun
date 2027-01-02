@@ -21,6 +21,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Gulle.h"
+#include "Hava.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Muhit.h"
 #include "Net/UnrealNetwork.h"
@@ -213,6 +214,7 @@ void AOyuncu::KlientSursat_Implementation() {
 void AOyuncu::KlientDeydi_Implementation(bool bOldu, float Uzq) {
 	DeyT = GetWorld()->GetTimeSeconds();
 	bOldurdu = bOldu;
+	bZirehe = Uzq < 0;
 	if (Server()) return;
 	auto &St = GetWorld()->GetSubsystem<UGulleSistemi>()->Stat;
 	St.Deyen++;
@@ -588,10 +590,10 @@ void AOyuncu::LazerXetti(FVector &A, FVector &Yon) const {
 	if (!bYerli) return Super::LazerXetti(A, Yon);
 	const FTransform S = SilahYeri();
 	A = S.TransformPosition(UeP(LazerYeri() + V(0, 0, -.045)));
-	const FVector Ox = S.TransformVectorNoScale(FVector(0, -1, 0)).GetSafeNormal(), Ns = Istiqamet();
+	const FVector Ox = S.TransformVectorNoScale(FVector(0, -1, 0)).GetSafeNormal(), Ns = NisanXetti();
 	// silah kənara dönübsə (qaçış, daraq) şüa da lülənin ardınca gedir
 	const double K = FVector::DotProduct(Ox, Ns) > .985 && DolU < 0 && DeyVaxt <= 0 ? 1 : 0;
-	const FVector Hd = (Kam->GetComponentLocation() + Ns * (nisan_k > .8 ? 10000 : 4000) - A).GetSafeNormal();
+	const FVector Hd = (Kam->GetComponentLocation() + Ns * (Nq.M > 0 ? FMath::Clamp(Nq.M, 3.0, 400.0) : 100.0) * METR - A).GetSafeNormal(); // ləkə xaçın göstərdiyi yerə düşür
 	Yon = K > 0 ? Hd : Ox;
 }
 
@@ -782,19 +784,110 @@ void AOyuncu::XeriteIsi() {
 	}
 }
 // ---------- atış ----------
-FVector AOyuncu::Istiqamet() const {
-	Vector2 f = tepme + sirg;
-	const double kp = .45; // geri təpmənin kameraya düşən payı
-	f = f * (1 - kp);
-	if (nisan_k < .5) f += V2(-.004, .002);
-	return Kam->GetComponentQuat().RotateVector(UeOn(Basis::from_euler(V(f.y + sifir_b, f.x, 0)) * V_ON)).GetSafeNormal();
+/// Ekrandakı xaçın (optikada: kameranın ortası), kollimator nöqtəsinin və ya arpacığın göstərdiyi istiqamət.
+/// Güllə məhz bu xətlə gedir: ekranda görünməyən heç bir kənaraçıxma yoxdur
+FVector AOyuncu::NisanXetti() const {
+	if (Optikada()) return Kam->GetForwardVector();
+	Vector2 f = (tepme + sirg) * .55; // geri təpmənin kameraya düşməyən payı
+	if (nisan_k > .5 && Silah.Optik == EOptik::Mexaniki) f = f * (std::abs(Silah.agiz.z) / (Silah.goz + std::abs(Silah.agiz.z))); // göz arpacığın ucunu görür
+	return Kam->GetComponentQuat().RotateVector(UeOn(Basis::from_euler(V(f.y, f.x, 0)) * V_ON)).GetSafeNormal();
+}
+/// Güllənin başlanğıcı (m) və lülənin istiqaməti
+void AOyuncu::AtesXetti(FVector &A, FVector &Yon, FNisYer &N) const {
+	const FVector Kp = Kam->GetComponentLocation() / METR, Y = NisanXetti();
+	const bool bNis = nisan_k > .8;
+	N = NisanYeri(Kp * METR, Y);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AtesXetti), true, this);
+	if (Minik) Q.AddIgnoredActor(Minik);
+	auto Bagli = [&](const FVector &X, const FVector &Z) {
+		FHitResult H;
+		return GetWorld()->LineTraceSingleByChannel(H, X * METR, Z * METR, KANAL_GULLE, Q);
+	};
+	// nişanda güllə göz xəttindən çıxır: xaçın gördüyünü qabaqdakı daş və ya divarın kənarı tutmasın
+	A = bNis ? Kp + Y * .6 : Agiz() / METR;
+	const FVector Ht = N.M > 0 ? N.T : Kp + Y * 300;
+	const double M = FVector::Dist(Ht, Kp);
+	if (bNis ? Bagli(Kp, A) : Bagli(Kp, A) || (M > 4 && Bagli(A, A + (Ht - A).GetSafeNormal() * 3))) A = Kp + Y * .1;
+	if (NisRejim == N_EL && bNis) { // əl ilə: sıfırlanan məsafə, külək və yamac atıcının öz işidir
+		const FQuat Kq = Kam->GetComponentQuat();
+		Yon = FQuat(Kq.GetRightVector(), -sifir_b).RotateVector(Y);
+		if (const FVector Al = Kp - Kq.GetUpVector() * Silah.nh + Yon * .6; M < 4 || !Bagli(Al, Al + Yon * 3)) A = Al;
+		return;
+	}
+	Yon = (Ht - A).GetSafeNormal();
+	if (M < 6 || N.M < 0) return;
+	Balistika::Tusla(Silah.Patron, A, Ht, GetVelocity() / METR, NisRejim == N_TAM ? N.V : FVector::ZeroVector, Yon, &N.Tu);
+}
+bool AOyuncu::QabaqYeri(FVector &P) const {
+	if (NisRejim != N_MESAFE || !Optikada() || Nq.M < 15 || Silah.Mermi != EMermi::Gulle) return false;
+	const AActor *X = Nq.Kim.Get();
+	const ACanli *C = Cast<ACanli>(X);
+	const ATexnika *Tx = Cast<ATexnika>(X);
+	const FVector Vh = C ? C->GetVelocity() / METR : Tx ? Tx->SuretV() : FVector::ZeroVector;
+	if (Vh.Size() < .5) return false;
+	const FVector Mk = C ? C->Merkez() : Tx->Merkez();
+	FVector Yon;
+	double Tu = 0;
+	if (!Balistika::Tusla(Silah.Patron, Kam->GetComponentLocation() / METR, Mk / METR, GetVelocity() / METR, Vh, Yon, &Tu)) return false;
+	P = Mk + Vh * Tu * METR;
+	return true;
+}
+AOyuncu::FNisYer AOyuncu::NisanYeri(const FVector &A, const FVector &Y) const {
+	FNisYer N;
+	const UWorld *W = GetWorld();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(NisanYeri), true, this);
+	Q.bReturnPhysicalMaterial = true;
+	if (Minik) Q.AddIgnoredActor(Minik);
+	constexpr double UZAQ = 3000;
+	double Uz = -1;
+	FVector P = A;
+	for (int32 I = 0; I < 8; I++) { // şüşənin arxasına baxır
+		FHitResult H;
+		if (!W->LineTraceSingleByChannel(H, P, A + Y * UZAQ * METR, KANAL_GULLE, Q)) break;
+		if (const UPhysicalMaterial *M = H.PhysMaterial.Get(); M && int32(M->SurfaceType) == int32(EMat::Suse) + 1) {
+			P = H.ImpactPoint + Y * 2;
+			continue;
+		}
+		Uz = FVector::Dist(A, H.ImpactPoint) / METR;
+		N.Kim = H.GetActor();
+		break;
+	}
+	// toqquşma torundan kənarda yer hündürlük xəritəsindən oxunur
+	if (const ADunya *D = ADunya::Al(this); D && (Uz < 0 || !D->Toqqusur(A / METR + Y * Uz)))
+		if (FVector C; D->YereSua(A, Y, UZAQ, C))
+			if (const double Uy = FVector::Dist(A, C) / METR; Uz < 0 || Uy < Uz - 3) Uz = Uy, N.Kim = nullptr;
+	auto Suret = [](const AActor *X) { const auto *T = Cast<ATexnika>(X); const auto *H = Cast<AHava>(X); return T ? T->SuretV() : H ? H->V : Cast<ACanli>(X) ? X->GetVelocity() / METR : FVector::ZeroVector; };
+	if (const AActor *X = N.Kim.Get(); !Cast<ACanli>(X) && !Cast<ATexnika>(X) && !Cast<AHava>(X)) { // xaç hədəfin yanındadır (qabağına nişan alır): məsafə hədəfinki
+		double En = 1e9;
+		auto Bax_ = [&](const AActor *K, const FVector &Mk, double R) {
+			const FVector V = Mk - A;
+			const double L = FVector::DotProduct(V, Y) / METR;
+			if (L < 15 || L > (Uz < 0 ? UZAQ : Uz + R)) return;
+			const double Kn = (V - Y * L * METR).Size() / METR;
+			if (Kn > R + Suret(K).Size() * L / 600 || Kn / L >= En) return;
+			FHitResult H;
+			if (W->LineTraceSingleByChannel(H, A, Mk, KANAL_GULLE, Q) && H.GetActor() != K) return;
+			En = Kn / L;
+			N.M = L;
+			N.Kim = K;
+		};
+		for (const ACanli *K : Hami(W))
+			if (K != this && K->Sagdir() && K->Teref != Teref && !K->bIcerde) Bax_(K, K->Merkez(), 1.1);
+		for (const ATexnika *K : ATexnika::Hami(W))
+			if (K->Sagdir() && K != Minik) Bax_(K, K->Merkez() + FVector(0, 0, 60), 3.5);
+		if (N.M > 0) {
+			N.T = A / METR + Y * N.M;
+			return N;
+		}
+	}
+	if (Uz < 0) return N;
+	N.M = Uz;
+	N.T = A / METR + Y * Uz;
+	N.V = Suret(N.Kim.Get());
+	return N;
 }
 
-double AOyuncu::NisanXetasi(const FVector &P) const {
-	const Vector2 f = (tepme + sirg) * .55;
-	const FVector Y = Kam->GetComponentQuat().RotateVector(UeOn(Basis::from_euler(V(f.y, f.x, 0)) * V_ON)).GetSafeNormal();
-	return FMath::Acos(FMath::Clamp(FVector::DotProduct(Y, (P - Kam->GetComponentLocation()).GetSafeNormal()), -1.0, 1.0));
-}
+double AOyuncu::NisanXetasi(const FVector &P) const { return FMath::Acos(FMath::Clamp(FVector::DotProduct(NisanXetti(), (P - Kam->GetComponentLocation()).GetSafeNormal()), -1.0, 1.0)); }
 void AOyuncu::AtisCehdi(bool bIlk) {
 	if (DolU >= 0 && Silah.Tek() && bIlk) { // tək-tək doldurma atəşlə kəsilir
 		bTekSon = true;
@@ -834,19 +927,16 @@ void AOyuncu::AtisCehdi(bool bIlk) {
 		GilzAt();
 	}
 	const FTransform St = SilahYeri();
-	const FVector Kp = Kam->GetComponentLocation() / METR;
 	const FQuat Kq = Kam->GetComponentQuat();
-	FVector Yon = Istiqamet();
 	const FVector Ag = Agiz() / METR;
-	FVector A = Kp - Kq.GetUpVector() * Silah.nh + Yon * .6;
-	if (nisan_k < .8) { // beldən atəş: lülə 40 m-də nişan xətti ilə kəsişir
-		A = Ag;
-		Yon = (Kp + Yon * 40 - A).GetSafeNormal();
-	}
-	const double Sg = Silah.moa * .000291 / 3;
+	FVector A, Yon;
+	FNisYer Ny;
+	AtesXetti(A, Yon, Ny);
+	AtNis = Ny.T + Ny.V * Ny.Tu;
+	bAtNis = Ny.M > 0 && (UGulleSistemi::bSinaq || salvo == 1);
+	// silahın öz dəqiqliyi; beldən atəşdə dayaq zəifdir
+	const double Sg = Silah.moa * .000291 / 3 + (nisan_k > .8 ? 0 : .0022 * (1 + .12 * Her.Hiz));
 	Yon = (Yon + Kq.GetRightVector() * randfn(0, Sg) + Kq.GetUpVector() * randfn(0, Sg)).GetSafeNormal();
-	FHitResult H;
-	if (GetWorld()->LineTraceSingleByChannel(H, Kp * METR, A * METR, KANAL_BAXIS)) A = Kp + Yon * .1;
 	UGulleSistemi *Gs = GetWorld()->GetSubsystem<UGulleSistemi>();
 	const bool bSusQ = SusQ();
 	Govde.atis();
@@ -860,13 +950,13 @@ void AOyuncu::AtisCehdi(bool bIlk) {
 			sars = 1.2;
 		}
 	} else {
-		const FVector Vg = Yon * Balistika::Patron(Silah.Patron).V0 * randfn(1, .004) + GetVelocity() / METR;
+		const FVector Vg = Yon * Balistika::Patron(Silah.Patron).V0 * randfn(1, Silah.Optikali() ? .002 : .004) + GetVelocity() / METR;
 		const bool bIz = W().Daraq % 5 == 0;
-		Gs->At(A, Vg, Silah.Patron, this, bIz);
+		Gs->At(A, Vg, Silah.Patron, this, bIz, false, bAtNis ? &AtNis : nullptr);
 		if (Server()) ATaktikiOyun::AtisYay(this, SilahNo, bSusQ, A, Vg, bIz);
 		else ServerAtis(uint8(SilahNo), bSusQ, A, Vg, bIz);
 	}
-	if (AEffekt *F = AEffekt::Al(this); F && !bSusQ) F->AgizAlovu(Ag, St.TransformVectorNoScale(FVector(0, -1, 0)), true);
+	if (AEffekt *F = AEffekt::Al(this); F && !bSusQ && !Optikada()) F->AgizAlovu(Ag, St.TransformVectorNoScale(FVector(0, -1, 0)), true);
 	if (bSusQ) Ses::Ui(this, *(FString(Silah.Ses) + TEXT("_o")), -13, Silah.SesTz * Ixtiyari(1.35, 1.45)), Ses::Ui(this, TEXT("surgu"), -20, 1.3);
 	else Ses::Ates(this, A * METR, true, Silah.Ses, Silah.SesTz, Silah.SesDb);
 	if (Server())
@@ -1134,17 +1224,13 @@ void AOyuncu::Tick(float Dtf) {
 	}
 	if (const int32 Cr = Indi(EKeys::MouseScrollUp) - Indi(EKeys::MouseScrollDown)) { // nişanda nişangahın məsafəsi, yoxsa silah
 		if (nisan_k > .5) {
-			Sifirla(W().Sifir + Cr * 50);
-			Ses::Ui(this, TEXT("klik"), -18, 1.4);
+			if (NisRejim == N_EL) Sifirla(W().Sifir + Cr * 50), Ses::Ui(this, TEXT("klik"), -18, 1.4);
 		} else {
 			Deyis((Sl + 1) % Slot.Num());
 		}
 	}
 	if (bOlcu) { // lazer məsafəölçən
-		FHitResult H;
-		FCollisionQueryParams Q(NAME_None, false, this);
-		const FVector A = Kam->GetComponentLocation();
-		OlcuM = GetWorld()->LineTraceSingleByChannel(H, A, A + Kam->GetForwardVector() * 300000, KANAL_GULLE, Q) ? H.Distance / METR : 0;
+		OlcuM = FMath::Max(NisanYeri(Kam->GetComponentLocation(), NisanXetti()).M, 0.0);
 	} else {
 		OlcuM = -1;
 	}
@@ -1212,7 +1298,7 @@ void AOyuncu::OzBedenIsi() {
 		OzAnim = Cast<UEsgerAnim>(OzBeden->GetAnimInstance());
 		if (!OzAnim) return;
 	}
-	const bool bGor = Sagdir() && Durus < 2 && hund > .75 && Her.Hal == EHer::Yer && !Dronda() && meyl < -.25;
+	const bool bGor = Sagdir() && Durus < 2 && hund > .75 && Her.Hal == EHer::Yer && !Dronda() && !Optikada() && DurbinK < .3 && meyl < -.25;
 	if (OzBeden->IsVisible() != bGor) OzBeden->SetVisibility(bGor);
 	if (!bGor) return;
 	OzAnim->Poza = Anim->Poza;
@@ -1259,7 +1345,7 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 		nefes_t = maxf(nefes_t - dt * 1.5, 0);
 		nefes_borc = maxf(nefes_borc - dt * .25, 0);
 	}
-	const double amp = S3(.0036, .0021, .00065) * (1 + Yorgun * 3.2 + Basqi * 1.6 + Her.Cald * 1.5 + nefes_borc) * nef * (2.6 - Beden.Gucu() - .6 * Beden.Qol);
+	const double amp = lerpf(S3(.0036, .0021, .00065), Silah.Optikali() ? S3(.0018, .0009, .0003) : S3(.0022, .0012, .0005), nisan_k) * (1 + Yorgun * 3.2 + Basqi * 1.6 + Her.Cald * 1.5 + nefes_borc) * nef * (2.6 - Beden.Gucu() - .6 * Beden.Qol);
 	sirg = V2(Kuy(t * .77, 0) * 1.6, std::sin(t * TAU * (.24 + Yorgun * .35)) * .6 + Kuy(0, t * .77) * 1.2) * amp;
 	const double kp = .45;
 	const Vector2 tit = V2(Kuy(t * 14, 9), Kuy(9, t * 14)) * (Basqi * .02);
@@ -1277,15 +1363,18 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 	float F = float(FMath::RadiansToDegrees(2 * std::atan(std::tan(FMath::DegreesToRadians(BazaFov * .5)) / lerpf(1.0, bOp ? Silah.boyut : 1.22, smoothstep(bOp ? .84 : 0.0, 1.0, nisan_k)))));
 	const bool bDr = Dronda(), bGor = !Optikada() && !bDr && DurbinK < .3;
 	if (DurbinK > .02) F = FMath::Lerp(F, 11.5f, float(smoothstep(0, 1, DurbinK)));
-	if (Qollar->IsVisible() != bGor) {
-		Qollar->SetVisibility(bGor);
-		for (auto &H : SilahHisse) H.Value->SetVisibility(bGor);
-	}
+	const bool bDeyisdi = Qollar->IsVisible() != bGor;
+	if (bDeyisdi) Qollar->SetVisibility(bGor);
+	// nişan alınmış halda silah yenidən qurulanda təzə hissələr də gizlənməlidir, yoxsa gövdə optikanı bağlayır
+	for (auto &H : SilahHisse)
+		if (H.Value->IsVisible() != bGor && (bDeyisdi || !bGor)) H.Value->SetVisibility(bGor);
 	if (AMuhit *M = AMuhit::Al(GetWorld()); M && M->Ekran()) M->Ekran()->SetScalarParameterValue(TEXT("Optika"), bGor || bDr ? 0.f : 1.f);
 	FovQ = FMath::FInterpTo(FovQ, qk * 5.0 + Her.SurM * 4.0, dt, 9);
 	F += float(FovQ * (1 - nisan_k));
 	Kam->SetFieldOfView(F);
 	Kam->SetFirstPersonFieldOfView(F);
+	if (bYerli && ((nisan_k > .5 && !Dronda()) || LzNov)) Nq = NisanYeri(Kam->GetComponentLocation(), NisanXetti());
+	else Nq = FNisYer();
 	ModelYenile(dt, hiz, bQac);
 }
 

@@ -61,7 +61,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 
+	FVector Nis = FVector::ZeroVector; ///< nişan nöqtəsi (m)
+	double NisK = -1;
+
 private:
+	void Yaz(const FVector &Pp, const AActor *Kim) const;
 	UPROPERTY(Replicated) FVector P0 = FVector::ZeroVector; ///< başlanğıc: uçuş hər kompüterdə eyni hesablanır
 	UPROPERTY(Replicated) FVector V0 = FVector::ZeroVector;
 	UPROPERTY(Replicated) uint8 SilahNo = 0;

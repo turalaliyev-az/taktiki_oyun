@@ -433,6 +433,12 @@ ADunya *ADunya::Al(const UObject *W) {
 	return D.IsValid() && D->GetWorld() == U ? D.Get() : U && U->GetMapName().EndsWith(TEXT("Qarabag")) ? [&] { for (TActorIterator<ADunya> I(U); I; ++I) D = *I; return D.Get(); }() : nullptr;
 }
 FVector ADunya::Dn(const FVector2D &Q, double Ust) const { return GV(Q.X - M0.X, FTorpaq::Al().Yer(Q.X, Q.Y, 1.5) - H0 + Ust, Q.Y - M0.Y); }
+bool ADunya::YereSua(const FVector &A, const FVector &Yn, double M, FVector &C) const {
+	FVector X;
+	if (!FTorpaq::Al().Sua(FVector(A.X / METR + M0.X, A.Y / METR + M0.Y, A.Z / METR + H0), Yn, M, X)) return false;
+	C = FVector(X.X - M0.X, X.Y - M0.Y, X.Z - H0) * METR;
+	return true;
+}
 double ADunya::Hund(double X, double Z) const { return FTorpaq::Al().Yer(X + M0.X, Z + M0.Y, 1.5) - H0; }
 static double DasOlcu(UInstancedStaticMeshComponent *C, int32 I) {
 	FTransform T;
@@ -779,6 +785,13 @@ void ADunya::Elave(FHucre &H, int32, UStaticMesh *M, const TArray<FTransform> &T
 	C->SetCastShadow(bKolge);
 	static const bool bAgsiz = FParse::Param(FCommandLine::Get(), TEXT("NavAgacsiz"));
 	C->SetCanEverAffectNavigation(bTq && !(bAgsiz && !M->GetName().StartsWith(TEXT("q_"))));
+	if (M == Ortuk) { // yarpaq örtüyü: düşmənin görüşünü bağlayır, gülləyə və insana mane olmur. Qeydiyyatdan sonra verilən ayar nüsxələrə çatmır
+		C->SetVisibility(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		C->SetCollisionResponseToAllChannels(ECR_Ignore);
+		C->SetCollisionResponseToChannel(KANAL_BAXIS, ECR_Block);
+	}
 	C->WorldPositionOffsetDisableDistance = Uzaq > 0 ? 2500 : 6000;
 	C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
 	if (Uzaq > 0) C->SetCullDistances(int32(Uzaq * METR * .8), int32(Uzaq * METR));
@@ -862,17 +875,13 @@ void ADunya::BitkiYenile(const FVector2D &K) {
 				TArray<FTransform> Ag;
 				for (int32 I = 0; I < BITKI_SAY; I++) {
 					Elave(H, I, BitkiM[I], N.T[I], bTq && (I < KOL0 || I >= DAS0), true, I >= KOL0 && I < DAS0 ? 190 : 0);
-					if (I <= KUKNAR) Ag.Append(N.T[I]);
+					if (I <= KUKNAR) { // örtük çətirin öz yerində və ölçüsündədir: oyunçu yarpaqdan nə görürsə, düşmən də onu görür. (mərkəzin hündürlüyü, radius) sm
+						static const FVector2D Ct[KUKNAR + 1] = { { 770, 380 }, { 665, 310 }, { 455, 210 }, { 430, 165 }, { 300, 165 } };
+						const double Ms = Ct[I].Y / 165; // ortuk_bag: 3 m hündürlükdə 1.65 m radiuslu kürə
+						for (const FTransform &X : N.T[I]) Ag.Add(FTransform(FQuat::Identity, FVector(0, 0, Ct[I].X - 300 * Ms), FVector(Ms)) * X);
+					}
 				}
-				if (bTq && Ag.Num() && Ortuk) { // yarpaq örtüyü düşmənin görüşünü bağlayır, gülləni yox
-					Elave(H, 0, Ortuk, Ag, true, false, 0);
-					UInstancedStaticMeshComponent *G = H.L.Last();
-					G->SetVisibility(false);
-					G->SetCanEverAffectNavigation(false);
-					G->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-					G->SetCollisionResponseToAllChannels(ECR_Ignore);
-					G->SetCollisionResponseToChannel(KANAL_BAXIS, ECR_Block);
-				}
+				if (bTq && Ag.Num() && Ortuk) Elave(H, 0, Ortuk, Ag, true, false, 0);
 			},
 			[&](FHucre &H) { Sil(H); });
 }

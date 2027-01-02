@@ -99,6 +99,8 @@ void ASinaq::Tick(float Dt) {
 	else if (Nov == TEXT("vitrin")) Vitrin();
 	else if (Nov == TEXT("giris")) Giris();
 	else if (Nov == TEXT("cihaz")) Cihazlar(Dt);
+	else if (Nov == TEXT("nisan")) Nisanlar(Dt);
+	else if (Nov == TEXT("derinlik")) Derinlikler(Dt);
 	else if (Nov == TEXT("dronatesi")) DronAtesi();
 	else if (Nov == TEXT("hereket")) Hereketler(Dt);
 	else if (Nov == TEXT("zerbe")) Zerbeler(Dt);
@@ -1296,7 +1298,7 @@ void ASinaq::Doyus(float Dt) {
 		FVector Hr = K->Merkez();
 		if (GetWorld()->LineTraceSingleByChannel(H, O->Goz(), Hr, KANAL_BAXIS) && (Hr = K->Goz(), GetWorld()->LineTraceSingleByChannel(H, O->Goz(), Hr, KANAL_BAXIS))) continue; // gövdə örtülüdür: başa
 		M = X;
-		Nis = Hr + K->GetVelocity() * (X / METR / (bZb ? .2 : 1) / 820); // gedən hədəfin qabağına
+		Nis = Hr + (O->NisRejim == AOyuncu::N_TAM ? FVector::ZeroVector : K->GetVelocity() * (X / METR / (bZb ? .2 : 1) / 820)); // gedən hədəfin qabağına
 	}
 	if (Nis.IsZero() && Vz && Vz->Nov == EHedef::KARVAN)
 		for (const AMasin *X : G->Masinlar) {
@@ -1331,7 +1333,7 @@ void ASinaq::Doyus(float Dt) {
 	}
 	if (!Nis.IsZero()) {
 		const double Ms = FVector::Dist(Nis, O->Goz()) / METR;
-		if (O->Silah.Optikali() && FMath::Abs(O->SifirM() - Ms) > 26) O->Sifirla(FMath::RoundToInt32(Ms / 50) * 50);
+		if (O->NisRejim == AOyuncu::N_EL && O->Silah.Optikali() && FMath::Abs(O->SifirM() - Ms) > 26) O->Sifirla(FMath::RoundToInt32(Ms / 50) * 50);
 		const FRotator R = (Nis - O->Goz()).Rotation();
 		const double Fy = FMath::FindDeltaAngleDegrees(O->GetActorRotation().Yaw, R.Yaw);
 		O->Bax(O->GetActorRotation().Yaw + FMath::Clamp(Fy, -Dt * 160, Dt * 160), FMath::DegreesToRadians(R.Pitch));

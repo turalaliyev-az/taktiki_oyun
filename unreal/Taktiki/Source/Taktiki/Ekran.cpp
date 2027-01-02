@@ -256,8 +256,18 @@ void ATaktikiHud::Silah(const AOyuncu *O) {
 	} else if (G->S->Topcu) Ch += FString::Printf(TEXT("    [N] topçu %d"), G->TopcuSay);
 	Yaz(Ch, W - 292, H - 42, 14, bHv ? Yasil : Boz);
 	if (O->Qoyulan()) Yaz(FString::Printf(TEXT("[B]  partlat: %d yük"), O->Qoyulan()), W - 292, H - (AQosun::Al(this) ? 202 : 180), 16, Kehreba, 0, true);
-	if (O->NisanK() > .5) Yaz(FString::Printf(TEXT("sıfır %d m"), O->SifirM()), W * .5 + 70, H * .5 + 300, 16, Yasil);
-	if (O->Mesafe() >= 0) Yaz(O->Mesafe() > 0 ? FString::Printf(TEXT("%.0f m"), O->Mesafe()) : FString(TEXT("---")), W * .5 + 70, H * .5 + 276, 18, Yasil, 0, true);
+	// nişan hesablayıcısı: məsafə özü ölçülür, güllə xaçın göstərdiyi yerə düşür
+	const double Ms = O->Mesafe() >= 0 ? O->Mesafe() : O->Optikada() && O->NisRejim != AOyuncu::N_EL ? FMath::Max(O->Nq.M, 0.0) : -1;
+	if (Ms >= 0) Yaz(Ms > 0 ? FString::Printf(TEXT("%.0f m"), Ms) : FString(TEXT("---")), W * .5 + 70, H * .5 + 274, 20, Yasil, 0, true);
+	if (O->NisanK() > .5 && O->NisRejim == AOyuncu::N_EL) {
+		const FVector Kl = O->GetActorRotation().UnrotateVector(Balistika::Kulek);
+		Yaz(FString::Printf(TEXT("sıfır %d m"), O->SifirM()), W * .5 + 70, H * .5 + 300, 16, Yasil);
+		Yaz(FString::Printf(TEXT("külək %s %.1f m/s"), Kl.Y > 0 ? TEXT("soldan") : TEXT("sağdan"), FMath::Abs(Kl.Y)), W * .5 + 70, H * .5 + 322, 15, Yasil);
+	}
+	if (FVector P; O->QabaqYeri(P)) { // gedən hədəfin qabağı
+		const FVector E = Canvas->Project(P);
+		Cevre(E.X, E.Y, 7 * K, 2 * K, Kehreba, 16);
+	}
 	(void)X;
 }
 
@@ -319,17 +329,20 @@ void ATaktikiHud::YaraYaz(const AOyuncu *O) {
 
 void ATaktikiHud::Merkez(const ATaktikiOyun *G, const AOyuncu *O) {
 	const double Cx = Canvas->ClipX * .5, Cy = Canvas->ClipY * .5, T = GetWorld()->GetTimeSeconds();
-	auto Nk = [&](double R, const FLinearColor &C) { Qutu(W * .5 - R, H * .5 - R, R * 2, R * 2, C); };
+	// nöqtə silahın həqiqi istiqamətindədir: güllə ora gedir
+	const FVector Ny = PlayerOwner->PlayerCameraManager->GetCameraLocation() + O->NisanXetti() * 10000, Ne = O->Minik ? FVector(Cx, Cy, 0) : Canvas->Project(Ny);
+	auto Nk = [&](double R, const FLinearColor &C) { Qutu(Ne.X / K - R, Ne.Y / K - R, R * 2, R * 2, C); };
 	if (!O->Doldurur()) {
 		if (O->Optikada()) Retikul(Cx, Cy);
 		else if (O->NisanK() > .85 && O->Silah.Optik == EOptik::Kolimator) Nk(3.4, FLinearColor(1, .05f, .03f, .25f)), Nk(1.9, FLinearColor(1, .10f, .05f, 1));
-		else if (O->NisanK() < .2) Nk(1.5, FLinearColor(1, 1, 1, .6f));
+		else if (O->NisanK() < .2 && !O->Minik) Nk(1.5, FLinearColor(1, 1, 1, .6f));
 	}
 	if (T - O->DeyT < .22)
 		for (int32 I = 0; I < 4; I++) {
 			const double Sx = I & 1 ? 1 : -1, Sy = I & 2 ? 1 : -1;
-			Xett(Cx + Sx * 7 * K, Cy + Sy * 7 * K, Cx + Sx * 15 * K, Cy + Sy * 15 * K, 2 * K, O->bOldurdu ? Qirmizi : Ag);
+			Xett(Cx + Sx * 7 * K, Cy + Sy * 7 * K, Cx + Sx * 15 * K, Cy + Sy * 15 * K, 2 * K, O->bOldurdu ? Qirmizi : O->bZirehe ? Kehreba : Ag);
 		}
+	if (T - O->DeyT < .9 && O->bZirehe) Yaz(TEXT("zireh"), W * .5 + 22, H * .5 - 34, 15, Sol(Kehreba, FMath::Min(1.0, (.9 - T + O->DeyT) * 3)), 0, true);
 	// zərbənin gəldiyi tərəf: qövs
 	for (const auto &Z : O->ZerbeYon) {
 		const double A = 1 - (T - Z.Key) / 1.6;

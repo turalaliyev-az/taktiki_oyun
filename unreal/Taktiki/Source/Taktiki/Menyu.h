@@ -22,6 +22,7 @@ public:
 	UPROPERTY() float Ses = .9f;
 	UPROPERTY() int32 Cetinlik = 1; ///< 0 asan, 1 adi, 2 çətin
 	UPROPERTY() bool bKomek = true;
+	UPROPERTY() int32 NisRejim = 0; ///< AOyuncu::ENisRejim
 	UPROPERTY() FString Ad = TEXT("Komandir"); ///< onlayn oyunda görünən ad
 	UPROPERTY() FString SonUnvan;
 	UPROPERTY() bool bMikrofon = true;

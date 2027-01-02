@@ -23,6 +23,7 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 - **Artilleriya.** 120 mm-lik minaatan, D-30, 2S1, 2S3, BM-21 Qrad, TOS-1A və Smerç. Hər mərmi və raket hesablanan yolla uçur, qalibrə görə səs, krater və qəlpə fərqlidir. Sınaq mərmisi və düzəliş, batareya yaylımı, eyni anda düşən atəş, mövqe dəyişmək, düşmən batareyasının cavab atəşi və qərargahın tapşırıqları var. Məsafələr və hazırlıq vaxtı oyun üçün qısaldılıb
 - **Aviasiyada və batareyada döyüş.** Döyüşün içində Tab ilə haubitsa batareyasına, reaktiv yaylım qurğularına, Mi-24-ə, Su-25-ə və ya PUA-ya keçmək olur, dəstə planı özü davam etdirir. Öz atəşimiz barədə xəbərdarlıq və zərbə zonaları göstərilir
 - **Dağılan binalar** (Qarabağ xəritələrində): mərmi divarda deşik açır, damı və mərtəbəni uçurur, ev toz içində xarabalığa çevrilir
+- **Dəqiq atış**: xaç haradadırsa, güllə oradadır. Məsafə, yoxuş, külək və hədəfin hərəkəti hesablanır (ayarlarda hesablayıcını zəiflətmək və ya söndürmək olur), 50-1000 m-də bütün silahlar avtomatik sınaqla yoxlanır
 - Kompas-xəritə: fırlanan dairəvi xəritədə bizimkilər, görünən düşmən, vəzifə və zərbə zonaları
 - Yeddi əməliyyat, dörd xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə, bazaya hücum və Şuşanın azad edilməsi (Vətən müharibəsi, 2020)
 - Gecə görmə cihazı, istilik kamerası, görünən və infraqırmızı lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər

@@ -91,6 +91,7 @@ const FPatron &Patron(FName Kod) {
 	checkf(P, TEXT("Naməlum patron: %s"), *Kod.ToString());
 	return *P;
 }
+bool Patronmu(FName Kod) { return Patronlar().Contains(Kod); }
 double HavaSixligi() { return TezyiqPa / (287.05 * (TemperaturC + 273.15)); }
 double SesSureti() { return 331.3 * FMath::Sqrt(1.0 + TemperaturC / 273.15); }
 double Cd(EEyri E, double Mach) { return E == EEyri::G7 ? Oxu(G7, Mach) : (E == EEyri::G1 ? Oxu(G1, Mach) : Oxu(QELPE, Mach)); }
@@ -137,6 +138,42 @@ double SifirBucagi(FName Kod, double Mesafe, double NisanHund) {
 	TGuardValue<FVector> Sakit(Kulek, FVector::ZeroVector);
 	const TArray<FSetir> C = Cedvel(Kod, { Mesafe });
 	return C.IsEmpty() ? 0.0 : FMath::Atan2(NisanHund - C[0].Dusme, Mesafe);
+}
+bool Tusla(FName Kod, const FVector &A, const FVector &T, const FVector &Vs, const FVector &Vh, FVector &Yon, double *Vaxt) {
+	const FPatron &D = Patron(Kod);
+	const double Bc = D.BC * BC_SI, Dt = D.V0 < 200 ? 1.0 / 120 : 1.0 / 240;
+	double Tu = 0;
+	Yon = (T - A).GetSafeNormal();
+	for (int32 I = 0; I < 16; I++) {
+		const FVector Hd = T + Vh * Tu, Ox = (Hd - A).GetSafeNormal();
+		const double M = FVector::Dist(Hd, A);
+		FVector P = A, V = Yon * D.V0 + Vs, C;
+		double Tv = 0, S0 = 0;
+		bool bCatdi = false;
+		while (Tv < 14) {
+			if (D.MotorA > 0 && Tv >= D.MotorT0 && Tv < D.MotorT1) V += V.GetSafeNormal() * D.MotorA * Dt;
+			const FAddim R = Addim(P, V, Bc, D.Eyri, Dt);
+			const double S1 = FVector::DotProduct(R.P - A, Ox);
+			if (S1 >= M) {
+				const double F = (M - S0) / (S1 - S0);
+				C = FMath::Lerp(P, R.P, F);
+				Tu = Tv + Dt * F;
+				bCatdi = true;
+				break;
+			}
+			if (S1 <= S0 || R.P.Z < FMath::Min(A.Z, Hd.Z) - M) break; // düşür
+			P = R.P, V = R.V, S0 = S1, Tv += Dt;
+		}
+		if (!bCatdi) break;
+		const FVector X = T + Vh * Tu - C;
+		if (Vaxt) *Vaxt = Tu;
+		if (X.SizeSquared() < 1e-4) return true;
+		Yon = (Yon + X / M).GetSafeNormal();
+		if (Yon.Z > .78) break;
+	}
+	const FVector Y2 = (T - A).GetSafeNormal2D(); // çatmır
+	Yon = (Y2 * .77 + FVector(0, 0, .64)).GetSafeNormal();
+	return false;
 }
 double TepmeImpulsu(FName Kod, double Qaz) {
 	const FPatron &D = Patron(Kod);

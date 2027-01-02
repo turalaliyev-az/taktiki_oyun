@@ -46,6 +46,7 @@ public:
 	void QelpeDeydi(double N, double R, double Iri, const FVector &P, ACanli *Kim);
 	double V = 0;         ///< m/s, müsbət: irəli
 	FVector Merkez() const { return GetActorLocation() + GetActorUpVector() * N().Hund * 55; }
+	FVector NisanV = FVector::ZeroVector; ///< sürücünün nişan aldığı hədəfin sürəti (m/s)
 	FVector SuretV() const { return GetActorForwardVector() * V; } ///< m/s
 
 	// süni intellekt

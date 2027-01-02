@@ -16,6 +16,7 @@
 #include "Muhit.h"
 #include "Net/UnrealNetwork.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
+#include "Oyuncu.h"
 #include "Ses.h"
 #include "TaktikiOyun.h"
 #include "Hava.h"
@@ -244,6 +245,7 @@ AMermi *AMermi::At(ACanli *S, const FVector &P, const FVector &Yon, const FSilah
 	M->Sahib = S;
 	M->P0 = P;
 	M->V0 = Yon * Balistika::Patron(Sl.Patron).V0 + S->GetVelocity() / METR;
+	if (const AOyuncu *O = Cast<AOyuncu>(S); O && O->Yerli() && O->bAtNis) M->Nis = O->AtNis, M->NisK = 1e9;
 	M->SilahNo = uint8(Silahlar::No(Sl.Ad));
 	M->Qur();
 	return M;
@@ -259,6 +261,9 @@ void AMermi::ArxaQaz(ACanli *S, const FVector &P, const FVector &Yon) {
 		const double R = D.Size();
 		if (R < 7 && FVector::DotProduct(D.GetSafeNormal(), -Yon) > .84) K->Dalga(70.0 / FMath::Max(R, .8), P, S);
 	}
+}
+void AMermi::Yaz(const FVector &Pp, const AActor *Kim) const {
+	if (NisK >= 0) GetWorld()->GetSubsystem<UGulleSistemi>()->Yaz({ Patron, FVector::Dist(P0, Nis), FMath::Min(NisK, FVector::Dist(Pp, Nis)), Yas, GetNameSafe(Kim), Cast<ACanli>(Kim) != nullptr });
 }
 void AMermi::Tick(float Dtf) {
 	Super::Tick(Dtf);
@@ -299,6 +304,7 @@ void AMermi::Tick(float Dtf) {
 			const bool bR = bRaket;
 			ATexnika *Tx = Cast<ATexnika>(X.GetActor());
 			AHava *Hv = Cast<AHava>(X.GetActor());
+			Yaz(Pp, X.GetActor());
 			if (bR && Tx) Tx->Vur(330, Pp, Y, S, S ? S->Teref : -1);
 			if (Hv) Hv->Vur(bR ? 1.2 : .5, Pp, S);
 			Destroy();
@@ -311,6 +317,7 @@ void AMermi::Tick(float Dtf) {
 			UWorld *W = GetWorld();
 			const FVector Pp(R.P.X, R.P.Y, Dn->Hund(R.P.X, R.P.Y) + .1);
 			const bool bR = bRaket;
+			Yaz(Pp, Dn);
 			Destroy();
 			if (bR) Partlayis::Partlat(W, Pp, .65, .25, 500, S);
 			else Partlayis::Partlat(W, Pp, .055, .16, 320, S);
@@ -320,6 +327,7 @@ void AMermi::Tick(float Dtf) {
 		if (bMotor && Fx)
 			for (; IzM < Yol; IzM += 1.6) Fx->Tustu(R.P - V.GetSafeNormal() * (Yol - IzM + .5), .42, 2.4, .30);
 		if (!bMotor) IzM = Yol;
+		if (NisK >= 0) NisK = FMath::Min(NisK, FMath::PointDistToSegment(Nis, P, R.P));
 		P = R.P;
 		V = R.V;
 	}
@@ -327,6 +335,7 @@ void AMermi::Tick(float Dtf) {
 	Isiq->SetVisibility(D.MotorA > 0 && Yas >= D.MotorT0 && Yas < D.MotorT1);
 	if (!HasAuthority()) return;
 	if (bRaket && Yas > 4.5) { // özünüməhv
+		Yaz(P, nullptr);
 		ACanli *S = Sahib.Get();
 		UWorld *W = GetWorld();
 		const FVector Pp = P;

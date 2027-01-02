@@ -332,6 +332,8 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/bolme.sh <hissələr>` | Bölmələrin, kompas-xəritənin, zərbə xəbərdarlığının və silah dəyişmənin sınağı: 1 piyada, 2 artilleriya, 3 reaktiv, 4 Mi-24, 5 Su-25, 6 PUA, 7 qayıdış, 8 bütün döyüş bir bölmədən (`-Rol=1`-`5`), 9 artilleriyada düzəliş, mərmi kamerası, eyni anda düşmə və yerdəyişmə. `SAKIT=1` şəkilsiz işləyir. Sonda `səhv 0` yazılmalıdır |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. `CELD=1` ilə oyun vaxtı kompüterin gücü çatdığı qədər sürətli gedir. Yekun: `unreal/log/paralel.log` |
 | `unreal/sina.sh planla 100 -Ssenari=qarabag_plan -Yer=0` | Planlama otağı başdan-axıra: xəritə, plan, əsl siçanla sürükləmə, simulyasiya, helikopter desantı, döyüşə keçid. `meydan 200 -Ssenari=qarabag_0 -Bolme=123456789` texnika, aviasiya və desantın şəkilləri, `-Bolme=B` binaların dağılması, `hesab 60 -Ssenari=qarabag_plan` 16 yerin simulyasiya cədvəli. `planla` ilə `-Kesf`: kəşfiyyat əməliyyatının planı |
+| `unreal/sina.sh nisan 400 -Ssenari=qarabag_0 -Silahlar=AWM,SVD -Atis=4` | Nişanın dəqiqliyi: xaç 50-1000 m-dəki hədəfin üstünə qoyulur, atılır, güllənin xaçdan nə qədər kənara düşdüyü cədvəldə yazılır. `-Silahlar=hami` bütün silahlar, `-Suretli` gedən hədəf, `-Ortuk` qabaqda alçaq divar, `-Termal` istilik kamerası, `-NisRejim=2` əl ilə sıfırlama, `-Tank` və `-Pdm` texnikanın topu. Sonda `NİŞAN NƏTİCƏ: YAXŞI` |
+| `unreal/sina.sh derinlik 240 -Ssenari=qarabag_0 -Say=500` | Görünən ilə güllənin yolu eynidirmi: təsadüfi istiqamətlərdə ekranın dərinliyi güllənin dayandığı yerlə tutuşdurulur. `GÖRÜNMƏZ MANEƏ` sətri gülləni boş yerdə saxlayan modelin adını göstərir. Xəritəyə yeni model qoyulanda işlədin (ekran kartı lazımdır) |
 | `unreal/sina.sh sizma 400 -Ssenari=qarabag_kesf_0` | Kəşfiyyat əməliyyatı əvvəldən axıra: nişanlama, qarovulun görməsi və susdurulması, yük, artilleriya, sənədlər, helikopterlə çıxış. Sonda `səhv 0` yazılmalıdır. `SAKIT=1 LOGAD=ad` ekran kartı olmadan və ayrıca log faylı ilə işlədir, `-benchmark -fps=40` sürətləndirir |
 | `unreal/sina.sh sizma 60 -Ssenari=qarabag_kesf_0 -Yerler` | 16 kəndin hamısında qurğuların və müşahidə nöqtəsinin yerləşməsi: yalnız hesab, `görünən qurğu 111` üçünün də göründüyünü bildirir |
 | `unreal/internet.sh <saniyə> <ssenari> <1\|2> [-KanalRele]` | İnternet otağının sınağı: biri kod alır, o biri kodla qoşulur. `-KanalRele` birbaşa yolu bağlayır, `YERLI=29990` Cloudflare olmadan yoxlayır, `PAKET=1` hazır paketi yoxlayır. Cloudflare bir ünvandan qısa müddətdə çox otaq açmağa icazə vermir, ona görə arada 15 dəqiqə gözləyin |
@@ -353,6 +355,12 @@ Hərəkətin qaydaları:
 - **Silahın sabitliyi.** Qaçandan və ya kəskin dönəndən sonra nişan bir az vaxta sakitləşir, pulemyotda avtomatdan gec.
 - **Addım.** Səs, kameranın yellənməsi və görünən ayaqlar eyni andadır. Yerə basan ayaq yerindən tərpənmir.
 - **Əsgərlər.** Səkkiz istiqamətdə aktyor yazısı ilə yeriyir və qaçır, güllə dəyəndə səksənir, hündürdən enəndə dizlərini bükür. Ölən adamın əzələsi dərhal boşalmır: dizlər bükülür, qaçan adam irəli yıxılır, başından vurulan dərhal düşür.
+
+Atəşin qaydaları:
+- **Xaç haradadırsa, güllə oradadır.** Optikada xaç, qırmızı nöqtə, arpacıq və termal görüntü eyni xəttdən hesablanır. Silahın titrəməsi və təpməsi gizli deyil, xaçın özündə görünür.
+- **Hesablayıcı** (Ayarlar, "Nişan hesablayıcısı"). *Tam*: məsafə, yoxuş, külək və hədəfin hərəkəti özü hesablanır, xaçı hədəfin üstünə qoymaq kifayətdir. *Məsafə və külək*: gedən hədəfin qabağına özünüz nişan alırsınız, dairə yerini göstərir. *Əl ilə*: təkərlə sıfırlama, küləyi özünüz nəzərə alırsınız.
+- **Zirehə dəyən güllə** sarı nişan və "zireh" yazısı ilə bildirilir: hədəfə dəyib, amma deşməyib.
+- **Yarpaq** düşmənin görüşünü bağlayır, gülləni saxlamır. Ağacın gövdəsi saxlayır.
 
 Qalan düymələr: sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, 5 durbin, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
 

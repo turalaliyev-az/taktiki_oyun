@@ -32,6 +32,8 @@ public:
 	static inline bool bQeyd = false;
 	bool Bos() const { return D.Triangles().Num() == 0; }
 	int32 Say() const { return D.Triangles().Num(); }
+	/// Gövdənin oxu: hər Ad sm-də mərkəz və radius (W). Olsun: hansı materiallar gövdədir
+	TArray<FVector4> Ox(double Ad, double Hund, TFunctionRef<bool(FName)> Olsun) const;
 
 	struct FSecim {
 		bool bNanite = true, bToqqusma = true;

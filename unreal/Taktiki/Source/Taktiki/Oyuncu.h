@@ -118,8 +118,18 @@ public:
 	/// Gözdən və ya dronun kamerasından baxılan nöqtə
 	bool BaxisYeri(FHitResult &H, double UzaqM, FVector *Yon = nullptr) const;
 	double Yorgun = 0, DeyT = -9, ZerbeT = 0, SariT = 0;
-	bool bOldurdu = false;
+	bool bOldurdu = false, bZirehe = false; ///< axırıncı dəyən güllə: öldürdü; zirehdə qaldı
 	double NisanK() const { return nisan_k; }
+	/// Nişan xəttinin dəydiyi yer. Hədəfin öz məsafəsi götürülür: xaç hədəfin bir az qabağında olanda arxadakı dağ yox
+	struct FNisYer { FVector T = FVector::ZeroVector, V = FVector::ZeroVector; double M = -1, Tu = 0; TWeakObjectPtr<const AActor> Kim; };
+	FNisYer NisanYeri(const FVector &A, const FVector &Y) const; ///< A: sm. T (m), V (m/s), M (m, <0: göy)
+	FNisYer Nq;                                                  ///< nişan alanda xaçın altındakı yer
+	enum ENisRejim { N_TAM, N_MESAFE, N_EL };
+	int32 NisRejim = N_TAM; ///< hesablayıcı: hər şey, hədəfin hərəkətindən başqa hər şey, əl ilə sıfırlama
+	bool QabaqYeri(FVector &P) const;                            ///< N_MESAFE: gedən hədəfin qabağına nişan yeri (sm)
+	FVector AtNis = FVector::ZeroVector;                         ///< axırıncı atışın nişan nöqtəsi (m)
+	bool bAtNis = false;
+	FVector NisanXetti() const;                                  ///< ekrandakı xaçın və ya nöqtənin istiqaməti
 	double NisanXetasi(const FVector &P) const; ///< nişan xətti ilə P nöqtəsi arasındakı bucaq (rad)
 
 	// ---------- hərəkət (Hereket.cpp) ----------
@@ -248,7 +258,7 @@ private:
 	bool Basili(const FKey &K) const;
 	bool Indi(const FKey &K) const;
 	void AtisCehdi(bool bIlk);
-	FVector Istiqamet() const;
+	void AtesXetti(FVector &A, FVector &Yon, FNisYer &N) const;
 	void SilahYenile(double Dt, bool bTut, double Hiz, bool bQac);
 	void ModelYenile(double Dt, double Hiz, bool bQac);
 	void Mexanizm(double Dt);

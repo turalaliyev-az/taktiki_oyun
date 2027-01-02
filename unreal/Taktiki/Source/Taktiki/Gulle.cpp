@@ -29,7 +29,7 @@ bool Cixis(const FHitResult &H, const FVector &P, const FVector &Yon, double Mak
 }
 } // namespace
 
-void UGulleSistemi::At(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, bool bIzli, bool bUzaq) {
+void UGulleSistemi::At(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, bool bIzli, bool bUzaq, const FVector *Nis) {
 	const FPatron &D = Balistika::Patron(Patron);
 	if (Sahib && Sahib->bOyuncu && !bUzaq) Stat.Atis++;
 	FGulle B;
@@ -43,6 +43,7 @@ void UGulleSistemi::At(const FVector &P, const FVector &V, FName Patron, ACanli 
 	B.bIzli = bIzli;
 	B.Sahib = Sahib;
 	B.Teref = Sahib ? Sahib->Teref : -1;
+	if (Nis) B.Nis = *Nis, B.NisK = 1e9;
 	if (D.Say <= 1) {
 		G.Add(B);
 		return;
@@ -52,10 +53,22 @@ void UGulleSistemi::At(const FVector &P, const FVector &V, FName Patron, ACanli 
 		B.V = (Yn + Sg * Qauss(0, D.Yayilma) + Yx * Qauss(0, D.Yayilma)).GetSafeNormal() * V.Size() * Qauss(1, .012);
 		B.bIzli = false;
 		G.Add(B);
+		B.NisK = -1;
 	}
 }
+void UGulleSistemi::Yaz(const FAtisQeyd &X) {
+	if (Qeyd.Num() > 400) Qeyd.RemoveAt(0, 200);
+	Qeyd.Add(X);
+	QeydN++;
+	UE_LOG(LogTaktiki, Display, TEXT("ATIŞ %s: nişan %.0f m, fərq %.2f m, uçuş %.2f s, dəydi: %s"), *X.Ad.ToString(), X.M, X.Ferq, X.T, *X.Dey);
+}
+void UGulleSistemi::Bitdi(const FGulle &B) {
+	double Fq = B.NisK; // yerə bir az tez dəyibsə, fərq yer boyunca yox, nişan xəttinə görə ölçülür
+	if (Fq >= 0 && FVector::DotProduct(B.Nis - B.P, B.V) > 0 && FVector::Dist(B.P, B.Nis) < FVector::Dist(B.Bas, B.Nis) * .08) Fq = FMath::Min(Fq, FMath::PointDistToLine(B.Nis, B.V, B.P));
+	if (B.NisK >= 0) Yaz({ B.Ad, FVector::Dist(B.Bas, B.Nis), Fq, B.Yas, B.Dey.IsEmpty() ? TEXT("heç nə") : B.Dey, B.Dey.StartsWith(TEXT("canlı")) });
+}
 
-void UGulleSistemi::AtMermi(const FVector &P, const FVector &V, FName Pt, ACanli *Sahib, int32 Teref, AActor *Atan, bool bIzli) {
+void UGulleSistemi::AtMermi(const FVector &P, const FVector &V, FName Pt, ACanli *Sahib, int32 Teref, AActor *Atan, bool bIzli, const FVector *Nis) {
 	const FPatron &D = Balistika::Patron(Pt);
 	FGulle B;
 	B.Ad = Pt;
@@ -71,6 +84,7 @@ void UGulleSistemi::AtMermi(const FVector &P, const FVector &V, FName Pt, ACanli
 	B.Tnt = D.Tnt, B.Polad = D.Polad, B.Desme = D.Desme, B.Say = D.Qelpe;
 	B.MotorT0 = D.MotorT0, B.MotorT1 = D.MotorT1, B.MotorA = D.MotorA;
 	B.bMermi = D.Desme > 0;
+	if (Nis) B.Nis = *Nis, B.NisK = 1e9;
 	G.Add(B);
 }
 void UGulleSistemi::Partla(const FGulle &B, const FVector &P) {
@@ -116,7 +130,9 @@ void UGulleSistemi::Tick(float Dt) {
 				if (Fx && (B.IzM += B.V.Size() * H) > 5) B.IzM = 0, Fx->Tustu(B.P - B.V.GetSafeNormal() * 1.2, .55, 2.6, .26);
 			}
 			const Balistika::FAddim R = Balistika::Addim(B.P, B.V, B.BC, B.Eyri, H);
+			const FVector Ev = B.P;
 			bYasa = Ucur(B, R.P, R.V);
+			if (B.NisK >= 0) B.NisK = FMath::Min(B.NisK, FMath::PointDistToSegment(B.Nis, Ev, B.P));
 			if (!bYasa || !Dn || B.bQelpe || FMath::Abs(B.P.X) + FMath::Abs(B.P.Y) < Dn->Doyus * .5) continue;
 			if (const double Hy = Dn->Hund(B.P.X, B.P.Y); B.P.Z < Hy && !Dn->Toqqusur(B.P)) { // toqquşma torundan kənarda yer hündürlüklə yoxlanır
 				bYasa = false;
@@ -145,7 +161,7 @@ void UGulleSistemi::Tick(float Dt) {
 			}
 		if (B.bIzli && bYasa && B.Yas > .03 && Fx) Fx->Izli(Iz++, P0, B.P, Din);
 		if (bYasa && B.bMermi && B.Yas > 30) bYasa = false, Partla(B, B.P);
-		if (!bYasa || (!B.bMermi && (B.Yas > 6 || V < 45)) || B.P.Z < Alt) G.RemoveAtSwap(I);
+		if (!bYasa || (!B.bMermi && (B.Yas > 6 || V < 45)) || B.P.Z < Alt) Bitdi(B), G.RemoveAtSwap(I);
 		else G[I] = MoveTemp(B);
 	}
 	if (Fx) Fx->IzliBitir(Iz);
@@ -175,6 +191,10 @@ bool UGulleSistemi::Ucur(FGulle &B, const FVector &P1, const FVector &V1) {
 		const double V = B.V.Size();
 		if (B.bMermi) UE_LOG(LogTaktiki, Verbose, TEXT("MƏRMİ %s: %.1f m uçdu, dəydi %s / %s, hündürlük %.1f"), *B.Ad.ToString(), FVector::Dist(B.Bas, P), *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent()), P.Z);
 		Qaldi -= FVector::Dist(A, P);
+		if (B.NisK >= 0) {
+			B.NisK = FMath::Min(B.NisK, FMath::PointDistToSegment(B.Nis, A, P));
+			if (B.Dey.IsEmpty()) B.Dey = FString::Printf(TEXT("%s%s / %s, %.0f m"), Cast<ACanli>(H.GetActor()) ? TEXT("canlı ") : TEXT(""), *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent()), FVector::Dist(B.Bas, P));
+		}
 		if (ACanli *C = Cast<ACanli>(H.GetActor())) {
 			if (B.Tnt > 0) { // mərmi bədəndə partlayır
 				Partla(B, P - Yon * .1);
@@ -248,6 +268,7 @@ bool UGulleSistemi::Ucur(FGulle &B, const FVector &P1, const FVector &V1) {
 
 bool UGulleSistemi::Bedene(FGulle &B, ACanli *K, const FHitResult &H, int32 Zona, FVector &Yon) {
 	const FVector P = H.ImpactPoint / METR;
+	if (bSinaq) return false;
 	if (Zona == Zona::YOX) {
 		B.P = P + Yon * .15;
 		return true;
@@ -297,11 +318,17 @@ bool UGulleSistemi::Yara(FGulle &B, ACanli *K, int32 Zona, const FVector &P, con
 	Uz = FMath::Clamp(Uz, .01, .7);
 	const FVector C = P + Yon * Uz, Lc = Lp + Ly * Uz;
 	B.Xaric = nullptr;
+	auto Zirehde = [&] { // atan bilsin: dəydi, amma zireh saxladı
+		if (!bEsl || !K->Sagdir() || !B.Sahib.IsValid() || !B.Sahib->bOyuncu || K->Teref == B.Sahib->Teref) return;
+		if (B.Sahib->IsLocallyControlled()) Stat.Deyen++;
+		B.Sahib->Deydi(K, -1);
+	};
 	// zireh: sinədə ön/arxa 25×30 sm lövhə, başda dəbilqə
 	if (His == EHisse::Sine && FMath::Abs(Ly.Z) > .45 && FMath::Abs(Lp.X) < .13 && FMath::Abs(Lp.Y) < .155) {
 		const double Vz = Maneler::QaliqSuret(B.D, EMat::Zireh, V, .02 / FMath::Abs(Ly.Z));
 		Ses::Cal(this, TEXT("metal"), P * METR, -7, 4);
 		if (Vz < 50) {
+			Zirehde();
 			if (bEsl) K->Zirehe(.5 * M * V * V, B);
 			else K->ZerbeGoster(Yon, .75, 2);
 			if (Fx) Fx->Toz(P, -Yon, EMat::Beton, .6);
@@ -312,6 +339,7 @@ bool UGulleSistemi::Yara(FGulle &B, ACanli *K, int32 Zona, const FVector &P, con
 		const double Vz = Maneler::QaliqSuret(B.D, EMat::Kevlar, V, .009);
 		Ses::Cal(this, TEXT("metal"), P * METR, -5, 4);
 		if (Vz < 50) {
+			Zirehde();
 			if (bEsl) K->Zirehe(.5 * M * V * V * 1.6, B);
 			else K->ZerbeGoster(Yon, .75, 0);
 			return false;

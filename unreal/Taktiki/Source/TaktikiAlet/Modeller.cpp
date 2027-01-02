@@ -100,6 +100,17 @@ void Agac(int32 No) {
 	Q.Yaz(FString::Printf(TEXT("/Game/Model/agac%d"), No), Ozu, S);
 }
 
+/// Toqquşma forması: əyri gövdə boyunca kapsullar. L: mərkəz və radius
+void GovdeForma(UBodySetup *B, const TArray<FVector4> &L) {
+	for (int32 I = 0; I + 1 < L.Num(); I++) {
+		const FVector P0(L[I]), P1(L[I + 1]);
+		FKSphylElem E(float((L[I].W + L[I + 1].W) * .5 * .97), float((P1 - P0).Size()));
+		E.Center = (P0 + P1) * .5;
+		E.Rotation = FQuat::FindBetweenNormals(FVector::UpVector, (P1 - P0).GetSafeNormal()).Rotator();
+		B->AggGeom.SphylElems.Add(E);
+	}
+	B->PhysMaterial = FizMat(EMat::Agac);
+}
 /// Meşə ağacı: bütöv gövdə, üç səviyyəli budaq, 25-30 min həndəsi yarpaq. Çətir ellipsoiddir: Mk mərkəzi, Ol yarımoxları (sm)
 struct FAgacT { int32 No; double H, Alt; FVector Ol; double Q0; int32 Bud, Iki, Uc, Yrp; double Yb; double Dik; };
 void Boyuk(const FAgacT &T) {
@@ -172,13 +183,9 @@ void Boyuk(const FAgacT &T) {
 	}
 	FMeshQur::FSecim S;
 	S.bNazik = true;
-	const double Q1 = T.Q0, Hg = T.Alt * 100;
-	S.Forma = [Q1, Hg](UBodySetup *B) { // güllə yalnız gövdəyə dəyir
-		FKSphylElem E(float(Q1 * .92), float(Hg + 60));
-		E.Center = FVector(0, 0, Hg * .5);
-		B->AggGeom.SphylElems.Add(E);
-		B->PhysMaterial = FizMat(EMat::Agac);
-	};
+	TArray<FVector4> Gx; // güllə yalnız gövdəyə dəyir: forma gövdənin əyrisi üzrə gedir
+	for (int32 I = 0; I <= N && (I < 2 || G[I - 1].Z < T.Alt * 100 + 120); I++) Gx.Add(FVector4(G[I], I ? Qn[I] : T.Q0 * 1.05));
+	S.Forma = [Gx](UBodySetup *B) { GovdeForma(B, Gx); };
 	UE_LOG(LogTaktiki, Display, TEXT("palid%d: %d üçbucaq"), T.No, Q.Say());
 	Q.Yaz(FString::Printf(TEXT("/Game/Model/palid%d"), T.No), Ozu, S);
 }
@@ -192,7 +199,14 @@ void Tebiet(const TCHAR *Ad, TFunctionRef<FString(const FString &)> Mt, const FM
 	FMeshQur Q;
 	for (const auto &N : G.Duyunler) G.Elave(Q, N, false);
 	UE_LOG(LogTaktiki, Display, TEXT("%s: %d üçbucaq"), Ad, Q.Say());
-	Q.Yaz(FString(TEXT("/Game/Model/")) + Ad, [&](FName N) { return Mat(Mt(N.ToString())); }, S);
+	FMeshQur::FSecim Sc = S;
+	if (FString(Ad).StartsWith(TEXT("kuknar"))) {
+		for (const auto &N : G.Duyunler) UE_LOG(LogTaktiki, Display, TEXT("%s düyün: %s"), Ad, *N.Ad);
+		const TArray<FVector4> Gx = Q.Ox(100, 600, [](FName N) { return !N.ToString().EndsWith(TEXT("twigs")); });
+		for (const FVector4 &X : Gx) UE_LOG(LogTaktiki, Display, TEXT("%s gövdə: %s"), Ad, *X.ToString());
+		if (Gx.Num() > 2) Sc.Forma = [Gx](UBodySetup *B) { GovdeForma(B, Gx); };
+	}
+	Q.Yaz(FString(TEXT("/Game/Model/")) + Ad, [&](FName N) { return Mat(Mt(N.ToString())); }, Sc);
 }
 void TebietHamisi() {
 	FMeshQur::FSecim S;

@@ -339,14 +339,16 @@ void AHava::TopAt(const FVector &Hp, ACanli *S) {
 	const FVector Tp = Govde->GetSocketLocation(TEXT("n_top"));
 	const double Mh = FVector::Dist(Tp, Hp) / METR;
 	const FUcusM U = MermiUcusu("30x165", Mh);
-	const double Yy = S ? .30 : .55;
+	const double Yy = S ? .16 : .55;
 	FVector Y = (Hp + FVector(0, 0, U.Dusme * METR) + FVector(Qauss(0, 1), Qauss(0, 1), Qauss(0, 1)) * Mh * Yy - V * U.T * METR - Tp).GetSafeNormal();
+	if (FVector Yt; S && Balistika::Tusla("30x165", Tp / METR, Hp / METR, V, FVector::ZeroVector, Yt)) Y = (Yt + FVector(Qauss(0, 1), Qauss(0, 1), Qauss(0, 1)) * Yy * .01).GetSafeNormal();
 	if (S) { // dönmə bucağı məhduddur: Su-25-in topu yalnız burnun baxdığı yerə atır
 		const FVector On = GetActorForwardVector();
 		const double Mx = Nov == EHava::SU25 ? 2.5 : 70, B = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Y, On), -1.0, 1.0)));
 		if (B > Mx) Y = FVector(FQuat::Slerp(On.ToOrientationQuat(), Y.ToOrientationQuat(), Mx / B).GetForwardVector());
 	}
-	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Tp / METR, Y * 960 + V, "30x165", S, Teref, this, true);
+	const FVector Nis = Hp / METR;
+	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Tp / METR, Y * 960 + V, "30x165", S, Teref, this, true, S ? &Nis : nullptr);
 	if (AEffekt *F = AEffekt::Al(this)) F->AgizAlovu(Tp / METR, Y, false);
 	Ses::Ates(this, Tp, false, TEXT("tx_otuz"));
 }
@@ -389,7 +391,7 @@ void AHava::BombaAt(ACanli *S) {
 }
 void AHava::Raket(const FVector &Y) {
 	const FVector Q = Govde->GetSocketLocation(TEXT("n_raket")) + GetActorRightVector() * (KobS % 2 ? 0.0 : -2.0 * Govde->GetSocketTransform(TEXT("n_raket"), RTS_Component).GetLocation().Y);
-	const FVector Yx = (Y + FVector(0, 0, .006) + FVector(Qauss(0, .006), Qauss(0, .006), Qauss(0, .006))).GetSafeNormal();
+	const FVector Yx = (Y + FVector(0, 0, Atici.IsValid() ? 0 : .006) + FVector(Qauss(0, .006), Qauss(0, .006), Qauss(0, .006))).GetSafeNormal();
 	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Q / METR, Yx * 45 + V, "S-8", Atici.Get(), Teref, this, true);
 	if (AEffekt *F = AEffekt::Al(this)) F->Tustu(Q / METR - Yx * 1.5, .9, 1.6, .5, -Yx * 12);
 	Ses::Ates(this, Q, false, TEXT("tx_raket"), 1.25, -4);

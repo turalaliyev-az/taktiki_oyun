@@ -27,6 +27,8 @@ public:
 	/// Oyun nöqtəsi (sm) <-> Qarabağ koordinatı (m)
 	FVector2D Qb(const FVector &P) const { return FVector2D(P.X / METR + M0.X, P.Y / METR + M0.Y); }
 	FVector Dn(const FVector2D &Q, double Ust = 0) const; ///< yerin üstündə
+	/// Şüanın relyefə dəydiyi yer (sm): toqquşma torundan kənarda da işləyir
+	bool YereSua(const FVector &A, const FVector &Yn, double M, FVector &C) const;
 	double Hund(double X, double Z) const; ///< yerli x, z (m) -> yerli hündürlük (m)
 	bool Suda(const FVector &P) const;
 	/// Nöqtə (m, yerli) toqquşma toru olan döyüş sahəsindədir

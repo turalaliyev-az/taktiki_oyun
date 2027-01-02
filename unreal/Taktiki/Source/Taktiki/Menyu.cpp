@@ -534,6 +534,7 @@ private:
 		Sira(TEXT("Mikrofon (T)"), Secenek(YB, Gi->Sx->bMikrofon, [this](int32 I) { Gi->Sx->bMikrofon = I > 0; }, 110));
 		Bolme(TEXT("Oyun"));
 		Sira(TEXT("Düşmənin bacarığı"), Secenek({ TEXT("Yeni əsgər"), TEXT("Təcrübəli"), TEXT("Peşəkar") }, Gi->Sx->Cetinlik, [this](int32 I) { Gi->Sx->Cetinlik = I; }, 140));
+		Sira(TEXT("Nişan hesablayıcısı"), Secenek({ TEXT("Tam"), TEXT("Məsafə və külək"), TEXT("Əl ilə") }, Gi->Sx->NisRejim, [this](int32 I) { Gi->Sx->NisRejim = I; }, 140));
 		Sira(TEXT("Düymələr siyahısı (F1)"), Secenek(YB, Gi->Sx->bKomek, [this](int32 I) {
 			Gi->Sx->bKomek = I > 0;
 			if (Oyun()) Oyun()->bKomek = I > 0;
@@ -857,6 +858,7 @@ void UTaktikiGi::Tetbiq() {
 	if (const ATaktikiOyun *G = ATaktikiOyun::Al(this); G && G->Oyuncu()) {
 		G->Oyuncu()->Hessas = Sx->Hessas;
 		G->Oyuncu()->BazaFov = Sx->Fov;
+		G->Oyuncu()->NisRejim = FMath::Clamp(Sx->NisRejim, 0, 2);
 	}
 }
 FString UTaktikiGi::EsasSilah() const {

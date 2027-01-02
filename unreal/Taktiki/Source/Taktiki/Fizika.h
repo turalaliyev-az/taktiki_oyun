@@ -38,6 +38,7 @@ struct FAddim { FVector P, V; };
 struct FSetir { double M, V, T, Dusme, Yan; };
 
 TAKTIKI_API const FPatron &Patron(FName Kod);
+TAKTIKI_API bool Patronmu(FName Kod); ///< belə patron varmı
 TAKTIKI_API double HavaSixligi();
 TAKTIKI_API double SesSureti();
 TAKTIKI_API double Cd(EEyri E, double Mach);
@@ -48,6 +49,9 @@ TAKTIKI_API FAddim Addim(const FVector &P, const FVector &V, double BcSi, EEyri 
 TAKTIKI_API TArray<FSetir> Cedvel(FName Kod, const TArray<double> &Mesafeler, double V0 = 0);
 /// Nişangahın sıfırlanması üçün lülənin nişan xəttinə bucağı (radian)
 TAKTIKI_API double SifirBucagi(FName Kod, double Mesafe, double NisanHund);
+/// A-dan (m) atılan güllənin T nöqtəsindən keçməsi üçün lülənin istiqaməti: məsafə, yamac, külək, raket mühərriki.
+/// Vs: atıcının, Vh: hədəfin sürəti (m/s). Çatmırsa false, Yon isə ən uzağa atan istiqamət olur
+TAKTIKI_API bool Tusla(FName Kod, const FVector &A, const FVector &T, const FVector &Vs, const FVector &Vh, FVector &Yon, double *Vaxt = nullptr);
 /// Azad geri təpmə impulsu (N·s)
 TAKTIKI_API double TepmeImpulsu(FName Kod, double Qaz = 1.0);
 }

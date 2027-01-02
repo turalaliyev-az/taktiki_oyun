@@ -39,6 +39,16 @@ struct FGulle {
 	int32 Say = 0;
 	double MotorT0 = 0, MotorT1 = 0, MotorA = 0, IzM = 0;
 	bool bMermi = false;
+	FVector Nis = FVector::ZeroVector; ///< atanın nişan aldığı nöqtə (m): güllənin ona nə qədər yaxın keçdiyi ölçülür
+	double NisK = -1;                  ///< ən yaxın məsafə (m), <0: ölçülmür
+	FString Dey;                       ///< ilk dəydiyi cisim
+};
+/// Bir atışın nəticəsi: nişan nöqtəsi ilə güllənin yolu arasındakı fərq
+struct FAtisQeyd {
+	FName Ad;
+	double M = 0, Ferq = 0, T = 0; ///< nişan nöqtəsinə məsafə (m), fərq (m), uçuş vaxtı (s)
+	FString Dey;
+	bool bHedef = false;           ///< nişan alınan canlıya dəydi
 };
 
 /// Bütün güllələrin uçuşu, rikoşet, deşmə və bədənə dəymə
@@ -47,9 +57,14 @@ class TAKTIKI_API UGulleSistemi : public UTickableWorldSubsystem {
 	GENERATED_BODY()
 public:
 	/// P: m, V: m/s
-	void At(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, bool bIzli, bool bUzaq = false);
+	/// Nis: nişan nöqtəsi (m), güllə bitəndə nəticə `Qeyd`ə yazılır
+	void At(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, bool bIzli, bool bUzaq = false, const FVector *Nis = nullptr);
 	/// Texnikanın mərmisi və ya gülləsi. Sahib: atəşi açan oyunçu (süni intellektdə boş)
-	void AtMermi(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, int32 Teref, AActor *Atan, bool bIzli);
+	void AtMermi(const FVector &P, const FVector &V, FName Patron, ACanli *Sahib, int32 Teref, AActor *Atan, bool bIzli, const FVector *Nis = nullptr);
+	void Yaz(const FAtisQeyd &X);
+	TArray<FAtisQeyd> Qeyd;          ///< axırıncı atışlar
+	int32 QeydN = 0;                 ///< cəmi neçə atış yazılıb
+	static inline bool bSinaq = false; ///< nişan yoxlaması: güllə bədəndə dayanır, yara açmır
 	void Deydi(const FDeymeNet &D, ACanli *Sahib); ///< serverdə: müştərinin dəydiyi güllə
 	void Qelpe(const FVector &P, const FVector &V, double Kutle, ACanli *Sahib);
 	int32 Say() const { return G.Num(); }
@@ -62,6 +77,7 @@ public:
 private:
 	TArray<FGulle> G;
 	bool Ucur(FGulle &B, const FVector &P1, const FVector &V1);
+	void Bitdi(const FGulle &B);
 	void Partla(const FGulle &B, const FVector &P);
 	bool Bedene(FGulle &B, ACanli *K, const FHitResult &H, int32 Zona, FVector &Yon);
 	bool Yara(FGulle &B, ACanli *K, int32 Zona, const FVector &P, const FVector &Lp, const FVector &Ly, FVector &Yon);

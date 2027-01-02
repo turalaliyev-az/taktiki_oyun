@@ -127,6 +127,8 @@ void ATaktikiOyun::Techizat() {
 	if (Gi) {
 		O->Hessas = Gi->Sx->Hessas;
 		O->BazaFov = Gi->Sx->Fov;
+		O->NisRejim = FMath::Clamp(Gi->Sx->NisRejim, 0, 2);
+		FParse::Value(FCommandLine::Get(), TEXT("-NisRejim="), O->NisRejim);
 		const EMenyu Sh = Gi->Sehife();
 		if (Hal == GEDIR && Sh != EMenyu::SILAHXANA && Sh != EMenyu::FASILE && Sh != EMenyu::AYAR) Gi->Ac(EMenyu::YOX);
 		O->bIdare = Gi->Sehife() == EMenyu::YOX && !Gi->Yazir(); // menyu açıq ikən canlanıb

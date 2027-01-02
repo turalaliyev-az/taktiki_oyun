@@ -337,3 +337,53 @@ void FGlb::Elave(FMeshQur &Q, const FDuyun &N, bool bYer, double Miq) const {
 		}
 	}
 }
+
+TArray<FVector4> FMeshQur::Ox(double Ad, double Hund, TFunctionRef<bool(FName)> Olsun) const {
+	const int32 N = FMath::CeilToInt32(Hund / Ad) + 1;
+	TArray<TArray<FVector>> L;
+	L.SetNum(N);
+	const auto Adl = A.GetPolygonGroupMaterialSlotNames();
+	for (const FTriangleID U : D.Triangles().GetElementIDs()) {
+		if (!Olsun(Adl[D.GetTrianglePolygonGroup(U)])) continue;
+		const auto T = D.GetTriangleVertices(U);
+		FVector P[3];
+		for (int32 I = 0; I < 3; I++) P[I] = FVector(D.GetVertexPosition(T[I]));
+		for (int32 K = 0; K < N; K++) { // tilin kəsik müstəvisini keçdiyi yerlər
+			const double Z = K * Ad;
+			for (int32 I = 0; I < 3; I++)
+				if (const FVector &X = P[I], &Y = P[(I + 1) % 3]; (X.Z < Z) != (Y.Z < Z)) L[K].Add(FMath::Lerp(X, Y, (Z - X.Z) / (Y.Z - X.Z)));
+		}
+	}
+	auto Kesik = [&](int32 K, const FVector4 &O) { // budaqlar atılır: yalnız oxun yaxınlığındakı nöqtələr
+		FVector4 Mn(O.X, O.Y, K * Ad, O.W);
+		for (int32 J = 0; J < 6; J++) {
+			FBox2D B(ForceInit);
+			for (const FVector &X : L[K])
+				if (FVector2D::Distance(FVector2D(X), FVector2D(Mn.X, Mn.Y)) < Mn.W * 1.35 + 2) B += FVector2D(X);
+			if (!B.bIsValid) break;
+			Mn = FVector4(B.GetCenter().X, B.GetCenter().Y, K * Ad, (B.GetExtent().X + B.GetExtent().Y) * .5);
+		}
+		return Mn;
+	};
+	TArray<FVector4> C;
+	C.SetNum(N);
+	const int32 Bs = N / 2; // ortadan başlayır: orada budaqlar gövdəyə qarışmır
+	FVector4 Ilk(0, 0, 0, 12);
+	double En = -1;
+	for (const FVector &X : L[Bs]) { // gövdə qonşu kəsiklərin hamısında eyni yerdədir, budaq isə yox
+		double Bal = 1;
+		for (int32 K = Bs - 2; K <= Bs + 2; K++) {
+			int32 Sy = 0;
+			for (const FVector &Y : L[FMath::Clamp(K, 0, N - 1)]) Sy += FVector2D::DistSquared(FVector2D(X), FVector2D(Y)) < 15 * 15;
+			Bal *= Sy;
+		}
+		if (Bal > En) En = Bal, Ilk = FVector4(X.X, X.Y, 0, 8);
+	}
+	C[Bs] = Kesik(Bs, Ilk);
+	for (int32 K = Bs + 1; K < N; K++) C[K] = Kesik(K, C[K - 1]);
+	for (int32 K = Bs - 1; K >= 0; K--) {
+		C[K] = Kesik(K, C[K + 1]);
+		C[K].W = FMath::Clamp(C[K].W, C[K + 1].W, C[K + 1].W * 1.5); // gövdə aşağıya doğru yoğunlaşır
+	}
+	return C;
+}

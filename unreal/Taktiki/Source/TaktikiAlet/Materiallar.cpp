@@ -879,7 +879,7 @@ struct FH {
 		float lum = dot(SceneTextureLookup(g, PPI_BaseColor, false).rgb, float3(0.30, 0.59, 0.11)), goy = step(400000.0, d);
 		float t = 0.10 + 0.34 * sqrt(saturate(lum)) + 0.045 * n.z + gun.w * saturate(dot(n, gun.xyz));
 		t = lerp(0.20, t, exp(-d / 70000.0)) * (1.0 - goy) + 0.015 * goy;
-		if (st > 0.5 && cd <= d * 1.01 + 8.0) t = st / 255.0 * lerp(0.74, 1.0, saturate(-dot(n, ResolvedView.ViewForward) * 1.15)) * (0.90 + 0.5 * saturate(lum));
+		if (st > 0.5 && cd <= d * 1.0006 + 12.0) t = st / 255.0 * lerp(0.74, 1.0, saturate(-dot(n, ResolvedView.ViewForward) * 1.15)) * (0.90 + 0.5 * saturate(lum));
 		return float2(t, goy);
 	}
 };

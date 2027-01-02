@@ -358,9 +358,10 @@ void ATexnika::AtesAc() {
 		Ses::Ates(this, R, false, TEXT("tx_raket"));
 		return;
 	}
-	const double Ms = (bKicik ? .0011 : .00022) * (Surucu ? 1 : 1);
+	const double Ms = bKicik ? (Surucu ? .0005 : .0011) : .00022;
 	const FVector Yx = (Yn + FVector(Qauss(0, Ms), Qauss(0, Ms), Qauss(0, Ms))).GetSafeNormal();
-	if (!bBatareya && TusT <= 0) GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(A / METR, Yx * Balistika::Patron(S.Patron).V0 + SuretV(), S.Patron, Surucu, Teref, this, true);
+	const FVector Nis = NisanP / METR + NisanV * NisanM / 1000;
+	if (!bBatareya && TusT <= 0) GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(A / METR, Yx * Balistika::Patron(S.Patron).V0 + SuretV(), S.Patron, Surucu, Teref, this, true, Surucu ? &Nis : nullptr);
 	Geri = 1;
 	if (!bKicik) { // geri təpmə gövdəni silkələyir
 		const double Q = FMath::DegreesToRadians(QYaw);
@@ -420,6 +421,7 @@ void ATexnika::Pulemyot(double) {
 	const FVector Hn = Surucu ? (NisanP - A).GetSafeNormal() : (HedefNq - A).GetSafeNormal();
 	const double M = FVector::Dist(A, Surucu ? NisanP : HedefNq) / METR;
 	FVector Yn = (Hn + FVector(0, 0, MermiUcusu("7.62x54R", FMath::Min(M, 1500.0)).Dusme / FMath::Max(M, 10.0))).GetSafeNormal();
+	if (Surucu && !Balistika::Tusla("7.62x54R", A / METR, NisanP / METR, SuretV(), NisanV, Yn)) return;
 	if (FVector::DotProduct(Yn, LuleYonu()) < .996) return;
 	static uint32 Say = 0;
 	Yn = (Yn + FVector(Qauss(0, .0012), Qauss(0, .0012), Qauss(0, .0012)) * (Surucu ? 1 : 1.9 * Lz)).GetSafeNormal();
@@ -693,20 +695,13 @@ void ATexnika::Kamera(double Dt) {
 	Kam->SetFieldOfView(float(bNisangah ? 70 / Boyutme : Surucu->BazaFov));
 	// nişan nöqtəsi: kameranın baxdığı yer
 	const FVector Yn = R.Vector();
-	FHitResult H;
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(TexNis), true, this);
-	FVector Nq = A + Yn * 300000;
-	if (GetWorld()->LineTraceSingleByChannel(H, A + Yn * 300, A + Yn * 400000, KANAL_GULLE, Q)) Nq = H.ImpactPoint;
-	if (const ADunya *D = ADunya::Al(this)) {
-		FVector C;
-		if (Qarabag::FTorpaq::Al().Sua(FVector(A.X / METR + D->M0.X, A.Y / METR + D->M0.Y, A.Z / METR + D->H0), Yn, 4000, C)) {
-			const FVector Cy = FVector(C.X - D->M0.X, C.Y - D->M0.Y, C.Z - D->H0) * METR;
-			if (FVector::Dist(A, Cy) < FVector::Dist(A, Nq)) Nq = Cy;
-		}
-	}
+	const AOyuncu::FNisYer N = Surucu->NisanYeri(A + Yn * 300, Yn);
+	const FVector Nq = N.M > 0 ? N.T * METR : A + Yn * 300000;
 	NisanP = Nq;
+	NisanV = Surucu->NisRejim == AOyuncu::N_TAM ? N.V : FVector::ZeroVector;
 	NisanM = FVector::Dist(Nq, LuleUcu()) / METR;
-	NisYon = Nisanla(Nq, Srs.Num() && Srs[Sc].Patron != "9M113" ? Srs[Sc].Patron : FName("125 BPS"), FVector::ZeroVector);
+	const FName Pt = Srs.Num() && Srs[Sc].Patron != "9M113" ? Srs[Sc].Patron : FName("125 BPS");
+	if (!Balistika::Tusla(Pt, LuleUcu() / METR, Nq / METR, SuretV(), NisanV, NisYon)) NisYon = Nisanla(Nq, Pt, FVector::ZeroVector);
 }
 
 // ---------- zədə ----------
