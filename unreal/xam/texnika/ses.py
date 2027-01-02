@@ -53,3 +53,17 @@ L=4.4; t=np.arange(int(L*F))/F; yaz('tx_qulle',sum(np.sin(2*np.pi*f*t+f)*a for f
 yaz('tx_kulek',sz(k(L),180,900)*(1+.35*np.sin(2*np.pi*.5*t))+sz(k(L),b=120)*1.4,.7,4.0)
 L2=1.1; t=np.arange(int(L2*F))/F; yaz('tx_gunbez1',sz(k(L2),b=900)*(np.exp(-((t-.25)/.09)**2)*3+np.exp(-((t-.5)/.16)**2)*1.2),.9)
 print('səslər',len(os.listdir(CX)))
+# yaylım qurğusunun raketi: qısa partlayış və uzaqlaşan ulama
+for v in range(3):
+    L2=2.1; t=np.arange(int(L2*F))/F; f=np.cumsum(620*np.exp(-t*1.1)+140+22*v)/F
+    x=sz(k(L2),b=3400)*np.exp(-t*16)*3.0+(sz(k(L2),420,4200)*1.7+sz(k(L2),b=240)*2.6)*np.minimum(t/.03,1)*np.exp(-t*2.3)+np.sin(2*np.pi*f+1.6*sz(k(L2),b=60)*6)*np.exp(-t*2.6)*.22
+    x*=np.minimum(t/.0015,1); yaz(f'tx_rszo_y{v+1}',x,.93)
+    L2=2.8; t=np.arange(int(L2*F))/F; x=(sz(k(L2),b=330)*3.2+sz(k(L2),180,900)*.9)*np.minimum(t/.09,1)*np.exp(-t*1.7); yaz(f'tx_rszo_u{v+1}',x,.85)
+# zərbə xəbərdarlığı: iki tonlu siqnal; radar tutması: qısa fit
+def ton(L2,fs,bir): # bir: bir tonun müddəti
+    t=np.arange(int(L2*F))/F; y=np.zeros_like(t)
+    for i,f in enumerate(fs):
+        u=t-i*bir; m=(u>=0)&(u<bir); z=np.minimum(np.minimum(u/.008,(bir-u)/.02),1)*m; y+=z*(np.sin(2*np.pi*f*u)+.35*np.sin(6*np.pi*f*u)+.15*np.sin(10*np.pi*f*u))
+    return sz(y,300,4200)
+yaz('tx_siren1',ton(.56,(960,720,960,720),.13),.7)
+yaz('tx_kilid1',ton(.13,(2350,),.11),.6)

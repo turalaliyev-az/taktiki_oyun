@@ -23,6 +23,7 @@
 #include "Sound/SoundWave.h"
 #include "TaktikiOyun.h"
 #include "YerMesh.h"
+#include "Zerbe.h"
 
 const FTexNov &TexNov(ETex T) {
 	static const FTexNov L[] = {
@@ -30,6 +31,7 @@ const FTexNov &TexNov(ETex T) {
 		{ TEXT("Piyada döyüş maşını"), TEXT("pdm"), 16, 3.2, 2.4, 34, 35, 30, -5, 55, 1.55, 3.25, 2.1, 32, 16, 14, 8, true, 2000 },
 		{ TEXT("Osa zenit kompleksi"), TEXT("osa"), 15, 3, 1.9, 26, 40, 30, -2, 40, 1.38, 4.5, 2.9, 9, 9, 8, 6, false, 900 },
 		{ TEXT("122 mm-lik haubitsa"), TEXT("top"), 0, 0, 1, 0, 8, 5, -6, 65, .8, 1.4, 1.6, 5, 4, 3, 3, false, 2200 },
+		{ TEXT("Reaktiv qurğu BM-21"), TEXT("rszo"), 18, 3, 1.6, 24, 12, 8, 0, 55, 1.25, 3.7, 2.8, 8, 7, 6, 5, false, 900 },
 	};
 	return L[int32(T)];
 }
@@ -329,7 +331,7 @@ void ATexnika::Silah(double Dt) {
 	if (bSilahsiz || !Srs.Num()) return;
 	if (bAt && DolT <= 0 && SalvoQ <= 0 && Srs[Sc].Say > 0) SalvoQ = Surucu ? 1 : Srs[Sc].Salvo;
 	if (SalvoQ > 0 && SalvoT <= 0) AtesAc();
-	if (bPul && PulT <= 0 && Nov != ETex::TOP) Pulemyot(Dt);
+	if (bPul && PulT <= 0 && !Artilleriya()) Pulemyot(Dt);
 }
 void ATexnika::AtesAc() {
 	FSursat &S = Srs[Sc];
@@ -352,7 +354,7 @@ void ATexnika::AtesAc() {
 	}
 	const double Ms = (bKicik ? .0011 : .00022) * (Surucu ? 1 : 1);
 	const FVector Yx = (Yn + FVector(Qauss(0, Ms), Qauss(0, Ms), Qauss(0, Ms))).GetSafeNormal();
-	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(A / METR, Yx * Balistika::Patron(S.Patron).V0 + SuretV(), S.Patron, Surucu, Teref, this, true);
+	if (!bBatareya) GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(A / METR, Yx * Balistika::Patron(S.Patron).V0 + SuretV(), S.Patron, Surucu, Teref, this, true);
 	Geri = 1;
 	if (!bKicik) { // geri təpmə gövdəni silkələyir
 		const double Q = FMath::DegreesToRadians(QYaw);
@@ -378,6 +380,30 @@ void ATexnika::AtesAc() {
 		if (AEsger *E = Cast<AEsger>(K); E && E->Sagdir() && E->Teref != Teref) E->SesEsitdi(GetActorLocation(), bKicik ? 350 : 600);
 		if (!bKicik && K->Sagdir() && !K->bIcerde && FVector::Dist(K->Merkez(), A) < 500) K->Dalga(14, A / METR, Surucu); // lülənin zərbə dalğası
 	}
+}
+void ATexnika::BatareyaAtesi() {
+	if (bDagildi) return;
+	if (Nov != ETex::RSZO) {
+		if (!Srs.Num()) return;
+		Srs[Sc].Say++; // sursatı batareya sayır
+		SalvoQ = 1;
+		AtesAc();
+		return;
+	}
+	// paketin növbəti borusu: on sütun, dörd cərgə
+	const int32 N = BoruN++ % 40;
+	const FVector Yn = LuleYonu(), A = LuleUcu() + Lule->GetRightVector() * (((N * 3) % 10 - 4.5) * 17) + Lule->GetUpVector() * ((N / 10 - 1.5) * 17);
+	ARaket::At(GetWorld(), ARaket::GRAD, Teref, A, (Yn + FVector(Qauss(0, .006), Qauss(0, .006), Qauss(0, .006))).GetSafeNormal(), nullptr, FVector::ZeroVector, nullptr, this);
+	YelV += Ixtiyari(4, 9);
+	if (AEffekt *F = AEffekt::Al(this)) {
+		const FVector Ar = (A - Yn * 330) / METR; // borunun arxasından çıxan qaz və toz
+		for (int32 I = 0; I < 5; I++) F->Tustu(Ar - Yn * (.5 + I * 1.3), 2.0 + .7 * I, 2.8 + .6 * I, .55, -Yn * (17.0 - 2 * I) + FMath::VRand() * 2);
+		const FVector Yr = Ar - Yn.GetSafeNormal2D() * 3; // reaktiv axın yerdən toz qaldırır
+		F->Toz(FVector(Yr.X, Yr.Y, YerZ(Yr.X, Yr.Y)), (FVector(0, 0, .8) - Yn.GetSafeNormal2D()).GetSafeNormal(), EMat::Qum, 6);
+		F->AgizAlovu(A / METR, Yn, false);
+	}
+	Ses::Ates(this, A, false, TEXT("tx_rszo"), Ixtiyari(.94, 1.06), 7);
+	KecT = 0;
 }
 void ATexnika::Pulemyot(double) {
 	PulT = .085;
@@ -424,6 +450,9 @@ void ATexnika::HedefSec() {
 			if (K->Teref == Teref || !K->Sagdir() || K->bIcerde || (E && !E->Doyuscu())) continue;
 			Bax(K, K->Merkez(), (K->Durus == 0 ? 520 : K->Durus == 1 ? 330 : 160) * Gn * (K->GetVelocity().Size() > 150 ? 1.2 : .8), E && E->Silah.Mermi == EMermi::Raket ? 2.6 : 1);
 		}
+	if (Nov == ETex::PDM) // alçaqdan uçan helikopterə 30 mm top işləyir
+		for (AHava *H : AHava::Hami(GetWorld()))
+			if (H->Teref != Teref && H->Sagdir() && H->Heli() && H->bPilot) Bax(H, H->GetActorLocation(), 1500, 2.4);
 	if (En != Hd.Get()) {
 		Hd = En;
 		HdT = 0;
@@ -434,6 +463,11 @@ void ATexnika::Suni(double Dt) {
 	QazI = SukI = 0;
 	bAt = bPul = false;
 	BilT += Dt;
+	if (bBatareya) return;
+	if (Nov == ETex::RSZO) { // yürüş vəziyyəti: paket yatıq, atəşi döyüş rəhbəri açır
+		if (BilT > 14) NisYon = GetActorForwardVector();
+		return;
+	}
 	if (Nov == ETex::OSA) { // hava hədəfi
 		if ((AxT -= Dt) <= 0) {
 			AxT = .5;
@@ -444,16 +478,17 @@ void ATexnika::Suni(double Dt) {
 				const double D = FVector::Dist(H->GetActorLocation(), GetActorLocation());
 				if (D < M && H->YerdenHund() > 18 && Gorunur(GetWorld(), Merkez() + FVector(0, 0, 200), H->GetActorLocation(), this, H)) M = D, En = H;
 			}
-			if (En != Hd.Get()) Hd = En, GorT = Ixtiyari(4, 7);
+			if (En != Hd.Get()) Hd = En, GorT = En && En->bPilot ? Ixtiyari(8, 12) : Ixtiyari(4, 7); // oyunçuya tutulduğunu görüb alçalmağa vaxt qalır
 		}
 		if (AHava *H = Cast<AHava>(Hd.Get())) {
 			NisYon = (H->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+			if (!bSilahsiz) H->KilidT = .5;
 			if ((GorT -= Dt) <= 0 && !bSilahsiz) {
 				GorT = Ixtiyari(11, 16);
 				const FVector A = Qulle->GetComponentTransform().TransformPosition(FVector(150, (FMath::FRand() < .5 ? -1 : 1) * 100, 45));
 				ARaket::At(GetWorld(), ARaket::ZENIT, Teref, A, (NisYon + FVector(0, 0, .35)).GetSafeNormal(), H, H->GetActorLocation(), nullptr, this);
 				Ses::Ates(this, A, false, TEXT("tx_raket"), .8, 6);
-				if (H->Teref == 0) ATaktikiOyun::Mesaj(this, FString::Printf(TEXT("Raket atıldı! %s istilik tələləri buraxır"), *H->Ad), TEXT("Pilot"));
+				if (H->Teref == 0 && !H->bPilot) ATaktikiOyun::Mesaj(this, FString::Printf(TEXT("Raket atıldı! %s istilik tələləri buraxır"), *H->Ad), TEXT("Pilot"));
 			}
 		}
 		return;
@@ -462,11 +497,12 @@ void ATexnika::Suni(double Dt) {
 	AActor *H = Hd.Get();
 	const ATexnika *T = Cast<ATexnika>(H);
 	const ACanli *K = Cast<ACanli>(H);
-	if ((T && !T->Sagdir()) || (K && !K->Sagdir())) H = nullptr, Hd = nullptr;
+	const AHava *Hh = Cast<AHava>(H);
+	if ((T && !T->Sagdir()) || (K && !K->Sagdir()) || (Hh && !Hh->Sagdir())) H = nullptr, Hd = nullptr;
 	double M = 0;
 	if (H) {
 		HdT += Dt;
-		HedefNq = T ? T->Merkez() + FVector(0, 0, 10) : K->Merkez();
+		HedefNq = T ? T->Merkez() + FVector(0, 0, 10) : Hh ? Hh->GetActorLocation() + FVector(0, 0, 120) : K->Merkez();
 		M = FVector::Dist(HedefNq, GetActorLocation()) / METR;
 		// döyüş sursatı
 		if (Nov == ETex::TANK && DolT <= 0) {
@@ -476,14 +512,14 @@ void ATexnika::Suni(double Dt) {
 			Sc = T && T->Nov == ETex::TANK && Srs[1].Say && M > 150 ? 1 : 0;
 		}
 		// nişan səhvi vaxt keçdikcə azalır
-		const double Xt = (T ? .0016 : .0026) * Lz * (1 + 3.5 * FMath::Exp(-HdT * .45)) * (1 + FMath::Abs(V) * .07);
+		const double Xt = (T ? .0016 : Hh ? .0048 : .0026) * Lz * (1 + 3.5 * FMath::Exp(-HdT * .45)) * (1 + FMath::Abs(V) * .07);
 		const double Tt = GetWorld()->GetTimeSeconds() * .6 + No * 7;
 		const FVector Xy(FMath::PerlinNoise1D(Tt) * 2, FMath::PerlinNoise1D(Tt + 31) * 2, FMath::PerlinNoise1D(Tt + 77) * 1.2);
 		FVector Nq = HedefNq + Xy * Xt * M * METR;
-		if (!T && Nov == ETex::TANK && Sc == 0) Nq.Z = K->Ayaq().Z; // qəlpəli mərmi ayağının altına
-		NisYon = Nisanla(Nq, Srs[Sc].Patron == "9M113" ? FName("125 BPS") : Srs[Sc].Patron, T ? T->SuretV() : K->GetVelocity() / METR);
+		if (K && Nov == ETex::TANK && Sc == 0) Nq.Z = K->Ayaq().Z; // qəlpəli mərmi ayağının altına
+		NisYon = Nisanla(Nq, Srs[Sc].Patron == "9M113" ? FName("125 BPS") : Srs[Sc].Patron, T ? T->SuretV() : Hh ? Hh->V : K->GetVelocity() / METR);
 		GorT -= Dt;
-		const bool bUst = LuleXeta() < FMath::Max(.0022, (T ? 1.2 : .7) / FMath::Max(M, 20.0));
+		const bool bUst = LuleXeta() < FMath::Max(.0022, (T ? 1.2 : Hh ? 4 : .7) / FMath::Max(M, 20.0));
 		const bool bPiyada = K != nullptr;
 		if (bAtes && GorT <= 0 && bUst) {
 			if (Nov == ETex::TANK) bAt = !bPiyada || (M > 90 && HdT > 3);
@@ -540,6 +576,11 @@ void ATexnika::Suni(double Dt) {
 		const FVector2D U = (FVector2D(D->GetActorLocation()) / METR - P2).GetRotated(-Yaw);
 		if (U.X > 0 && U.X < N().Uz + 5 && FMath::Abs(U.Y) < N().En + .8) QazI = FMath::Min(QazI, 0.0);
 	}
+	// gözlənilən zərbənin zonasına girmir
+	if (const UZerbeSistemi *Zs = UZerbeSistemi::Al(this); Zs && Teref == 0 && QazI > 0) {
+		const FVector Qb(P2.X + GetActorForwardVector().X * 30, P2.Y + GetActorForwardVector().Y * 30, 0);
+		if (const FZerbe *Zb = Zs->Tehluke(Qb); Zb && Zb->T < 25 && FVector::Dist2D(Zb->P, FVector(P2.X, P2.Y, 0)) > Zb->R) QazI = 0;
+	}
 	if (QazI > .2) {
 		TikT += Dt;
 		if (FVector2D::Distance(TikY, P2) > 2.5) TikT = 0, TikY = P2;
@@ -553,7 +594,7 @@ void ATexnika::Suni(double Dt) {
 
 // ---------- oyunçu ----------
 FString ATexnika::ElYazi() const { return Nov == ETex::TANK ? TEXT("tanka min") : Nov == ETex::PDM ? TEXT("maşına min") : TEXT("min"); }
-bool ATexnika::Hazirdir() const { return Sagdir() && Teref == 0 && !Surucu && Nov != ETex::OSA && Nov != ETex::TOP && FMath::Abs(V) < 3; }
+bool ATexnika::Hazirdir() const { return Sagdir() && Teref == 0 && !Surucu && Nov != ETex::OSA && !Artilleriya() && FMath::Abs(V) < 3; }
 void ATexnika::Min(AOyuncu *O) {
 	if (!O || Surucu || bDagildi) return;
 	Surucu = O;
@@ -676,7 +717,7 @@ void ATexnika::Vur(double Des, const FVector &P, const FVector &Yn, ACanli *Kim,
 		return;
 	}
 	const double Ag = (bIri ? Ixtiyari(.42, 1.0) * FMath::Min(1.4, .75 + .25 * Des / Zr) : .012) * (Nov == ETex::TANK ? .9 : 1.25);
-	Can -= Ag;
+	Can -= L.Z > .72 && Des > Zr * 6 ? FMath::Max(Ag, Ixtiyari(.8, 1.3)) : Ag; // idarə olunan bomba nazik damı deşib içəridə partlayır
 	YelV += Ixtiyari(-12, 12), YanV += Ixtiyari(-12, 12);
 	if (bIri) {
 		if (FMath::FRand() < .3) bDayanib = true;
@@ -688,7 +729,7 @@ void ATexnika::Vur(double Des, const FVector &P, const FVector &Yn, ACanli *Kim,
 /// Zərbədən sağ çıxan heyət: tüstü atıb geri çəkilir
 void ATexnika::Sarsil(const FVector &P) {
 	Xeber(P * METR);
-	if (Surucu || Nov == ETex::OSA || Nov == ETex::TOP) return;
+	if (Surucu || Nov == ETex::OSA || Artilleriya()) return;
 	if (TustuAt()) GeriT = bSabit ? 0 : 3.5, HdT = 0;
 }
 bool ATexnika::TustuAt() {
@@ -771,7 +812,7 @@ void ATexnika::GorunusYenile(double Dt) {
 		}
 		return;
 	}
-	if (Nov == ETex::TOP) return;
+	if (Nov == ETex::TOP || bBatareya) return;
 	auto Ss = [&](UAudioComponent *C, double G, double T) {
 		if (M < 700 && G > .002) {
 			if (!C->IsPlaying() && C->Sound) C->Play(FMath::FRand() * 3);

@@ -51,6 +51,7 @@ public:
 	};
 	/// Silahlar və təchizat. Birinci silah ələ alınır
 	void Silahlandir(const TArray<FString> &Adlar, int32 Qm, int32 Ts, int32 Yk, bool bSusdurucu = false);
+	void SilahDeyis(const FString &Esas, const FString &Tapanca); ///< döyüşdə silahxanadan başqa silah götürəndə
 	void SursatVer(); ///< qutudan hər şeyi tamamla
 	bool bSus = false; ///< əsas silahda səsboğucu
 	class AActor *ElC() const { return ElH.Get(); }
@@ -102,6 +103,7 @@ public:
 	UFUNCTION(Server, Reliable) void ServerTopcu(FVector_NetQuantize100 P);
 	double TopcuT = 0; ///< >0: təsdiq gözlənilir (s)
 	FVector TopcuP = FVector::ZeroVector;
+	bool bYaxinT = false; ///< öz adamlarımız təhlükəli zonadadır: atəş üçün bir dəfə də N lazımdır
 
 	// taktiki xəritə (M)
 	bool bXerite = false;

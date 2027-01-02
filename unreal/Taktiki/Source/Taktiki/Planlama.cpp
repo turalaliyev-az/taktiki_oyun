@@ -284,9 +284,14 @@ private:
 			if (!Xt.IsEmpty()) Sv->AddSlot().AutoHeight().Padding(8, 2, 0, 2)[Yazi(Xt, 14, DusmenA, false, true)];
 			Sb->AddSlot().Padding(0, 0, 0, 4)[Sv];
 		}
-		Str(SNew(SBox).MaxDesiredHeight(480.f)[Sb], 12);
+		Str(SNew(SBox).MaxDesiredHeight(400.f)[Sb], 12);
 		Str(Cizgi(), 8);
 		Str(Yazi(TEXT("Əlavə et"), 16, Boz), 8);
+		auto RolD = [&](int32 A, int32 B) { // oyunçu özü hansı bölmədə döyüşür
+			TSharedRef<SHorizontalBox> H = SNew(SHorizontalBox);
+			for (int32 J = A; J < B; J++) H->AddSlot().FillWidth(1).Padding(0, 0, J + 1 < B ? 3 : 0, 0)[Duyme(RolT(ERol(J)).Ad, [this, J] { E().Rol = ERol(J); Paneller(); }, 14, false, 0, true, E().Rol == ERol(J))];
+			return H;
+		};
 		for (int32 I = 1; I < int32(EQuvve::SAY); I += 2) {
 			TSharedRef<SHorizontalBox> H = SNew(SHorizontalBox);
 			for (int32 J = I; J < I + 2; J++) {
@@ -299,6 +304,10 @@ private:
 			}
 			Str(H, 4);
 		}
+		Str(Cizgi(), 10);
+		Str(Yazi(TEXT("Sən hansı bölmədə döyüşürsən? (döyüşdə Tab ilə dəyişilir)"), 15, Boz, false, true), 6);
+		Str(RolD(0, 3), 5);
+		Str(RolD(3, int32(ERol::SAY)), 3);
 		return V;
 	}
 	TSharedRef<SWidget> AltPanel() {
@@ -314,6 +323,11 @@ private:
 		}
 		FString Xt;
 		const bool bOl = Duzgundur(&Xt);
+		if (!bGoster) V->AddSlot().AutoHeight().Padding(0, 0, 0, 12)[SNew(SHorizontalBox) // oyunçunun öz silahı
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Yazi(TEXT("Sənin silahın:"), 17, Boz)]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10, 0, 0, 0)[Yazi(Gi->EsasSilah(), 21, Vurgu, true)]
+			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(12, 0, 0, 0)[Yazi(FString::Printf(TEXT("tapança %s"), *Gi->TapancaAd()), 17, Ag)]
+			+ SHorizontalBox::Slot().AutoWidth()[Duyme(TEXT("Silah seç"), [this] { Gi->SilahxanaAc(EMenyu::PLAN); }, 19, true, 250)]];
 		V->AddSlot().AutoHeight()[SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Xəritəyə qayıt"), [this] { Gi->Planla(); }, 19)]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Qərargahın planı"), [this] { Emeliyyat::HazirPlan(E()); Qs = -1; Deyisdi(true); }, 19)]
@@ -373,7 +387,8 @@ private:
 		if (QuvveT(N).bHava) { // hələ kimsənin nişan almadığı uyğun düşmən
 			auto Uy = [N](EDusmen Dn) {
 				switch (N) {
-					case EQuvve::PUA: return Dn == EDusmen::OSA ? 3 : Dn == EDusmen::TOP ? 2 : 1;
+					case EQuvve::PUA: return Dn == EDusmen::OSA ? 3 : DusmenT2(Dn).bArxa ? 2 : 1;
+					case EQuvve::RSZO: return Dn < EDusmen::TANK ? 3 : Dn == EDusmen::OSA ? 2 : 1;
 					case EQuvve::SU25: return Dn == EDusmen::TANK ? 3 : Dn == EDusmen::PDM ? 2 : 1;
 					case EQuvve::MI24: return Dn == EDusmen::PDM ? 3 : Dn == EDusmen::TANK ? 2 : Dn == EDusmen::OSA ? 0 : 1;
 					default: return Dn == EDusmen::PULEMYOT ? 3 : Dn == EDusmen::RPG || Dn == EDusmen::OSA ? 2 : 1;
@@ -389,7 +404,7 @@ private:
 				if (U > En) En = U, H = Dq.P;
 			}
 			Q.Noqte = { H };
-			Q.T0 = N == EQuvve::TOPCU ? 20 : 45;
+			Q.T0 = N == EQuvve::TOPCU ? 20 : N == EQuvve::RSZO ? 0 : 45;
 		} else if (N == EQuvve::MANQA) {
 			Q.Noqte = { Bsl + Vek(X.Yon + 90) * (Sy % 2 ? -45 : 45) * (1 + Sy / 2), X.H };
 			Q.T0 = 10;
@@ -759,6 +774,9 @@ private:
 				const FVector2D H = Q.Noqte.Last();
 				if (Q.Nov == EQuvve::TOPCU) {
 					YerDaire(V, Ol, H, 30, Sol(C, A), 2);
+				} else if (Q.Nov == EQuvve::RSZO) {
+					YerDaire(V, Ol, H, 75, Sol(C, A), 2);
+					if (b) YerDaire(V, Ol, H, 200, Sol(DusmenA, .6), 1.5); // öz adamlarımız üçün təhlükəli sahə
 				} else if (Q.Nov == EQuvve::PUA) {
 					YerDaire(V, Ol, H, 60, Sol(C, A), 2);
 				} else { // yaxınlaşma istiqaməti
@@ -1039,7 +1057,8 @@ public:
 		FString A, B;
 		if (!S.Split(TEXT(" "), &A, &B)) A = S;
 		const double X = FCString::Atod(*B);
-		if (A == TEXT("yer")) YerSec(int32(X), FVector2D::ZeroVector);
+		if (A == TEXT("yenilə")) Bs.Reset(), Paneller();
+		else if (A == TEXT("yer")) YerSec(int32(X), FVector2D::ZeroVector);
 		else if (A == TEXT("nöqtə")) {
 			FString C, Z;
 			B.Split(TEXT(" "), &C, &Z);

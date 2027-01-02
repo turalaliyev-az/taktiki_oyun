@@ -16,11 +16,23 @@ const FQuvveT &QuvveT(EQuvve Q) {
 		{ TEXT("Su-25"), TEXT("Su-25"), TEXT("İki 250 kq-lıq bomba və raketlər"), 4, 2, true, 180 },
 		{ TEXT("Zərbə PUA-sı"), TEXT("PUA"), TEXT("Yuxarıdan kəşfiyyat və dörd dəqiq bomba"), 4, 1, true, 42 },
 		{ TEXT("Topçu zərbəsi"), TEXT("TOPÇU"), TEXT("155 mm, altı mərmi, göstərilən yerə və vaxtda"), 1, 4, true, 300 },
+		{ TEXT("Reaktiv artilleriya"), TEXT("RSZO"), TEXT("122 mm-lik iyirmi raket geniş sahəni vurur. Öz adamların 200 m aralı olsun"), 3, 2, true, 300 },
 	};
 	return L[int32(Q)];
 }
+const FRolT &RolT(ERol R) {
+	static const FRolT L[] = {
+		{ TEXT("Komandir"), TEXT("dəstənlə yerdə döyüşürsən") },
+		{ TEXT("Artilleriya"), TEXT("üç haubitsa: mərmini müşahidə dronu ilə tuşla") },
+		{ TEXT("Reaktiv"), TEXT("iki qurğu, geniş sahəyə raket yaylımı") },
+		{ TEXT("Mi-24"), TEXT("döyüş helikopteri: top, raket, idarə olunan raket") },
+		{ TEXT("Su-25"), TEXT("hücum təyyarəsi: bomba, raket, top") },
+		{ TEXT("PUA"), TEXT("yuxarıdan kəşfiyyat və dəqiq bomba") },
+	};
+	return L[int32(R)];
+}
 const FDusmenT2 &DusmenT2(EDusmen D) {
-	static const FDusmenT2 L[] = { { TEXT("piyada"), TEXT("piyada") }, { TEXT("pulemyot nöqtəsi"), TEXT("pulemyot") }, { TEXT("qumbaraatançı"), TEXT("RPQ") }, { TEXT("snayper"), TEXT("snayper") }, { TEXT("tank"), TEXT("tank") }, { TEXT("piyada döyüş maşını"), TEXT("PDM") }, { TEXT("haubitsa"), TEXT("haubitsa") }, { TEXT("Osa zenit kompleksi"), TEXT("Osa") } };
+	static const FDusmenT2 L[] = { { TEXT("piyada"), TEXT("piyada") }, { TEXT("pulemyot nöqtəsi"), TEXT("pulemyot") }, { TEXT("qumbaraatançı"), TEXT("RPQ") }, { TEXT("snayper"), TEXT("snayper") }, { TEXT("tank"), TEXT("tank") }, { TEXT("piyada döyüş maşını"), TEXT("PDM") }, { TEXT("haubitsa"), TEXT("haubitsa"), true }, { TEXT("Osa zenit kompleksi"), TEXT("Osa"), true }, { TEXT("reaktiv yaylım qurğusu"), TEXT("RSZO"), true } };
 	return L[int32(D)];
 }
 int32 FEmr::Xerc() const {
@@ -221,7 +233,7 @@ void Kesfiyyat(FEmr &E) {
 		if (TexYer(50, 300, E.Yon, 120, P)) Qoy(EDusmen::PDM, P, 1, .2);
 	if (G > 0)
 		for (int32 I = 0; I < G; I++)
-			if (TexYer(750, 1500, E.Yon + 180, 65, P)) Qoy(EDusmen::TOP, P, 1, .3);
+			if (TexYer(I && G > 1 ? 1100 : 750, I && G > 1 ? 1900 : 1500, E.Yon + 180, 65, P)) Qoy(I && G > 1 ? EDusmen::RSZO : EDusmen::TOP, P, 1, .3); // güclü düşməndə reaktiv qurğu da var
 	if (G > 0 && TexYer(600, 1300, E.Yon + 180, 80, P)) Qoy(EDusmen::OSA, P, 1, .35);
 }
 
@@ -245,7 +257,7 @@ TArray<FVector2D> YolTap(const FEmr &E, const FVector2D &A, const FVector2D &B, 
 	});
 	TArray<const FDusmenQ *> Gz; // bizi görə biləcək düşmən
 	for (const FDusmenQ &D : E.Dus)
-		if (D.bBelli && D.Nov != EDusmen::TOP && D.Nov != EDusmen::OSA) Gz.Add(&D);
+		if (D.bBelli && !DusmenT2(D.Nov).bArxa) Gz.Add(&D);
 	TArray<float> Gr; // 30 m-lik şəbəkədə görünmə
 	const int32 Gx = Nx / 3 + 2, Gz2 = Nz / 3 + 2;
 	if (!bM && Gz.Num()) {
@@ -384,6 +396,26 @@ FVector2D EnisYeri(const FVector2D &P, double R) {
 		}
 	return En;
 }
+FVector2D BatareyaYeri(const FEmr &E, bool bR) {
+	FRandomStream Rs(int32(E.H.X * 7 + E.H.Y * 13) + (bR ? 977 : 0));
+	FVector2D En = E.H + Vek(E.Yon + (bR ? 12 : -8)) * (bR ? 2300 : 1900);
+	double Ex = -1e9;
+	for (int32 I = 0; I < 420; I++) {
+		const FVector2D Q = E.H + Vek(E.Yon + (bR ? 16 : -10) + Rs.FRandRange(-26, 26)) * Rs.FRandRange(bR ? 1900 : 1500, bR ? 3000 : 2600);
+		double S = Rs.FRand() * .5;
+		for (int32 K = 0; K < 5; K++) { // mövqenin eni boyunca düz olsun
+			const FVector2D P = Q + Vek(E.Yon + 90) * ((K - 2) * 14);
+			FNoqte N;
+			T().Yer(P.X, P.Y, 2, &N);
+			S -= FMath::Max(MeylDr(P) - 2, 0.0) * .35 + T().Mese(P.X, P.Y) * 1.5 + (N.Su < 10 || N.bEnli ? 20 : 0) + (N.Yol < 3 ? 1 : 0);
+			if (S < Ex) break;
+			for (const FBinaX &X : Evler(P, 16)) S -= BinaMes(X, P) < 7 ? 20 : 0;
+		}
+		if (S > Ex && Gorunur(E.H, 2, Q, 2)) S -= 2; // düşməndən gizli
+		if (S > Ex) Ex = S, En = Q;
+	}
+	return En;
+}
 FString Yoxla(const FEmr &E, const FQuvve &Q) {
 	const FString Ad = QuvveT(Q.Nov).Ad;
 	if (!Q.Noqte.Num()) return Ad + TEXT(": yeri göstərilməyib");
@@ -429,7 +461,7 @@ static void Plan(FEmr &E, const FVariant &Vr) {
 			if (!b) continue;
 			double X = -FMath::Abs(U) * .8 - MeylDr(P) * .03;
 			for (const FDusmenQ &D : E.Dus)
-				if (D.Nov != EDusmen::TOP && D.Nov != EDusmen::OSA) { // tank və PDM uzaqdan vurur, tapılmayan mövqe də güllə atır
+				if (!DusmenT2(D.Nov).bArxa) { // tank və PDM uzaqdan vurur, tapılmayan mövqe də güllə atır
 					const double Mf = FVector2D::Distance(D.P, P), Ag = (D.Nov >= EDusmen::TANK ? 3.2 : Mf < 620 ? 1.5 - Mf / 900 : .2) * (D.bBelli ? 1 : .6);
 					if (Gorunur(D.P, D.Nov >= EDusmen::TANK ? 2.4 : 1.6, P, 1.5)) X -= Ag;
 					X -= FMath::Max(260 - Mf, 0.0) * .02;
@@ -477,7 +509,7 @@ static void Plan(FEmr &E, const FVariant &Vr) {
 	TArray<const FDusmenQ *> Top, Zn, Tk, Pl;
 	for (const FDusmenQ &D : E.Dus) {
 		if (!D.bBelli) continue;
-		(D.Nov == EDusmen::TOP ? Top : D.Nov == EDusmen::OSA ? Zn : D.Nov == EDusmen::TANK || D.Nov == EDusmen::PDM ? Tk : Pl).Add(&D);
+		(D.Nov == EDusmen::TOP || D.Nov == EDusmen::RSZO ? Top : D.Nov == EDusmen::OSA ? Zn : D.Nov == EDusmen::TANK || D.Nov == EDusmen::PDM ? Tk : Pl).Add(&D);
 	}
 	if (Cat(EQuvve::MANQA)) Elave(EQuvve::MANQA, { BasYeri(E.Yon + Vr.Manqa, 25, 340, 640), E.H }, 10);
 	bool bTex = false;

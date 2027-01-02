@@ -14,6 +14,9 @@
 #include "Qosun.h"
 #include "Hava.h"
 #include "Dunya.h"
+#include "Bolme.h"
+#include "EkranReng.h"
+#include "Zerbe.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Esger.h"
 #include "GameFramework/PlayerController.h"
@@ -26,10 +29,7 @@
 #include "Sebeke.h"
 #include "TaktikiOyun.h"
 
-namespace {
-const FLinearColor Ag(.86f, .90f, .86f, .92f), Boz(.72f, .78f, .74f, .92f), Qirmizi(1, .30f, .18f, .95f), Yasil(.50f, .95f, .68f, .95f), Kehreba(1, .66f, .20f, .95f), Mavi(.38f, .78f, 1, .95f), Kolge(0, 0, 0, .48f);
-FLinearColor Sol(FLinearColor C, double A) { C.A *= float(A); return C; }
-}
+using namespace EkranReng;
 
 void ATaktikiHud::Yaz(const FString &S, double X, double Y, int32 Olcu, const FLinearColor &C, int32 Duz, bool bQalin) {
 	if (!Srift) { // mühərrikin şriftində böyük "Ə" yoxdur, ona görə Inter layihənin öz qovluğundan oxunur
@@ -141,15 +141,10 @@ void ATaktikiHud::Hedefler(const ATaktikiOyun *G) {
 	const AOyuncu *O = G->Oyuncu();
 	const double Vx = GetWorld()->GetTimeSeconds();
 	for (const auto &X : G->Kesf)
-		if (const ACanli *C = X.Key.Get(); C && C->Sagdir())
+		if (const ACanli *C = X.Key.Get(); C && C->Sagdir() && !Cast<ABolme>(O->Minik))
 			if (const double A = 1 - (Vx - X.Value.T) / ATaktikiOyun::KESF_T; A > 0) Dunyada(X.Value.P, Sol(Qirmizi, .3 + .7 * A), TEXT(""), 6);
 	if (O->bIsare) Dunyada(O->Isare, Mavi, TEXT(""));
 	if (O->TopcuT > 0) Dunyada(O->TopcuP, Kehreba, AQosun::Al(this) ? AQosun::DestekAd(AQosun::Al(this)->Secilen) : TEXT("topçu"), 14);
-	if (G->Ucanlar.Num()) {
-		double T = 1e9;
-		for (const auto &X : G->Ucanlar) T = FMath::Min(T, X.T);
-		Yaz(FString::Printf(TEXT("TOPÇU  %.0f s"), FMath::Max(T, 0.0)), W * .5, 92, 17, T < 6 ? Qirmizi : Kehreba, 1, true);
-	}
 	double Y = 40;
 	if (G->Rejim == ATaktikiOyun::KOMANDA) { // vəzifə yoxdur: hesab və qalan vaxt
 		const int32 Tr = G->Terefim(), Ql = FMath::Max(0, ATaktikiOyun::VAXT_HEDEF - int32(G->Vaxt));
@@ -211,7 +206,7 @@ void ATaktikiHud::Dostlar(const ATaktikiOyun *G) {
 	for (const ACanli *C : ACanli::Hami(GetWorld())) // başqa oyunçular
 		if (C->bOyuncu && C != O && C->Teref == O->Teref && (C->Sagdir() || C->GetPlayerState())) L.Add(C);
 	for (const AEsger *E : G->Deste)
-		if (E) L.Add(E);
+		if (E && (E->Sagdir() || G->Deste.Num() < 6)) L.Add(E); // ehtiyat dəstə gələndən sonra həlak olanlar siyahını uzatmır
 	if (G->Girov && G->Girov->bAzad) L.Add(G->Girov);
 	if (G->Rejim == ATaktikiOyun::KOMANDA)
 		for (const ACanli *C : ACanli::Hami(GetWorld()))
@@ -499,18 +494,30 @@ void ATaktikiHud::HavaEkrani(const AOyuncu *O, const AHava *M) {
 void ATaktikiHud::DestekEkrani(const ATaktikiOyun *G, const AOyuncu *O) {
 	const AQosun *Q = AQosun::Al(this);
 	if (!Q || O->TopcuT <= 0) return;
-	const double En = 760, X0 = W * .5 - En * .5, Y0 = H * .70;
-	static const TCHAR *Iz[4] = { TEXT("6 mərmi, 23 s"), TEXT("2 bomba, 30 s"), TEXT("dəqiq bomba, 10 s"), TEXT("cütlük, raket") };
-	Qutu(X0, Y0, En, 118, FLinearColor(0, 0, 0, .58f));
-	for (int32 I = 0; I < 4; I++) {
-		const double X = X0 + 12 + I * (En - 24) / 4;
+	constexpr int32 N = AQosun::D_SAY;
+	const double En = 930, X0 = W * .5 - En * .5, Y0 = H * .68, Xn = (En - 24) / N;
+	static const TCHAR *Iz[N] = { TEXT("6 mərmi, 23 s"), TEXT("2 bomba, 30 s"), TEXT("dəqiq bomba, 10 s"), TEXT("cütlük, raket"), TEXT("20 raket, sahə") };
+	// zərbənin sahəsi yerdə, öz adamlarımıza qədər məsafə
+	const double R = AQosun::DestekR(Q->Secilen), Mn = AQosun::DestekMin(Q->Secilen);
+	double M = 1e9;
+	UZerbeSistemi::YaxinDost(GetWorld(), 0, O->TopcuP / METR, 600, &M);
+	const bool bOlmaz = M < Mn, bTeh = M < R, bYan = FMath::Fmod(GetWorld()->GetTimeSeconds(), .5) < .32;
+	YerCevre(CevreQur(FVector2D(O->TopcuP.X, O->TopcuP.Y) / METR, R, 48), 2.5, bTeh ? Sol(Qirmizi, bYan ? .95 : .4) : Kehreba);
+	Qutu(X0, Y0, En, 146, FLinearColor(0, 0, 0, .58f));
+	for (int32 I = 0; I < N; I++) {
+		const double X = X0 + 12 + I * Xn;
 		const bool b = I == Q->Secilen;
-		const int32 N = Q->Say(I);
-		if (b) Qutu(X, Y0 + 10, (En - 24) / 4 - 8, 64, FLinearColor(1, .56f, .13f, .20f));
-		Yaz(FString::Printf(TEXT("[%d] %s"), I + 1, AQosun::DestekAd(I)), X + 10, Y0 + 16, 18, N ? (b ? Kehreba : Ag) : Sol(Boz, .5), 0, b);
-		Yaz(N ? FString::Printf(TEXT("%s   ×%d"), Iz[I], N) : FString(TEXT("yoxdur")), X + 10, Y0 + 44, 14, N ? Boz : Sol(Boz, .5));
+		const int32 Sy = Q->Say(I);
+		if (b) Qutu(X, Y0 + 10, Xn - 8, 64, FLinearColor(1, .56f, .13f, .20f));
+		Yaz(FString::Printf(TEXT("[%d] %s"), I + 1, AQosun::DestekAd(I)), X + 10, Y0 + 16, 18, Sy ? (b ? Kehreba : Ag) : Sol(Boz, .5), 0, b);
+		Yaz(Sy ? FString::Printf(TEXT("%s   ×%d"), Iz[I], Sy) : FString(TEXT("yoxdur")), X + 10, Y0 + 44, 14, Sy ? Boz : Sol(Boz, .5));
 	}
-	Yaz(FString::Printf(TEXT("Hədəfə %.0f m.   [N] təsdiq   (%.0f s)"), FVector::Dist2D(O->TopcuP, O->Minik ? O->Minik->GetActorLocation() : O->GetActorLocation()) / METR, O->TopcuT), W * .5, Y0 + 86, 17, Ag, 1, true);
+	const double Uz = FVector2D::Distance(FVector2D(O->TopcuP.X, O->TopcuP.Y), FVector2D(O->Minik ? O->Minik->GetActorLocation() : O->GetActorLocation())) / METR;
+	Yaz(FString::Printf(TEXT("Hədəfə %.0f m.   [N] təsdiq   (%.0f s)"), Uz, O->TopcuT), W * .5, Y0 + 84, 17, Ag, 1, true);
+	if (bOlmaz) Yaz(FString::Printf(TEXT("Bu hədəfə olmaz: bizimkilər %.0f m-dədir, ən azı %.0f m lazımdır"), M, Mn), W * .5, Y0 + 113, 17, Qirmizi, 1, true);
+	else if (O->bYaxinT) Yaz(FString::Printf(TEXT("TƏHLÜKƏLİ YAXIN: bizimkilər %.0f m-dədir. Yenə də atəş üçün [N]"), M), W * .5, Y0 + 113, 18, bYan ? Qirmizi : Ag, 1, true);
+	else if (bTeh) Yaz(FString::Printf(TEXT("Bizimkilər %.0f m-dədir: zərbə dalğası çatacaq"), M), W * .5, Y0 + 113, 17, Kehreba, 1, true);
+	else Yaz(M < 590 ? FString::Printf(TEXT("Ən yaxın adamımız %.0f m-dədir, təhlükəsizdir"), M) : FString(TEXT("Yaxında öz adamımız yoxdur")), W * .5, Y0 + 113, 15, Yasil, 1);
 	(void)G;
 }
 
@@ -572,7 +579,7 @@ void ATaktikiHud::Xerite(const ATaktikiOyun *G, const AOyuncu *O) {
 		for (const FDusmenQ &Q : Em.Dus) // kəşfiyyatın döyüşdən əvvəlki məlumatı
 			if (Q.bBelli && Q.Nov < EDusmen::TANK) Romb(Yr(Q.P), 5, Sol(Qirmizi, .45));
 		for (const ATexnika *Q : ATexnika::Hami(GetWorld())) {
-			if (Q->Teref && !Q->bBelli) continue;
+			if ((Q->Teref && !Q->bBelli) || Q->bBatareya) continue;
 			const FVector2D c = N(Q->GetActorLocation());
 			const FLinearColor C = Q->bDagildi ? Sol(Boz, .6) : Q->Teref ? Qirmizi : Yasil;
 			X(c + FVector2D(-10, -6), c + FVector2D(10, -6), 3, C), X(c + FVector2D(10, -6), c + FVector2D(10, 6), 3, C), X(c + FVector2D(10, 6), c + FVector2D(-10, 6), 3, C), X(c + FVector2D(-10, 6), c + FVector2D(-10, -6), 3, C);
@@ -609,8 +616,16 @@ void ATaktikiHud::Xerite(const ATaktikiOyun *G, const AOyuncu *O) {
 		Ox(O->Dron->GetActorLocation(), O->Dron->GetActorRotation().Yaw, 6, Mavi);
 		Yaz(TEXT("dron"), c.X + 12, c.Y - 8, 12, Mavi);
 	}
+	if (const UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) // gözlənilən zərbələr
+		for (const FZerbe &Z : Zs->Hami()) {
+			if (!Z.Bilinir()) continue;
+			const FVector2D c = N(Z.P * METR);
+			const FLinearColor C = Z.T < 10 ? Qirmizi : Kehreba;
+			Halqa(c, Z.R / M * B, C);
+			Yaz(FString::Printf(TEXT("%s %.0f s"), *Z.Ad, FMath::Max(Z.T, 0.0)), c.X, c.Y - 8, 13, C, 1, true);
+		}
 	if (O->bIsare) Romb(N(O->Isare), 8, Mavi), Yaz(TEXT("nişan"), N(O->Isare).X + 12, N(O->Isare).Y - 8, 12, Mavi);
-	if (O->TopcuT > 0) Halqa(N(O->TopcuP), 50 / M * B, Kehreba), Halqa(N(O->TopcuP), 6, Kehreba);
+	if (O->TopcuT > 0) Halqa(N(O->TopcuP), (AQosun::Al(this) ? AQosun::DestekR(AQosun::Al(this)->Secilen) : 95) / M * B, Kehreba), Halqa(N(O->TopcuP), 6, Kehreba);
 	for (const auto &Q : G->Ucanlar) Halqa(N(Q.P), 4, Qirmizi);
 	Ox(O->GetActorLocation(), O->GetActorRotation().Yaw, 13, Ag);
 	// göstərici
@@ -753,11 +768,14 @@ void ATaktikiHud::DrawHUD() {
 		const bool bDr = O->Dronda();
 		const ATexnika *Tx = Cast<ATexnika>(O->Minik);
 		const AHava *Hv = Cast<AHava>(O->Minik);
+		const ABolme *Bl = Cast<ABolme>(O->Minik), *Bs = ABolme::Al(this);
 		if (O->Sagdir() && !bDr && !O->Minik) Merkez(G, O);
 		Kompas(G);
 		Hedefler(G);
 		if (!bDr && !O->Minik) Dostlar(G);
-		if (Tx) {
+		if (Bl) {
+			BolmeEkrani(O, Bl);
+		} else if (Tx) {
 			TexnikaEkrani(O, Tx);
 		} else if (Hv) {
 			HavaEkrani(O, Hv);
@@ -770,14 +788,17 @@ void ATaktikiHud::DrawHUD() {
 		} else {
 			Canlanma(G);
 		}
-		if (!bDr) DestekEkrani(G, O);
+		if (!bDr && !Bl) DestekEkrani(G, O);
+		MiniXerite(G, O);
+		ZerbeEkrani(G, O);
+		if (Bs && Bs->bPanel) BolmeSecimi(Bs);
 		if (O->Ds.Hal) { // paraşütlə enir
 			const double Hn = O->YerdenHund();
 			Yaz(FString::Printf(TEXT("%.0f m"), Hn), W * .5, H * .78, 34, Hn < 25 ? Kehreba : Ag, 1, true);
 			Yaz(O->Ds.Hal == 1 ? TEXT("sərbəst düşmə") : TEXT("W A S D: günbəzi idarə et"), W * .5, H * .78 + 46, 16, Boz, 1);
 		}
 		// əməliyyatın adı ilk saniyələrdə
-		if (G->Vaxt < 7) {
+		if (G->Vaxt < 7 && !Bl) {
 			const double A = FMath::Clamp(G->Vaxt / .8, 0.0, 1.0) * FMath::Clamp((7 - G->Vaxt) / 1.5, 0.0, 1.0);
 			Yaz(G->S->Ad, W * .5, H * .22, 52, Sol(Ag, A), 1, true);
 			Yaz(FString::Printf(TEXT("%s.  %s"), G->S->AltAd, G->S->Vaxt), W * .5, H * .22 + 64, 20, Sol(Kehreba, A), 1);
@@ -793,12 +814,12 @@ void ATaktikiHud::DrawHUD() {
 	}
 	Yazisma(G);
 	if (GetNetMode() != NM_Standalone && PlayerOwner->IsInputKeyDown(EKeys::Tab)) Hesab(G);
-	if (G->bFps) Yaz(FString::Printf(TEXT("%.0f FPS    güllə %d"), Fps, GetWorld()->GetSubsystem<UGulleSistemi>()->Say()), W - 230, 40, 15, Ag);
-	if (G->bKomek) {
+	if (G->bFps) Yaz(FString::Printf(TEXT("%.0f FPS    güllə %d"), Fps, GetWorld()->GetSubsystem<UGulleSistemi>()->Say()), 48, 14, 15, Ag);
+	if (G->bKomek && !Cast<ABolme>(O->Minik)) { // bölmələrdə düymələr aşağıda yazılır
 		static const TCHAR *Km[][2] = {
 			{ TEXT("W A S D"), TEXT("hərəkət") }, { TEXT("Shift"), TEXT("qaçış, nişanda nəfəs tutma") }, { TEXT("Alt   Ctrl"), TEXT("saxla: səssiz addım, çömbəlmə") }, { TEXT("C   Z"), TEXT("çömbəlmə, uzanma") }, { TEXT("qaçarkən C   Z"), TEXT("sürüşmə, yerə atılma") }, { TEXT("Boşluq"), TEXT("tullanma, aşma, dırmanma") }, { TEXT("Q   E"), TEXT("əyilmə") },
 			{ TEXT("Sol / sağ düymə"), TEXT("atəş, nişan") }, { TEXT("R   X"), TEXT("daraq, atəş rejimi") }, { TEXT("1   2"), TEXT("silahlar") }, { TEXT("G   3"), TEXT("qumbara, tüstü") }, { TEXT("4   B"), TEXT("yük qoy, partlat") }, { TEXT("L   təkər"), TEXT("məsafəölçən, nişanda sıfırlama") },
-			{ TEXT("J   K"), TEXT("istilik kamerası, gecə görmə") }, { TEXT("U"), TEXT("lazer: görünən, infraqırmızı") }, { TEXT("V"), TEXT("dron: burax, bax, qayıt") }, { TEXT("M   N"), TEXT("taktiki xəritə, topçu və hava dəstəyi") }, { TEXT("H   F"), TEXT("yara sarı, istifadə et") }, { TEXT("F5   F6"), TEXT("dəstə: arxamca, mövqe tut") }, { TEXT("F7   F8"), TEXT("dəstə: ora get, ora basdır") }, { TEXT("F9"), TEXT("dəstə: atəş icazəsi") }, { TEXT("F1   F3   Esc"), TEXT("kömək, FPS, fasilə") },
+			{ TEXT("J   K"), TEXT("istilik kamerası, gecə görmə") }, { TEXT("U"), TEXT("lazer: görünən, infraqırmızı") }, { TEXT("V"), TEXT("dron: burax, bax, qayıt") }, { TEXT("M   N"), TEXT("taktiki xəritə, topçu və hava dəstəyi") }, { TEXT("O   I"), TEXT("xəritənin miqyası, silah seçimi") }, { TEXT("H   F"), TEXT("yara sarı, istifadə et") }, { TEXT("F5   F6"), TEXT("dəstə: arxamca, mövqe tut") }, { TEXT("F7   F8"), TEXT("dəstə: ora get, ora basdır") }, { TEXT("F9"), TEXT("dəstə: atəş icazəsi") }, { TEXT("F1   F3   Esc"), TEXT("kömək, FPS, fasilə") },
 			{ TEXT("T"), TEXT("onlayn: mikrofonla danış") }, { TEXT("Enter   Y"), TEXT("onlayn: hamıya, komandaya yaz") }, { TEXT("Tab"), TEXT("onlayn: oyunçular və hesab") }
 		};
 		static const TCHAR *Kt[][2] = { // tankın və ya piyada döyüş maşınının içində
@@ -812,11 +833,14 @@ void ATaktikiHud::DrawHUD() {
 			const bool bTx = Oy->Minik->IsA<ATexnika>();
 			Sy = bTx ? Kt : Kh, N = bTx ? UE_ARRAY_COUNT(Kt) : UE_ARRAY_COUNT(Kh);
 		}
-		const double X0 = W - 430, Y0 = 92;
-		Qutu(X0 - 20, Y0 - 14, 410, N * 25 + 26, Kolge);
+		const double X0 = W - 430, Y0 = 356; // dairəvi xəritənin altında
+		const bool bBl = ABolme::Al(this) && !Cast<AHava>(O->Minik);
+		const double Ar = FMath::Min(25.0, (H - 196 - Y0) / (N + bBl)); // sursat göstəricisinin üstünə düşməsin
+		Qutu(X0 - 20, Y0 - 14, 410, (N + bBl) * Ar + 26, FLinearColor(0, 0, 0, .60f));
+		if (bBl) Yaz(TEXT("Tab"), X0, Y0 + N * Ar, 14, Kehreba), Yaz(TEXT("artilleriya, aviasiya: bölməni dəyiş"), X0 + 140, Y0 + N * Ar, 14, Ag);
 		for (int32 I = 0; I < N; I++) {
-			Yaz(Sy[I][0], X0, Y0 + I * 25, 14, Kehreba);
-			Yaz(Sy[I][1], X0 + 140, Y0 + I * 25, 14, Ag);
+			Yaz(Sy[I][0], X0, Y0 + I * Ar, 14, Kehreba);
+			Yaz(Sy[I][1], X0 + 140, Y0 + I * Ar, 14, Ag);
 		}
 	}
 	Perde(G);

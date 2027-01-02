@@ -1,6 +1,7 @@
 #include "Oyuncu.h"
 #include "Texnika.h"
 #include "Qosun.h"
+#include "Zerbe.h"
 #include "Dunya.h"
 
 #include "Camera/CameraComponent.h"
@@ -254,6 +255,32 @@ void AOyuncu::Silahlandir(const TArray<FString> &Adlar, int32 Qm, int32 Ts, int3
 	YukSay = Yk;
 	if (const ATaktikiOyun *G = ATaktikiOyun::Al(this); G && G->S) DronSay = G->S->Dron;
 	if (bHazir) Sec(0);
+}
+/// Qalan sursatın payı saxlanır: silah dəyişmək sursat artırmasın
+void AOyuncu::SilahDeyis(const FString &Es, const FString &Tp) {
+	if (Slot.Num() < 2 || !Sagdir()) return;
+	const FString *Ad[2] = { &Es, &Tp };
+	int32 Yn = -1;
+	for (int32 I = 1; I >= 0; I--) {
+		FSlot &X = Slot[I];
+		if (*Ad[I] == X.S->Ad || Silahlar::No(**Ad[I]) < 0) continue;
+		double Ql = X.Daraq;
+		for (const int32 N : X.Ehtiyat) Ql += N;
+		const double Tam = (X.S->Tek() ? 1.0 : double(X.S->daraq)) * X.S->daraq_say + X.S->daraq - 1;
+		FSlot Y;
+		Y.S = &Silahlar::S(*Ad[I]);
+		Y.Rejim = Y.S->avto ? 2 : 0;
+		Y.Sifir = Y.S->sifir;
+		Y.Daraq = Y.S->daraq - 1;
+		Y.Ehtiyat.Init(Y.S->Tek() ? 1 : Y.S->daraq, FMath::Clamp(FMath::CeilToInt32(Y.S->daraq_say * Ql / FMath::Max(Tam, 1.0)), 1, Y.S->daraq_say));
+		X = Y;
+		Yn = I;
+	}
+	if (Yn < 0) return;
+	DeyHedef = -1;
+	DeyVaxt = 0;
+	if (bHazir) Sec(Yn);
+	Ses::Ui(this, TEXT("daraq_otur"), -4);
 }
 void AOyuncu::SursatVer() {
 	for (FSlot &X : Slot) X.Ehtiyat.Init(X.S->Tek() ? 1 : X.S->daraq, X.S->daraq_say);
@@ -662,10 +689,10 @@ bool AOyuncu::HedefYeri(FVector &P) const {
 bool AOyuncu::DestekIsi() {
 	AQosun *Q = TopcuT > 0 ? AQosun::Al(this) : nullptr;
 	if (!Q) return false;
-	static const FKey L[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
-	for (int32 I = 0; I < 4; I++)
+	static const FKey L[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+	for (int32 I = 0; I < AQosun::D_SAY; I++)
 		if (Bas(L[I], true)) {
-			if (Q->Say(I)) Q->Secilen = I, TopcuT = 8, Ses::Ui(this, TEXT("klik"), -8, 1.2);
+			if (Q->Say(I)) Q->Secilen = I, TopcuT = 8, bYaxinT = false, Ses::Ui(this, TEXT("klik"), -8, 1.2);
 			else ATaktikiOyun::MesajY(this, TEXT("Bu dəstək qalmayıb"), AQosun::DestekAd(I));
 		}
 	return true;
@@ -677,12 +704,20 @@ void AOyuncu::TopcuDuyme() {
 		if (!Q->DestekVar()) {
 			ATaktikiOyun::MesajY(this, TEXT("Dəstək qalmayıb"), TEXT("Qərargah"));
 		} else if (TopcuT > 0) {
+			if (double M; !bYaxinT && UZerbeSistemi::YaxinDost(GetWorld(), 0, TopcuP / METR, AQosun::DestekR(Q->Secilen), &M) && M >= AQosun::DestekMin(Q->Secilen)) {
+				bYaxinT = true; // zərbə dalğası bizimkilərə çatır: əmr bir dəfə də soruşulur
+				TopcuT = 6;
+				Ses::Ui(this, TEXT("tx_siren"), -8);
+				return;
+			}
 			TopcuT = 0;
+			bYaxinT = false;
 			Q->Cagir(this, TopcuP);
 		} else if (bXerite || HedefYeri(TopcuP)) {
 			if (bXerite) TopcuP = G->XeriteYeri(XrK);
 			if (!Q->Say(Q->Secilen)) Q->Novbeti();
 			TopcuT = 8;
+			bYaxinT = false;
 			Ses::Ui(this, TEXT("klik"), -8, 1.2);
 		} else {
 			ATaktikiOyun::MesajY(this, TEXT("Hədəf görünmür, yerə və ya binaya bax"));

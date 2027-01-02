@@ -78,6 +78,7 @@ void ASinaq::Tick(float Dt) {
 	if (Nov == TEXT("axin")) return Axin(Dt);
 	if (Nov == TEXT("dunya")) return Dunya(Dt);
 	if (Nov == TEXT("meydan")) return Meydan(Dt);
+	if (Nov == TEXT("bolme")) return Bolmeler(Dt);
 	if (Nov == TEXT("planla")) return PlanOtagi();
 	if (Nov == TEXT("hesab")) {
 		if (!bHesab) bHesab = true, Hesab();
@@ -306,12 +307,28 @@ void ASinaq::Axin(float Dt) {
 		case 33:
 			if (Planlama::Emr(TEXT("hazır?")) == TEXT("1")) Bax(TEXT("planlama otağı"), Gi->Emr.No == 3), Sekil(TEXT("axin_plan")), Kecdi();
 			break;
-		case 34:
-			if (K > .8) Klik(TEXT("Döyüşə başla")), Kecdi();
+		case 34: // planlamadan silahxanaya: kamera və plan yerində qalmalıdır
+			if (K > .8) Klik(TEXT("Silah seç")), Ad = 340, Son = Sm;
+			break;
+		case 340:
+			if (K > 1) Bax(TEXT("planlamadan silahxana"), Gi->Sehife() == EMenyu::SILAHXANA), Klik(TEXT("AK-74")), Kecdi();
+			break;
+		case 341:
+			if (K > .8) Bax(TEXT("silah seçildi"), Gi->Silah == TEXT("AK-74")), Sekil(TEXT("axin_plan_silah")), Kecdi();
+			break;
+		case 342:
+			if (K > .6) Klik(TEXT("Hazırdır")), Kecdi();
+			break;
+		case 343:
+			if (K > 1) Bax(TEXT("silahxanadan plana qayıtdı"), Gi->Sehife() == EMenyu::PLAN && Gi->Emr.No == 3 && Planlama::Emr(TEXT("hal")) == TEXT("2") && Tap(TEXT("AK-74")).IsValid()), Sekil(TEXT("axin_plan_qayit")), Kecdi();
+			break;
+		case 344:
+			if (K > .6) Klik(TEXT("Döyüşə başla")), Ad = 35, Son = Sm;
 			break;
 		case 35:
 			if (G->S && O && !GetWorld()->IsPaused() && G->Vaxt > 1.5) {
 				Bax(TEXT("döyüşdə səhifə ekrandan getdi"), Gi->Sehife() == EMenyu::YOX && G->SNo == Ssenariler::QARABAG);
+				Bax(TEXT("seçilən silah əldədir"), FString(O->Silah.Ad) == TEXT("AK-74"));
 				Sekil(TEXT("axin_doyus"));
 				Bas0 = O->GetActorLocation();
 				Duyme(EKeys::W, true);
@@ -327,7 +344,16 @@ void ASinaq::Axin(float Dt) {
 			}
 			break;
 		case 37:
-			if (K > .7) Klik(TEXT("Planı dəyiş")), Kecdi();
+			if (K > .7) Klik(TEXT("Silahı dəyiş")), Ad = 370, Son = Sm;
+			break;
+		case 370: // döyüşün içində, fasilədən
+			if (K > .8) Bax(TEXT("döyüşdə silahxana"), Gi->Sehife() == EMenyu::SILAHXANA && GetWorld()->IsPaused()), Klik(TEXT("HK416")), Kecdi();
+			break;
+		case 371:
+			if (K > .6) Klik(TEXT("Hazırdır")), Kecdi();
+			break;
+		case 372:
+			if (K > .6) Bax(TEXT("döyüşdə silah dəyişdi"), Gi->Sehife() == EMenyu::FASILE && O && FString(O->Silah.Ad) == TEXT("HK416")), Klik(TEXT("Planı dəyiş")), Ad = 38, Son = Sm;
 			break;
 		case 38:
 			if (K > 2 && Planlama::Emr(TEXT("hazır?")) == TEXT("1")) Bax(TEXT("plana qayıtdı, plan qalıb"), Gi->Emr.No == 3 && Gi->Emr.Biz.Num() > 1), Klik(TEXT("Xəritəyə qayıt")), Kecdi();
@@ -732,7 +758,7 @@ void ASinaq::Cihazlar(float Dt) {
 		A.Add({ 32.3, [=, this] { Duy(EKeys::V); } });
 		A.Add({ 33.3, [=, this] { Yox(TEXT("V özünə qayıtdı"), !O->Dronda() && O->Dron), Sk(TEXT("15_isareler")); } });
 		A.Add({ 33.5, [=, this] { Duy(EKeys::M); } });
-		A.Add({ 33.8, [=, this] { Bas(EKeys::MouseX, IE_Axis, 60), Bas(EKeys::MouseY, IE_Axis, 190); } });
+		A.Add({ 33.8, [=, this] { Bas(EKeys::MouseX, IE_Axis, 80), Bas(EKeys::MouseY, IE_Axis, 255); /* 60 m-dən yaxına atəş açılmır */ } });
 		A.Add({ 34.2, [=, this] { Duy(EKeys::RightMouseButton); } });
 		A.Add({ 34.5, [=, this] { Duy(EKeys::N); } });
 		A.Add({ 35.2, [=, this] { Yox(TEXT("M xəritə"), O->bXerite), Yox(TEXT("sağ düymə nişan"), O->bIsare), Sk(TEXT("16_xerite")); } });

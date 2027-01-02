@@ -29,6 +29,7 @@
 #include "Sebeke.h"
 #include "Ses.h"
 #include "Sinaq.h"
+#include "Zerbe.h"
 
 ATaktikiOyun::ATaktikiOyun() {
 	PrimaryActorTick.bCanEverTick = true;
@@ -381,7 +382,7 @@ void ATaktikiOyun::TopcuCagir(ACanli *Kim, const FVector &P) {
 	for (const ACanli *K : ACanli::Hami(GetWorld())) {
 		const AEsger *E = Cast<AEsger>(K);
 		if (!K->Sagdir() || (K->Teref != Kim->Teref && !(E && E->bGirov))) continue;
-		if (const double M = FVector::Dist2D(K->GetActorLocation(), P) / METR; M < 50) {
+		if (const double M = FVector::Dist2D(K->GetActorLocation(), P) / METR; M < 60 && !K->bIcerde) {
 			Mesaj(this, FString::Printf(TEXT("Atəş olmaz: %s hədəfdən %.0f m-dədir"), K == Kim ? TEXT("sən") : *K->Ad, FMath::FloorToDouble(M)), TEXT("Topçu"));
 			return;
 		}
@@ -398,11 +399,16 @@ void ATaktikiOyun::TopcuCagir(ACanli *Kim, const FVector &P) {
 		T.Add(float(T0 + I * .9 + Ixtiyari(0, .8)));
 	}
 	TopcuM(L, T);
+	if (Qosun) Qosun->BatareyaGoster(FVector2D(P) / METR, 6);
 	Mesaj(this, FString::Printf(TEXT("Atəş açıldı, %.0f saniyəyə çatır. Başını aşağı tut!"), T0), TEXT("Topçu"));
 }
 void ATaktikiOyun::TopcuM_Implementation(const TArray<FVector_NetQuantize10> &P, const TArray<float> &T) {
 	Ucanlar.Reset();
-	for (int32 I = 0; I < FMath::Min(P.Num(), T.Num()); I++) Ucanlar.Add({ P[I], T[I] });
+	FVector Mk = FVector::ZeroVector;
+	float T0 = 1e9f, T1 = 0;
+	for (int32 I = 0; I < FMath::Min(P.Num(), T.Num()); I++) Ucanlar.Add({ P[I], T[I] }), Mk += P[I], T0 = FMath::Min(T0, T[I]), T1 = FMath::Max(T1, T[I]);
+	if (Ucanlar.Num())
+		if (UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) Zs->Elan(TEXT("Artilleriya"), 0, Mk / Ucanlar.Num() / METR, 95, T0, T1 - T0 + .5);
 }
 void ATaktikiOyun::TopcuYenile(double Dt) {
 	for (int32 I = Ucanlar.Num() - 1; I >= 0; I--) {
@@ -548,6 +554,11 @@ void ATaktikiOyun::QarabagBasla() {
 		if (Q.Noqte.Num()) Ac(Q.Noqte[0], Q.Daxil == EDaxil::HELI ? 15 : 5);
 	for (const FDusmenQ &Q : E.Dus) Ac(Q.P, Q.Nov >= EDusmen::TANK ? 6 : 1.5);
 	Ac(E.H, 4);
+	for (int32 B = 0; B < 2; B++) { // arxadakı batareyaların mövqeyi
+		const FVector2D P = Emeliyyat::BatareyaYeri(E, B == 1);
+		const double Yn = FMath::DegreesToRadians(E.Yon + 90);
+		for (int32 I = -1; I <= 1; I++) Ac(P + FVector2D(FMath::Cos(Yn), FMath::Sin(Yn)) * I * 20, 13);
+	}
 	AMuhit::Al(GetWorld())->Qur(S->Gun);
 	D->Qur(E.Mk, false);
 	SGoz = S;
@@ -556,26 +567,34 @@ void ATaktikiOyun::QarabagBasla() {
 	bGozle = true;
 	Gi->Ac(EMenyu::YUKLE);
 }
-/// Taktiki xəritə üçün döyüş sahəsinin yuxarıdan şəkli
+/// Taktiki xəritə üçün döyüş sahəsinin yuxarıdan şəkli, bir də dairəvi xəritə üçün geniş ətraf
 void ATaktikiOyun::PlanCek() {
-	const double En = Ssenariler::PlanYeri(TEXT("Qarabag")).Z * METR;
-	PlanRt = NewObject<UTextureRenderTarget2D>(this);
-	PlanRt->RenderTargetFormat = RTF_RGBA8_SRGB;
-	PlanRt->InitAutoFormat(2048, 2048);
-	PlanRt->UpdateResourceImmediate(true);
-	ASceneCapture2D *A = GetWorld()->SpawnActor<ASceneCapture2D>(FVector(0, 0, 90000), FRotator(-90, -90, 0));
-	USceneCaptureComponent2D *C = A->GetCaptureComponent2D();
-	C->ProjectionType = ECameraProjectionMode::Orthographic;
-	C->OrthoWidth = float(En);
-	C->TextureTarget = PlanRt;
-	C->CaptureSource = SCS_BaseColor;
-	C->bCaptureEveryFrame = false;
-	C->bCaptureOnMovement = false;
-	C->ShowFlags.SetFog(false);
-	C->ShowFlags.SetAtmosphere(false);
-	C->ShowFlags.SetDistanceCulledPrimitives(true); // 900 m-dən binalar da görünsün
-	C->CaptureScene();
-	A->SetLifeSpan(3);
+	auto Cek = [&](double En, int32 Px, double Z, bool bHamisi) {
+		UTextureRenderTarget2D *R = NewObject<UTextureRenderTarget2D>(this);
+		R->RenderTargetFormat = RTF_RGBA8_SRGB;
+		R->InitAutoFormat(Px, Px);
+		R->UpdateResourceImmediate(true);
+		ASceneCapture2D *A = GetWorld()->SpawnActor<ASceneCapture2D>(FVector(0, 0, Z), FRotator(-90, -90, 0));
+		USceneCaptureComponent2D *C = A->GetCaptureComponent2D();
+		C->ProjectionType = ECameraProjectionMode::Orthographic;
+		C->OrthoWidth = float(En);
+		C->TextureTarget = R;
+		C->CaptureSource = SCS_BaseColor;
+		C->bCaptureEveryFrame = false;
+		C->bCaptureOnMovement = false;
+		C->ShowFlags.SetFog(false);
+		C->ShowFlags.SetAtmosphere(false);
+		C->ShowFlags.SetDistanceCulledPrimitives(bHamisi); // 900 m-dən binalar da görünsün
+		C->CaptureScene();
+		A->SetLifeSpan(3);
+		return R;
+	};
+	PlanRt = Cek(Ssenariler::PlanYeri(TEXT("Qarabag")).Z * METR, 2048, 90000, true);
+	double Z = 300; // kamera ən hündür dağdan bir az yuxarıda: mühərrik ondan 2621 m-dən dərini çəkmir
+	if (const ADunya *D = ADunya::Al(this))
+		for (double X = -.5; X <= .5; X += .025)
+			for (double Y = -.5; Y <= .5; Y += .025) Z = FMath::Max(Z, D->Hund(X * GENIS_M, Y * GENIS_M) + 90);
+	GenisRt = Cek(GENIS_M * METR, 2048, Z * METR, false);
 }
 
 /// Əsas menyu: azad Şuşa, meydanda bayraq, bizim əsgərlər gəzir, kamera yavaş süzülür
@@ -839,12 +858,15 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 			if (!E || E->Teref != 1 || !E->Doyuscu()) continue;
 			if (!E->Sabitdir()) {
 				E->HucumaKec(Mr);
-				if (bSinib && !E->Gorur() && FVector::Dist2D(E->GetActorLocation(), Mr) > 60 * METR) Cek++;
+				// uzaqdan bizi görən, amma yaxınlaşmayan tək düşmən də əməliyyatı saxlamır
+				if (const double M = FVector::Dist2D(E->GetActorLocation(), Mr) / METR; bSinib && M > 60 && (!E->Gorur() || M > 200 || Vaxt - SonDalgaV > 210)) Cek++;
 			} else if (!E->Gorur()) Hucumda--;
 		}
 		if (Cek && Hucumda - Cek <= 0) {
 			Hucumda -= Cek;
 			if (!bCekildi && Dalga >= S->Dalgalar.Num()) bCekildi = true, Mesaj(this, TEXT("Hücum sındı: düşmənin qalanı geri çəkilir"));
+		} else if (Hucumda > 0 && Dalga >= S->Dalgalar.Num() && Vaxt - SonDalgaV > 150) {
+			QalanlariDe(Mr, 250, Dt); // qalanlar xəritədə görünür, oyunçu axtarıb tapmalı olmur
 		}
 	}
 	if (bMudafie && Dalga < S->Dalgalar.Num()) {
@@ -1005,6 +1027,7 @@ void ATaktikiOyun::Tick(float Dt) {
 	if (C->WasInputKeyJustPressed(EKeys::F1)) bKomek = !bKomek;
 	if (C->WasInputKeyJustPressed(EKeys::F3)) bFps = !bFps;
 	if (C->WasInputKeyJustPressed(EKeys::Escape) && Gi && Hal == GEDIR) Gi->Ac(EMenyu::FASILE);
+	else if (C->WasInputKeyJustPressed(EKeys::I) && Gi && Hal == GEDIR && O && O->Sagdir() && Gi->Sehife() == EMenyu::YOX && !Gi->Yazir()) Gi->SilahxanaAc(EMenyu::YOX);
 	if (HasAuthority()) {
 		int32 Ds = 0, Is = 0;
 		for (ACanli *K : TArray<ACanli *>(ACanli::Hami(GetWorld()))) {

@@ -12,6 +12,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hava.h"
+#include "Bolme.h"
 #include "Oyuncu.h"
 #include "Ses.h"
 #include "TaktikiOyun.h"
@@ -194,6 +195,12 @@ bool AOyuncu::MinikIsi(double Dt) {
 		if (bXerite) XrK = FVector2D(FMath::Clamp(XrK.X + X * .016, 0.0, 1.0), FMath::Clamp(XrK.Y - Y * .016, 0.0, 1.0));
 		else if (ATexnika *T = Cast<ATexnika>(Minik)) T->Dondur(X * h, Y * h);
 		else if (AHava *H = Cast<AHava>(Minik)) H->Dondur(X * h, Y * h);
+		else if (ABolme *B = Cast<ABolme>(Minik)) B->Dondur(X * h, Y * h);
+	}
+	if (Cast<ABolme>(Minik)) { // başqa bölmədə: rəqəmlər və N həmin bölmənin özünündür
+		XeriteIsi();
+		if (Bas(EKeys::J, true)) IstilikQoy(!Istilik());
+		return true;
 	}
 	TopcuT = FMath::Max(TopcuT - Dt, 0.0);
 	XeriteIsi();

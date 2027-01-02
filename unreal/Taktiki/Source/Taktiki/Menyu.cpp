@@ -250,8 +250,7 @@ private:
 	}
 	/// Silahxana: solda bölmələr və silahlar, sağda fırlanan model və göstəricilər
 	TSharedRef<SWidget> Silahxana() {
-		const FSsenari &S = *Ssenariler::Nomre(Gi->Secilen);
-		const FString Es = Gi->Silah.IsEmpty() ? FString(S.Silah) : Gi->Silah, Tp = Gi->Tapanca.IsEmpty() ? FString(S.Tapanca) : Gi->Tapanca;
+		const FString Es = Gi->EsasSilah(), Tp = Gi->TapancaAd();
 		const ESinif Cr = ESinif(Gi->Sinif);
 		const FSilah *Gs = &Silahlar::S(Cr == ESinif::Tapanca ? Tp : Es);
 		TArray<FString> Bl;
@@ -559,8 +558,8 @@ private:
 		V->AddSlot().AutoHeight().Padding(0, 34, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Davam et"), [this] { Gi->Ac(EMenyu::YOX); }, 26, true)];
 		if (!Gi->Onlayn() || Gi->EvSahibi()) V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Yenidən başla"), [this] { Gi->Basla(Oyun()->SNo); }, 26)];
 		if (G && G->SNo == Ssenariler::QARABAG) V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Planı dəyiş"), [this] { Gi->Planla(true); }, 26)];
+		if (Gi->Onlayn() || (G && G->Oyuncu() && G->Oyuncu()->Sagdir())) V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Silahı dəyiş"), [this] { Gi->SilahxanaAc(EMenyu::FASILE); }, 26)];
 		if (Gi->Onlayn()) { // seçilən silah növbəti canlananda verilir
-			V->AddSlot().AutoHeight().Padding(0, 0, 0, 8).HAlign(HAlign_Left)[Duyme(TEXT("Silahı dəyiş"), [this] { Gi->Secilen = Oyun()->SNo; Gi->Sinif = 0; Gi->SilahdanGeri = EMenyu::FASILE; Gi->Ac(EMenyu::SILAHXANA); }, 26)];
 			V->AddSlot().AutoHeight().Padding(3, 0, 0, 12)[Yazi(TEXT("Yeni silah növbəti canlananda verilir"), 16, Boz)];
 			if (Gi->EvSahibi()) {
 				V->AddSlot().AutoHeight().Padding(3, 8, 0, 6)[Yazi(TEXT("İnternetdən gələn dost üçün kod"), 17, Vurgu, true)];
@@ -859,19 +858,43 @@ void UTaktikiGi::Tetbiq() {
 		G->Oyuncu()->BazaFov = Sx->Fov;
 	}
 }
+FString UTaktikiGi::EsasSilah() const {
+	static const FSsenari Adi{};
+	const FSsenari *S = Ssenariler::Nomre(Secilen);
+	return Silah.IsEmpty() ? FString((S ? S : &Adi)->Silah) : Silah;
+}
+FString UTaktikiGi::TapancaAd() const {
+	static const FSsenari Adi{};
+	const FSsenari *S = Ssenariler::Nomre(Secilen);
+	return Tapanca.IsEmpty() ? FString((S ? S : &Adi)->Tapanca) : Tapanca;
+}
+void UTaktikiGi::SilahxanaAc(EMenyu Geri) {
+	const ATaktikiOyun *G = ATaktikiOyun::Al(this);
+	if (Geri == EMenyu::PLAN) Secilen = Ssenariler::QARABAG;
+	else if (G && G->S) Secilen = G->SNo;
+	Sinif = FMath::Max(0, int32(Silahlar::S(EsasSilah()).Sinif)); // əldəki silahın bölməsi açılır
+	SilahdanGeri = Geri;
+	Ac(EMenyu::SILAHXANA);
+}
 void UTaktikiGi::Ac(EMenyu S) {
 	UGameViewportClient *V = GetGameViewportClient();
 	APlayerController *C = GetFirstLocalPlayerController();
 	if (!V) return;
 	const EMenyu On = Sh;
 	if (Vid) V->RemoveViewportWidgetContent(Vid.ToSharedRef());
+	if (On == EMenyu::PLAN && S == EMenyu::SILAHXANA) PlanVid = Vid;
 	Vid.Reset();
 	Sh = S;
 	if (S != EMenyu::YOX) YaziBagla();
 	const ATaktikiOyun *G = ATaktikiOyun::Al(this);
 	const bool bOyunda = G && G->S;
 	if (G && G->Oyuncu()) G->Oyuncu()->bIdare = S == EMenyu::YOX;
-	if (bOyunda && !Onlayn()) UGameplayStatics::SetGamePaused(this, S == EMenyu::FASILE || S == EMenyu::AYAR || S == EMenyu::NETICE);
+	if (bOyunda && !Onlayn()) UGameplayStatics::SetGamePaused(this, S == EMenyu::FASILE || S == EMenyu::AYAR || S == EMenyu::NETICE || S == EMenyu::SILAHXANA);
+	if (On == EMenyu::SILAHXANA && S != EMenyu::SILAHXANA) {
+		if (GetWorld()) AVitrin::Al(GetWorld())->Destroy();
+		if (Secilen == Ssenariler::QARABAG && Sx && (Sx->Silah != Silah || Sx->Tapanca != Tapanca)) Sx->Silah = Silah, Sx->Tapanca = Tapanca, Saxla();
+		if (bOyunda && !Onlayn() && G->Oyuncu()) G->Oyuncu()->SilahDeyis(EsasSilah(), TapancaAd()); // onlayn oyunda növbəti canlananda verilir
+	}
 	if (S == EMenyu::YOX) {
 		if (C) {
 			C->bShowMouseCursor = false;
@@ -880,8 +903,10 @@ void UTaktikiGi::Ac(EMenyu S) {
 		}
 		return;
 	}
-	if (On == EMenyu::SILAHXANA && S != EMenyu::SILAHXANA && GetWorld()) AVitrin::Al(GetWorld())->Destroy();
-	TSharedRef<SWidget> M = S == EMenyu::PLAN ? Planlama::Yarat(this) : StaticCastSharedRef<SWidget>(SNew(SMenyu, this, S, On));
+	const bool bDavam = S == EMenyu::PLAN && On == EMenyu::SILAHXANA && PlanVid;
+	TSharedRef<SWidget> M = bDavam ? PlanVid.ToSharedRef() : S == EMenyu::PLAN ? Planlama::Yarat(this) : StaticCastSharedRef<SWidget>(SNew(SMenyu, this, S, On));
+	if (S != EMenyu::SILAHXANA) PlanVid.Reset();
+	if (bDavam) Planlama::Emr(TEXT("yenilə"));
 	Vid = M;
 	V->AddViewportWidgetContent(M, 100);
 	if (C) {
@@ -920,6 +945,7 @@ void UTaktikiGi::Basla(int32 No) {
 }
 void UTaktikiGi::Planla(bool bDavam) {
 	bAnaya = true;
+	if (Silah.IsEmpty() && Tapanca.IsEmpty() && Sx) Silah = Sx->Silah, Tapanca = Sx->Tapanca; // əvvəlki oyunda seçilən
 	bPlanDavam = bDavam && Emr.bHazir;
 	Rejim = 0;
 	Kec(TEXT("Qarabag"), TEXT("Ssenari=qarabag_plan"));

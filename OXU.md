@@ -203,8 +203,11 @@ Hazır əməliyyatlar: yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, 
 | Su-25 | 4 | iki bomba gedişi |
 | Zərbə PUA-sı | 4 | uzaqdakı haubitsanı, zeniti və tankı dəqiq vurur |
 | Topçu zərbəsi | 1 | altı mərmi, 23 saniyəyə çatır |
+| Reaktiv artilleriya | 3 | iyirmi raketlik yaylım, böyük sahəni tutur. Hədəfdən 200 m aralı dur |
 
 Büdcə 20 xaldır, güclü düşmənə qarşı 27.
+
+Aşağıdakı lövhədə **öz silahını** seçirsən ("Silah seç"), onu döyüşdə I ilə və ya fasilədə "Silahı dəyiş" ilə də dəyişmək olur. Sağdakı lövhədə **döyüşə hansı bölmədə başlayacağını** seçirsən: komandir, artilleriya, reaktiv artilleriya, Mi-24, Su-25 və ya PUA.
 
 | Hərəkət | İş |
 |---|---|
@@ -226,7 +229,26 @@ Büdcə 20 xaldır, güclü düşmənə qarşı 27.
 |---|---|
 | F | tanka, maşına, helikopterə min və düş; təyyarədə yaşıl işıqda atıl; paraşütü aç |
 | N, sonra 1-4, sonra N | dəstək çağır: topçu, Su-25, PUA, Mi-24 (plandan qalanlar) |
-| M | taktiki xəritə: planın yolları, bizim texnika, aviasiya, görünən düşmən |
+| M | taktiki xəritə: planın yolları, bizim texnika, aviasiya, görünən düşmən, zərbə zonaları |
+| O | yuxarı sağdakı kompas-xəritənin miqyası |
+| I | silahxana: əsas silah və tapança (oyun dayanır, patronun payı saxlanır) |
+| Tab | bölmə seç: artilleriya, reaktiv artilleriya, Mi-24, Su-25, PUA, yenə komandir |
+
+**Kompas-xəritə** yuxarı sağda dairədir. Baxdığın tərəf həmişə yuxarıdadır, haşiyədə cəhətlər (Şm, Ş, C, Q) fırlanır. Yaşıl bizimkilər, qırmızı görünən düşmən, sarı romb vəzifə, dairələr zərbə zonalarıdır.
+
+**Öz atəşimizdən xəbərdarlıq.** Artilleriya, raket, bomba və PUA atəş açan kimi ekranın yuxarısında onun vaxtı və məsafəsi yazılır, zona yerdə və xəritədə dairə ilə göstərilir. Zonanın içindəsənsə, qırmızı "ZƏRBƏ ZONASI: QAÇ!" lövhəsi, sirena, qalan saniyə və çıxış istiqaməti görünür. Dəstən və maşınlar zonadan özləri çıxır. Özünə çox yaxın yerə atəş istəyəndə oyun ikinci təsdiq istəyir.
+
+**Başqa bölmədə döyüş.** Tab ilə keçəndə dəstən planı özü davam etdirir: irəliləyir, yeri tutur, bayrağı qaldırır. Dəstə itirilsə, üç dəfəyə qədər altı nəfərlik ehtiyat dəstə gəlir. Onlar da itsə, iki dəqiqə ərzində komandirə qayıtmaq lazımdır, yoxsa əməliyyat uğursuz bitir. Texnikanı və gəmini itirəndə komandirə qayıdırsan.
+
+| Bölmə | İdarə |
+|---|---|
+| Artilleriya (üç haubitsa) | siçan və W A S D müşahidə dronu, 1 / 2 / 3 qəlpəli, tüstü, işıq mərmisi, sol düymə atəş, V silahların yanından bax. İkinci yaylım əvvəlkinin yaxınlığına düşəndə daha dəqiqdir |
+| Reaktiv artilleriya (iki qurğu) | eynidir, 1 / 2 / 3 yaylımda 10, 20 və ya 40 raket |
+| Mi-24 | siçan istiqamət, W S A D, Boşluq / Ctrl hündürlük, sağ düymə nişangah, 1 top, 2 S-8, 3 idarə olunan raket, G istilik tələsi |
+| Su-25 | siçan istiqamət, W S sürət, 1 top, 2 raket, 3 bomba (düşəcəyi yer ekranda görünür), G istilik tələsi |
+| PUA | siçan kamera, W A S D dövrənin yeri, təkər yaxınlaşdırma, J istilik kamerası, sol düymə idarə olunan bomba |
+
+Topçunun və PUA-nın sursatı qurtaranda arxadan yenisi gəlir. Helikopter və təyyarə sursatı arxa zonaya uçub doldurur.
 
 Texnikanın içində: W A S D sür, Boşluq əyləc, siçan qüllə, sağ düymə nişangah, təkər böyütmə, 1 / 2 / 3 mərmi növü, sol düymə top, E pulemyot, G tüstü pərdəsi, F düş. Düymələrin siyahısı F1-də maşına görə dəyişir.
 
@@ -263,6 +285,7 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/zerbe.sh` | Oyunçuya əsl güllə dəyir (bud, baldır, onurğa, bazu, zireh, ağciyər, baş, qan itkisi, dronda ikən), sonra əsl düymələrlə yerimə, atəş, sarğı və qaçış yoxlanır. 10 hal, 1 dəqiqə, nəticə `unreal/log/zerbe.log` |
 | `unreal/olumlu.sh <saniyə> <ssenari> ...` | Bot ölümlü oyunçu ilə döyüşür. Nəticə `unreal/log/olumlu.log` |
 | `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
+| `unreal/bolme.sh <hissələr>` | Bölmələrin, kompas-xəritənin, zərbə xəbərdarlığının və silah dəyişmənin sınağı: 1 piyada, 2 artilleriya, 3 reaktiv, 4 Mi-24, 5 Su-25, 6 PUA, 7 qayıdış, 8 bütün döyüş bir bölmədən (`-Rol=1`-`5`). `SAKIT=1` şəkilsiz işləyir. Sonda `səhv 0` yazılmalıdır |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. `CELD=1` ilə oyun vaxtı kompüterin gücü çatdığı qədər sürətli gedir. Yekun: `unreal/log/paralel.log` |
 | `unreal/sina.sh planla 100 -Ssenari=qarabag_plan -Yer=0` | Planlama otağı başdan-axıra: xəritə, plan, əsl siçanla sürükləmə, simulyasiya, helikopter desantı, döyüşə keçid. `meydan 200 -Ssenari=qarabag_0 -Bolme=123456789` texnika, aviasiya və desantın şəkilləri, `hesab 60 -Ssenari=qarabag_plan` 16 yerin simulyasiya cədvəli |
 | `unreal/internet.sh <saniyə> <ssenari> <1\|2> [-KanalRele]` | İnternet otağının sınağı: biri kod alır, o biri kodla qoşulur. `-KanalRele` birbaşa yolu bağlayır, `YERLI=29990` Cloudflare olmadan yoxlayır, `PAKET=1` hazır paketi yoxlayır. Cloudflare bir ünvandan qısa müddətdə çox otaq açmağa icazə vermir, ona görə arada 15 dəqiqə gözləyin |
@@ -312,7 +335,7 @@ Kodu bilən hər kəs otağa girə bilər, ona görə onu yalnız dostunuza gön
 | U | lazer nişangah | birinci basış qırmızı lazer, gecə ikinci basış infraqırmızı lazer (yalnız gecə cihazı ilə görünür), sonra sönür. Gecə lazeri yandıranı düşmən daha asan görür |
 | V | dron | birinci basış buraxır, sonrakılar dronla öz gözün arasında keçirir. Dron havada asılı qalır |
 | M | taktiki xəritə | sol düymə dəstəni göndərir, sağ düymə öz nişanını qoyur, N kursorun yerinə topçu çağırır |
-| N | topçu atəşi | 155 mm, 6 mərmi. Birinci N hədəfi göstərir, 5 saniyə içində ikinci N təsdiqləyir. Yaxında (50 m) özününkülər varsa, atəş açılmır. Yalnız Karvan, Qala, Şimşək və Şuşa əməliyyatlarında |
+| N | topçu atəşi | 155 mm, 6 mərmi. Birinci N hədəfi göstərir, 5 saniyə içində ikinci N təsdiqləyir. Yaxında (60 m) özününkülər varsa, atəş açılmır. Yalnız Karvan, Qala, Şimşək və Şuşa əməliyyatlarında |
 
 Dronu idarə etmək: W A S D uçuş, Boşluq və Ctrl hündürlük, Shift sürətli, siçan baxış, təkər yaxınlaşdırma, sol düymə qumbara (sarı dairə düşəcəyi yeri göstərir), J istilik, N baxdığı yerə topçu, G geri qaytarır.
 

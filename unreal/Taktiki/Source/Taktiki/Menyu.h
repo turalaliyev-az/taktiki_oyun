@@ -25,6 +25,8 @@ public:
 	UPROPERTY() FString Ad = TEXT("Komandir"); ///< onlayn oyunda görünən ad
 	UPROPERTY() FString SonUnvan;
 	UPROPERTY() bool bMikrofon = true;
+	UPROPERTY() FString Silah;    ///< Qarabağ döyüşləri üçün axırıncı seçilən silahlar
+	UPROPERTY() FString Tapanca;
 	UPROPERTY() bool bEkranQuruldu = false; ///< ilk açılışda görüntü ayarları bir dəfə seçilir
 	UPROPERTY() float SesDanisiq = .9f;
 };
@@ -60,6 +62,9 @@ public:
 	void DoyuseBasla();           ///< hazır planla döyüşə
 	double Proqnoz = -1;          ///< simulyasiyanın verdiyi uğur ehtimalı, nəticə səhifəsi üçün
 	void Ac(EMenyu S);
+	void SilahxanaAc(EMenyu Geri); ///< planlamadan, fasilədən və ya döyüşün içindən (I)
+	FString EsasSilah() const;     ///< seçilən, yoxdursa ssenarinin öz silahı
+	FString TapancaAd() const;
 	EMenyu Sehife() const { return Sh; }
 	void Basla(int32 No); ///< əməliyyatı yüklə
 	void AnaMenyu();
@@ -71,6 +76,7 @@ public:
 private:
 	EMenyu Sh = EMenyu::YOX;
 	TSharedPtr<class SWidget> Vid, YaziV;
+	TSharedPtr<class SWidget> PlanVid; ///< silahxana açıq olanda gözləyən planlama səhifəsi: kamera və plan yerində qalır
 	bool bKanalQos = false; ///< kod yazılıb: kanal hazır olan kimi oyuna keçilir
 	bool KanalTik(float);
 	void Kec(const FString &Xerite, const FString &Secim);

@@ -8,6 +8,7 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 |---|---|
 | ![Planlama otağı: Füzuli istiqaməti, simulyasiyanın proqnozu](sekil/planlama.jpg) | ![Tank atəş açır](sekil/tank.jpg) |
 | ![Helikopter desantı](sekil/helikopter.jpg) | ![Paraşüt desantı](sekil/parasut.jpg) |
+| ![Reaktiv yaylım, batareyanın yanından](sekil/rszo.jpg) | ![Mi-24 oyunçunun idarəsində](sekil/mi24.jpg) |
 | ![Əsas menyu: Şuşa meydanı](sekil/menyu.jpg) | ![Şuşa, Cıdır düzü](sekil/susa.jpg) |
 | ![Sükut, gecə görmə cihazı ilə](sekil/sukut.jpg) | ![Karvan, dumanlı səhər](sekil/karvan.jpg) |
 | ![Ovçu, uzaq atış](sekil/ovcu.jpg) | ![Qala, yağışda müdafiə](sekil/qala.jpg) |
@@ -16,6 +17,8 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 ## İçində nə var
 
 - **Qarabağ: planla və döyüş.** Bütün Qarabağ real relyefi, yolları və kəndləri ilə (184 × 184 km). Xəritədə yer seçilir, tank, piyada döyüş maşını, helikopter və paraşüt desantı, Su-25, Mi-24, PUA və topçu yerləşdirilir, plan simulyasiyada yoxlanır, sonra döyüş həmin planla gedir
+- **Artilleriyada və aviasiyada döyüş.** Döyüşün içində Tab ilə haubitsa batareyasına, reaktiv yaylım qurğularına, Mi-24-ə, Su-25-ə və ya PUA-ya keçmək olur, dəstə planı özü davam etdirir. Öz atəşimiz barədə xəbərdarlıq və zərbə zonaları göstərilir
+- Kompas-xəritə: fırlanan dairəvi xəritədə bizimkilər, görünən düşmən, vəzifə və zərbə zonaları
 - Yeddi əməliyyat, dörd xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə, bazaya hücum və Şuşanın azad edilməsi (Vətən müharibəsi, 2020)
 - Gecə görmə cihazı, istilik kamerası, görünən və infraqırmızı lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər
 - Kəşfiyyat dronu (istilik kamerası, düşmən işarələmə, qumbara), taktiki xəritə, 155 mm topçu atəşi

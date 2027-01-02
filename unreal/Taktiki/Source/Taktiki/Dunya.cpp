@@ -631,20 +631,24 @@ void ADunya::YerYenile(const FVector2D &K, double Kh) {
 	if (Yeni.Num() && Gozleyen > (bHazir ? 40 : 200)) // növbəyə düşməyənlər də "hazır deyil" sayılır
 		for (const auto &Y : Yeni)
 			if (!Yerler.Contains(Y.Value)) Lz.Add(Y.Value);
+	TSet<uint64> Basl; // bu kadrda açılan iri parçalar: altındakı xırdaların hamısı birdən silinir, arada deşik qalmır
 	for (const uint64 A : Kohne) {
 		FDuyun &D = *Yerler[A];
 		if (!D.bHazir) continue; // iş axını bitənə qədər toxunulmur
 		bool b = true;
 		if (D.bGorunur) {
+			uint64 Iri = 0;
 			for (const uint64 B : Lz)
 				if (Ortur(A, B)) {
+					if ((B >> 48) < (A >> 48)) Iri = B;
 					const auto *V = Yerler.Find(B);
 					if (!V || !(*V)->bHazir) {
 						b = false;
 						break;
 					}
 				}
-			if (b && Is > (bHazir ? 5 : 400)) b = false;
+			if (b && !(Iri && Basl.Contains(Iri)) && Is > (bHazir ? 5 : 400)) b = false;
+			if (b && Iri) Basl.Add(Iri);
 		}
 		if (!b) {
 			Qalan.Add(A);

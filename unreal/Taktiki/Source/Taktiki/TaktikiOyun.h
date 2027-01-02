@@ -106,6 +106,8 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<ABayraq> Direk;
 	UPROPERTY() TObjectPtr<class AQosun> Qosun;             ///< Qarabağ döyüşünün rəhbəri
 	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> PlanRt; ///< döyüş sahəsinin yuxarıdan görünüşü
+	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> GenisRt; ///< ətrafın görünüşü: pilotun və batareyanın dairəvi xəritəsi
+	static constexpr double GENIS_M = 9000;
 	bool bGozle = false;                                    ///< torpaq yüklənir
 	const FSsenari *SGoz = nullptr;                          ///< torpaq hazır olanda başlayan əməliyyat
 	void QarabagBasla();
@@ -173,8 +175,10 @@ private:
 	bool bCekildi = false; ///< "düşmən geri çəkildi" xəbəri verilib
 	void DalgaCagir();
 	void HedefYenile(double Dt);
-	void Bitir(bool b, const FString &Niye = FString());
 	void DusHerkes(AMasin *M);
+
+public:
+	void Bitir(bool b, const FString &Niye = FString()); ///< əməliyyatın sonu: uğur, yoxsa məğlubiyyət
 };
 
 /// Ekran məlumatı
@@ -187,6 +191,19 @@ public:
 
 private:
 	double Fps = 0, K = 1, W = 1920, IlkT = -1, HazirT = -1;
+	double XrMq = 0; ///< dairəvi xəritənin radiusu (m)
+	int32 XrPil = 0; ///< O düyməsi: adi, geniş, yaxın
+	bool Ek(const FVector &P, FVector2D &S) const;                                        ///< dünya (sm) -> ekran (1080-lik ölçü)
+	void YerCevre(const TArray<FVector> &L, double En, const FLinearColor &C);
+	TArray<FVector> CevreQur(const FVector2D &P, double R, int32 N) const;                ///< yerlə gedən çevrə, P: m
+	void Dolu(const TArray<FVector2D> &L, const FLinearColor &C);
+	void Ox(const FVector2D &C, double Dr, double R, const FLinearColor &Rg);
+	void MiniXerite(const ATaktikiOyun *G, const AOyuncu *O);                             ///< yuxarıda dairəvi xəritə-kompas
+	void ZerbeEkrani(const ATaktikiOyun *G, const AOyuncu *O);                            ///< öz atəşimizin xəbərdarlığı
+	void BolmeEkrani(const AOyuncu *O, const class ABolme *B);                            ///< artilleriyaçı, operator, pilot
+	void BolmeNisanlari(const AOyuncu *O);
+	void BolmeSilahlari(const class ABolme *B, const FString &Hal, const FLinearColor &C, double Dolu01);
+	void BolmeSecimi(const class ABolme *B);
 	void Perde(const ATaktikiOyun *G); ///< başlanğıc: şeyder və teksturalar hazır olana qədər gözlədir
 	static constexpr double H = 1080;
 	void Yaz(const FString &S, double X, double Y, int32 Olcu, const FLinearColor &C, int32 Duz = 0, bool bQalin = false); ///< Duz: 0 sol, 1 orta, 2 sağ

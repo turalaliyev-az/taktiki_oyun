@@ -34,7 +34,7 @@ AVitrin::AVitrin() {
 	FPostProcessSettings &P = Kam->PostProcessSettings;
 	P.bOverride_AutoExposureMethod = P.bOverride_AutoExposureBias = P.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 	P.AutoExposureMethod = AEM_Manual;
-	P.AutoExposureBias = 0;
+	P.AutoExposureBias = 1.f; // qara silahlar da fonda aydın seçilsin
 	P.AutoExposureApplyPhysicalCameraExposure = false;
 	// əsas, doldurucu, arxa və alt işıq (kandela); gün işığından ayrı kanal
 	struct FI { FVector P; float G; FLinearColor R; float B; };

@@ -4,13 +4,17 @@
 
 /// Qarabağın istənilən yerində əməliyyat: düşmənin yerləşməsi, qüvvələrimiz, planın simulyasiyası.
 /// Yerlər Qarabağ koordinatındadır (m), bucaqlar Unreal dərəcəsidir (0 şərq, 90 cənub).
-enum class EQuvve : uint8 { DESTE, MANQA, TANK, PDM, MI24, SU25, PUA, TOPCU, SAY };
+enum class EQuvve : uint8 { DESTE, MANQA, TANK, PDM, MI24, SU25, PUA, TOPCU, RSZO, SAY };
 enum class EDaxil : uint8 { PIYADA, HELI, PARASUT };
-enum class EDusmen : uint8 { PIYADA, PULEMYOT, RPG, SNAYPER, TANK, PDM, TOP, OSA, SAY };
+enum class EDusmen : uint8 { PIYADA, PULEMYOT, RPG, SNAYPER, TANK, PDM, TOP, OSA, RSZO, SAY };
+/// Oyunçunun döyüşdüyü bölmə
+enum class ERol : uint8 { KOMANDIR, TOPCU, RSZO, MI24, SU25, PUA, SAY };
 
 struct FQuvveT { const TCHAR *Ad, *Qisa, *Izah; int32 Qiymet, Maks; bool bHava; double Suret; };
 TAKTIKI_API const FQuvveT &QuvveT(EQuvve Q);
-struct FDusmenT2 { const TCHAR *Ad, *Qisa; };
+struct FRolT { const TCHAR *Ad, *Izah; };
+TAKTIKI_API const FRolT &RolT(ERol R);
+struct FDusmenT2 { const TCHAR *Ad, *Qisa; bool bArxa = false; /* arxa mövqedədir: məntəqənin müdafiəsinə sayılmır */ };
 TAKTIKI_API const FDusmenT2 &DusmenT2(EDusmen D);
 
 struct FQuvve {
@@ -41,6 +45,7 @@ struct FEmr {
 	TArray<FQuvve> Biz;
 	TArray<FDusmenQ> Dus;
 	bool bHazir = false;
+	ERol Rol = ERol::KOMANDIR; ///< döyüşə hansı bölmədə başlayır
 	int32 Xal() const { return Guc > 1 ? 27 : 20; } ///< qüvvələr üçün büdcə: güclü düşmənə qarşı artıq verilir
 	int32 Xerc() const;
 	int32 Say(EQuvve Q) const;
@@ -62,6 +67,7 @@ TAKTIKI_API void YolYenile(const FEmr &E, FQuvve &Q);
 /// Helikopter bu yerə enə bilər. Niye: səbəb
 TAKTIKI_API bool EnisOlar(const FVector2D &P, FString *Niye = nullptr);
 TAKTIKI_API FVector2D EnisYeri(const FVector2D &P, double R);           ///< yaxındakı ən yaxşı meydança
+TAKTIKI_API FVector2D BatareyaYeri(const FEmr &E, bool bRszo);          ///< arxada, düşmənin görmədiyi düz yer: haubitsalar və ya reaktiv qurğular
 TAKTIKI_API FString Yoxla(const FEmr &E, const FQuvve &Q);              ///< plandakı səhv (boş: düzgündür)
 TAKTIKI_API bool Gorunur(const FVector2D &A, double Ha, const FVector2D &B, double Hb); ///< relyef və meşə
 TAKTIKI_API const FSsenari *Ssenari(const FEmr &E);                     ///< oyunun ssenarisi (ümumi nömrə 50)

@@ -78,7 +78,7 @@ void Parasut() {
 } // namespace
 
 void Texnika() {
-	for (const TCHAR *A : { TEXT("tank"), TEXT("pdm"), TEXT("osa"), TEXT("top"), TEXT("mi17"), TEXT("mi24"), TEXT("su25"), TEXT("pua"), TEXT("raket"), TEXT("bomba") }) Model1(A);
+	for (const TCHAR *A : { TEXT("tank"), TEXT("pdm"), TEXT("osa"), TEXT("top"), TEXT("rszo"), TEXT("mi17"), TEXT("mi24"), TEXT("su25"), TEXT("pua"), TEXT("raket"), TEXT("bomba") }) Model1(A);
 	Parasut();
 	TArray<FString> F;
 	const FString Ql = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../xam/texnika/ses"));

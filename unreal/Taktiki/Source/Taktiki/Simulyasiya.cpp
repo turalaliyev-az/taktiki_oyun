@@ -7,7 +7,8 @@ using namespace Qarabag;
 
 namespace {
 constexpr double DT = 2, ADDIM = 15, MUDDET = 1000;
-enum ENv : uint8 { PY, PK, RP, SN, TN, PD, TP, OS };
+enum ENv : uint8 { PY, PK, RP, SN, TN, PD, TP, OS, RZ };
+bool Arxada(ENv N) { return N == TP || N == RZ; }
 struct FEl {
 	ENv Nov = PY;
 	double Say = 1, T0 = 0, Suret = 1.7;
@@ -38,6 +39,7 @@ double Zerer(ENv A, double Say, bool bRpg, ENv B, double M) {
 			case TN: return .055 * FMath::Exp(-M / 800) * (M < 2000);
 			case PD: return .060 * FMath::Exp(-M / 600) * (M < 1500);
 			case TP: return .016 * (M < 2600);
+			case RZ: return .019 * (M < 3600);
 			default: return 0;
 		}
 	}
@@ -49,6 +51,7 @@ double Zerer(ENv A, double Say, bool bRpg, ENv B, double M) {
 		case TN: return .030 * Z * FMath::Exp(-M / 1800) * (M < 2300);
 		case PD: return .014 * Z * FMath::Exp(-M / 1500) * (M < 2000);
 		case TP: return .004 * Z * (M < 1500);
+		case RZ: return .0015 * Z * (M < 3600);
 		default: return 0;
 	}
 }
@@ -156,7 +159,7 @@ struct FSim {
 			for (int32 J = 0; J < D.Num(); J++) {
 				if (Dh[J].Say <= 0) continue;
 				const double M = FVector2D::Distance(D[J].Yol[0], P);
-				const double X = M > Rd ? 0 : (1.3 - M / Rd) * (D[J].Nov == OS ? 5 : D[J].Nov == TN ? 4 : D[J].Nov == TP ? 4 : D[J].Nov == PD ? 3 : bZ ? 0 : 1);
+				const double X = M > Rd ? 0 : (1.3 - M / Rd) * (D[J].Nov == OS ? 5 : D[J].Nov == TN ? 4 : Arxada(D[J].Nov) ? 4 : D[J].Nov == PD ? 3 : bZ ? 0 : 1);
 				if (X > Ex) Ex = X, En = J;
 			}
 			return En;
@@ -183,6 +186,8 @@ struct FSim {
 				};
 				if (X.Nov == EQuvve::TOPCU && Vaxt(23)) {
 					for (int32 K = 0; K < 6; K++) Bomba(T + K * .3, X.H + FVector2D(R.FRandRange(-22, 22), R.FRandRange(-22, 22)), 15, .42, .07, 1);
+				} else if (X.Nov == EQuvve::RSZO && Vaxt(20)) {
+					for (int32 K = 0; K < 20; K++) Bomba(T + K * .35, X.H + FVector2D(R.FRandRange(-62, 62), R.FRandRange(-62, 62)), 13, .36, .06, 1);
 				} else if (X.Nov == EQuvve::SU25 && (Vaxt(26) || Vaxt(58))) {
 					Hds(T, 2, Gl, X.H, TEXT("Su-25"));
 					if (Vuruldu(.26, TEXT("Su-25"))) continue;
@@ -237,7 +242,7 @@ struct FSim {
 					if (Dh[J].Say <= 0) continue;
 					const double M = FVector2D::Distance(B[I].Yol[K], D[J].Yol[0]);
 					const bool bGr = Gr[I * D.Num() + J][K] || (bCat && M < 125);
-					if (!bGr && !(D[J].Nov == TP && bGoren)) continue;
+					if (!bGr && !(Arxada(D[J].Nov) && bGoren)) continue;
 					// bizim atəş
 					if (bGr) {
 						const double L = Zerer(B[I].Nov, Bh[I].Say, B[I].bRpg, D[J].Nov, M) * Gorme_B * (1 - .6 * Bh[I].Bsq) / FMath::Max(Hn * .55, 1.0) * DT;
@@ -266,7 +271,7 @@ struct FSim {
 						if (V > 0) Bh[I].Say -= V, N.Itki += V, N.Bi[B[I].Bas] += V / B[I].Say, N.Dt[D[J].Bas] += V;
 						Bh[I].Bsq = FMath::Min(Bh[I].Bsq + L * 2, 1.0);
 					}
-					if (Yaz && R.FRand() < .22 && L > .003) Hds(T + R.FRand() * DT, D[J].Nov == TP ? 1 : 0, D[J].Nov == TP ? Yer(B[I], Bh[I].S) : D[J].Yol[0], Yer(B[I], Bh[I].S));
+					if (Yaz && R.FRand() < .22 && L > .003) Hds(T + R.FRand() * DT, Arxada(D[J].Nov) ? 1 : 0, Arxada(D[J].Nov) ? Yer(B[I], Bh[I].S) : D[J].Yol[0], Yer(B[I], Bh[I].S));
 				}
 			}
 			for (FHal &X : Dh) X.Bsq = FMath::Max(X.Bsq - DT * .035, 0.0);
@@ -280,7 +285,7 @@ struct FSim {
 				bYer |= FVector2D::Distance(Yer(B[I], Bh[I].S), E.H) < E.R + 5;
 				bHami &= Bh[I].S >= (B[I].Yol.Num() - 1) * ADDIM - 1;
 			}
-			for (int32 J = 0; J < D.Num(); J++) bDus |= Dh[J].Say > 0 && D[J].Nov != OS && D[J].Nov != TP && FVector2D::Distance(D[J].Yol[0], E.H) < E.R + 45;
+			for (int32 J = 0; J < D.Num(); J++) bDus |= Dh[J].Say > 0 && D[J].Nov != OS && !Arxada(D[J].Nov) && FVector2D::Distance(D[J].Yol[0], E.H) < E.R + 45;
 			if (!bPy || !bDes) break;
 			if (bYer && !bDus) {
 				Tut = T;
@@ -351,7 +356,7 @@ FNetice Simulyasiya(const FEmr &E, int32 Say) {
 	for (const FDusmenQ &D : E.Dus)
 		if (D.Nov == EDusmen::OSA && D.bBelli) {
 			bOsa = true;
-			for (const FQuvve &Q : E.Biz) bOsaV |= (Q.Nov == EQuvve::PUA && FVector2D::Distance(Q.Noqte.Last(), D.P) < 700) || (Q.Nov == EQuvve::TOPCU && FVector2D::Distance(Q.Noqte.Last(), D.P) < 50);
+			for (const FQuvve &Q : E.Biz) bOsaV |= (Q.Nov == EQuvve::PUA && FVector2D::Distance(Q.Noqte.Last(), D.P) < 700) || (Q.Nov == EQuvve::TOPCU && FVector2D::Distance(Q.Noqte.Last(), D.P) < 50) || (Q.Nov == EQuvve::RSZO && FVector2D::Distance(Q.Noqte.Last(), D.P) < 60);
 		}
 	for (const FQuvve &Q : E.Biz) bHv |= Q.Nov == EQuvve::SU25 || Q.Nov == EQuvve::MI24 || Q.Daxil != EDaxil::PIYADA;
 	if (bOsa && bHv && !bOsaV) N.Rey.Add(TEXT("Osa zenit kompleksi işləyir: aviasiya və desant vurula bilər. Əvvəl onu PUA və ya topçu ilə susdur."));

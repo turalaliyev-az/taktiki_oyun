@@ -194,6 +194,16 @@ void AEsger::HucumaKec(const FVector &P) {
 	HucumYer = P;
 	Xeber(P, 12);
 }
+void AEsger::DesteQoy(bool b) {
+	if (bGirov || bDeste == b) return;
+	bDeste = b;
+	bHucum = false;
+	YolHedef = FVector(1e9);
+	if (Hl == YERDE) return;
+	Hl = b ? IZLE : NOVBE;
+	SonHal = NOVBE;
+	Ev = Ayaq();
+}
 void AEsger::SesEsitdi(const FVector &P, double Guc) {
 	const double M = Mes(P);
 	if (bHucum && Hl == NOVBE && Mes(HucumYer) > 30) return; // hücuma qaçan səsə görə dayanmır
@@ -521,6 +531,15 @@ FVector AEsger::Dusun(double Dt) {
 	DusT -= Dt;
 	FzT -= Dt;
 	BasdirT -= Dt;
+	if (ZonaT > 0 && Hl != YERDE && Hl != GIROV) { // zərbə zonasından qaçır
+		ZonaT -= Dt;
+		Durus = 0;
+		if (Mes(ZonaP) > 1.5) return Yeri(ZonaP, 5.8);
+	} else if (UzanT > 0 && Hl != YERDE && Hl != GIROV) {
+		UzanT -= Dt;
+		Durus = 2;
+		return FVector::ZeroVector;
+	}
 	switch (Hl) {
 		case IZLE:
 		case DUR:

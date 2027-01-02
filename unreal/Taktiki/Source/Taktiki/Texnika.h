@@ -5,7 +5,7 @@
 class AEsger;
 class UCameraComponent;
 
-enum class ETex : uint8 { TANK, PDM, OSA, TOP, SAY };
+enum class ETex : uint8 { TANK, PDM, OSA, TOP, RSZO, SAY };
 /// Yerüstü texnikanın göstəriciləri. Zireh: mm polad ekvivalenti
 struct FTexNov {
 	const TCHAR *Ad, *Model;
@@ -48,10 +48,15 @@ public:
 	int32 Yi = 0;
 	bool bSabit = false;   ///< mövqedədir: yerindən tərpənmir
 	bool bAtes = true;     ///< atəşə icazə
+	// qapalı mövqedəki batareya: hədəfi döyüş rəhbəri və ya oyunçu verir
+	bool bBatareya = false;
+	void Tusla(const FVector &Yon) { NisYon = Yon; }
+	void BatareyaAtesi();  ///< atəşin görüntüsü və səsi; mərminin düşməsini batareya hesablayır
 	void Get(const TArray<FVector2D> &Y);
 	AActor *Hedef() const { return Hd.Get(); }
 	int32 TustuSay = 2;    ///< tüstü qumbaraatanının qalan yaylımı
 	bool TustuAt();        ///< qabağa tüstü pərdəsi
+	bool Artilleriya() const { return Nov == ETex::TOP || Nov == ETex::RSZO; }
 	FString XeberAd() const; ///< xəbərdə kiçik hərflə: "tank 2", amma "T-72 tankı"
 	void Xeber(const FVector &P); ///< hədəfin yeri bildirildi: o tərəfə baxır
 
@@ -112,7 +117,7 @@ private:
 	double QazI = 0, SukI = 0;
 	bool bAt = false, bPul = false;
 	double PulT = 0, SalvoT = 0;
-	int32 SalvoQ = 0;
+	int32 SalvoQ = 0, BoruN = 0;
 	TWeakObjectPtr<AActor> Hd;
 	double HdT = 0, AxT = 0, GorT = 0, AtT = 0, BilT = 99, TikT = 0, GeriT = 0, RpgT = 0, TozT = 0, SesN = 0, RadarA = 0, DurT = 0, KecT = 0;
 	FVector BilY = FVector::ZeroVector;

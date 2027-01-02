@@ -25,7 +25,7 @@ public:
 	AHava();
 	static AHava *Yarat(UWorld *W, EHava Nov, int32 Teref, const FVector2D &P, double Hund, double Yaw); ///< P: yerli x, z (m)
 	static const TArray<AHava *> &Hami(const UWorld *W);
-	enum EIs : uint8 { GOZLE, ENIS, ATIL, HUCUM, DOVRE, GET };
+	enum EIs : uint8 { GOZLE, ENIS, ATIL, HUCUM, DOVRE, GET, PILOT };
 
 	EHava Nov = EHava::MI17;
 	int32 Teref = 0, No = 0;
@@ -47,6 +47,27 @@ public:
 	void Get(double Yaw);                                        ///< döyüş sahəsini tərk edir
 	void Vur_(const FVector &P);                                 ///< PUA: göstərilən yerə idarə olunan bomba (sm)
 	int32 Bomba = 4;
+	double MermiV = -9;                          ///< avtomat top mərmisinin dəydiyi vaxt
+
+	// oyunçu idarə edir (ABolme)
+	bool bPilot = false;
+	struct FPilot {
+		double Irel = 0, Yan = 0, Qalx = 0;      ///< -1..1
+		FVector Nisan = FVector::ForwardVector;  ///< getmək istədiyi istiqamət
+	} Pl;
+	double KilidT = 0, RaketT = 0, RaketM = 0;   ///< düşmən radarı tutub; raket gəlir və ona qədər məsafə (m)
+	bool bYuxari = false, bUzaq = false;         ///< yerə çox yaxındır; döyüş sahəsindən çıxıb
+	void PilotOl();                              ///< idarəni oyunçu götürür
+	void PilotCix();                             ///< avtopilot bazaya aparır
+	FVector2D Merkez() const { return Hd; }      ///< PUA-nın dövrəsinin mərkəzi, yerli m
+	void MerkezQoy(const FVector2D &M) { Hd = M; }
+	bool TeleVar() const { return TeleT > 1.5; }
+	void TopAt(const FVector &Hp, ACanli *S);    ///< top: Mi-24-də burundakı dönən, Su-25-də irəli baxan (sm)
+	void RaketAt(const FVector &Yon, ACanli *S); ///< idarə olunmayan raket
+	void IdareliAt(AOyuncu *O, const FVector &Hp); ///< nişangahla tuşlanan raket
+	void BombaAt(ACanli *S);                     ///< sərbəst düşən bomba
+	bool BombaYeri(FVector &Q, double &San) const; ///< bu an atılsa bombanın düşəcəyi yer (sm)
+	FVector LuleYonu() const { return GetActorForwardVector(); }
 
 	// desant
 	UPROPERTY() TObjectPtr<AOyuncu> Oy;
@@ -89,6 +110,10 @@ private:
 	void HeliUc(double Dt);
 	void TeyyareUc(double Dt);
 	void PuaUc(double Dt);
+	void PilotUc(double Dt);
+	void ZerbeElan();
+	double PilH = 80, PilS = 185, DnV = 0, DnP = 0;
+	TWeakObjectPtr<ACanli> Atici; ///< raketi və bombanı atan oyunçu
 	void Dus(double Dt);
 	void Get_(const FVector &Vh, double YawH, double Dt);
 	double AraHund(const FVector2D &Yon, double Uz) const; ///< qarşıdakı ən hündür yer (m)
@@ -104,7 +129,7 @@ UCLASS()
 class TAKTIKI_API ARaket : public AActor {
 	GENERATED_BODY()
 public:
-	enum ENov : uint8 { TEQR, ZENIT, MAM, BOMBA };
+	enum ENov : uint8 { TEQR, ZENIT, MAM, BOMBA, GRAD /* yaylım qurğusunun raketi: yalnız görüntü */ };
 	ARaket();
 	/// P: sm. Hedef boşdursa, Yer nöqtəsinə uçur. Oy: oyunçunun idarə etdiyi raket (nişangahın baxdığı yerə gedir)
 	static ARaket *At(UWorld *W, ENov N, int32 Teref, const FVector &P, const FVector &Yon, AActor *Hedef, const FVector &Yer, AOyuncu *Oy, AActor *Atan, const FVector &V0 = FVector::ZeroVector);

@@ -29,7 +29,7 @@ FZerbe Zerbe(EMat M) {
 		default: return { R(.44, .35, .25), R(.30, .22, .15), .46, .014, 1, TEXT("iz_torpaq"), 14 };
 	}
 }
-constexpr int32 FXH[] = { 40, 420, 48, 48 };
+constexpr int32 FXH[] = { 40, 640, 48, 48 };
 FVector Ixt(const FVector &N, double Yayilma) { return FMath::VRandCone(N, FMath::DegreesToRadians(Yayilma)); }
 } // namespace
 

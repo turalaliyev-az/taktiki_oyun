@@ -39,6 +39,10 @@ public:
 	void HucumYeri(const FVector &P) { HucumYer = P; }
 	/// Dəstəyə əmr. P: GET və BASDIR üçün nöqtə
 	void Emr(EHal H, const FVector &P = FVector::ZeroVector);
+	/// Komandir başqa bölmədədir: dəstə öz başına plan üzrə gedir. true: yenə komandirin arxasınca
+	void DesteQoy(bool b);
+	void ZonadanQac(const FVector &P, double San) { ZonaP = P, ZonaT = San, UzanT = 0; } ///< zərbə zonasından çıx (sm)
+	void Yat(double San) { UzanT = San, ZonaT = 0; }                                    ///< partlayışa az qalıb: yerə uzan
 	void Basdirma(const FVector &P, double San);
 	void AzadEt();
 	virtual FString ElYazi() const override { return TEXT("girovu azad et"); }
@@ -95,6 +99,8 @@ private:
 	bool bCihaz = false, bHucum = false, bTemas = false, bGedir = false, bAtildi = false, bSozDedi = false;
 	FVector HucumYer = FVector::ZeroVector, EmrYer = FVector::ZeroVector, TutYer = FVector::ZeroVector, BasdirYer = FVector::ZeroVector, Qv = FVector::ZeroVector;
 	EHal SonHal = NOVBE;
+	FVector ZonaP = FVector::ZeroVector;
+	double ZonaT = 0, UzanT = 0;
 	double BasdirT = 0, DurT = 0, MualiceT = 0, SonQ = -99, Bacariq = 1;
 	int32 Qum = 0;
 	FVector Ev = FVector::ZeroVector, SonYer = FVector::ZeroVector, Axt = FVector::ZeroVector;

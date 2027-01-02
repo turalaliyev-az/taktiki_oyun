@@ -16,6 +16,8 @@
 #include "Sound/SoundWave.h"
 #include "TaktikiOyun.h"
 #include "Texnika.h"
+#include "Zerbe.h"
+#include "Bolme.h"
 
 const FHavNov &HavNov(EHava N) {
 	static const FHavNov L[] = {
@@ -237,6 +239,8 @@ void AHava::HeliUc(double Dt) {
 					ARaket::At(GetWorld(), ARaket::TEQR, Teref, Rk, (Hp - Rk).GetSafeNormal(), X, Hp, nullptr, this, V);
 					Ses::Ates(this, Rk, false, TEXT("tx_raket"));
 					AtT = 3.5, Sira = 1;
+				} else if (Teref == 0 && UZerbeSistemi::YaxinDost(GetWorld(), 0, Hp / METR, 55)) { // hədəfin yanında özümüzünkü var
+					AtT = .5;
 				} else if (Mh < 1250 && Mh > 260) {
 					Raket((Hp + FVector(Qauss(0, 1100), Qauss(0, 1100), 0) * (Mh / 1250) - Govde->GetSocketLocation(TEXT("n_raket"))).GetSafeNormal());
 					AtT = ++KobS % 8 ? .11 : 1.6;
@@ -245,14 +249,7 @@ void AHava::HeliUc(double Dt) {
 				} else {
 					AtT = .4;
 				}
-				if (Mh < 900 && Nov == EHava::MI24) { // burun topu
-					const FVector Tp = Govde->GetSocketLocation(TEXT("n_top"));
-					const FUcusM U = MermiUcusu("30x165", FVector::Dist(Tp, Hp) / METR);
-					const FVector Y = (Hp + FVector(0, 0, U.Dusme * METR) + FVector(Qauss(0, 1), Qauss(0, 1), Qauss(0, 1)) * Mh * .55 - V * U.T * METR - Tp).GetSafeNormal();
-					GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Tp / METR, Y * 960 + V, "30x165", nullptr, Teref, this, true);
-					if (AEffekt *F = AEffekt::Al(this)) F->AgizAlovu(Tp / METR, Y, false);
-					Ses::Ates(this, Tp, false, TEXT("tx_otuz"));
-				}
+				if (Mh < 900 && Nov == EHava::MI24 && !(Teref == 0 && UZerbeSistemi::YaxinDost(GetWorld(), 0, Hp / METR, 22))) TopAt(Hp, nullptr); // burun topu
 			}
 			if (M < 230 || IsT > 90) Faza = 1, IsT = 0, Sira = 0, HdA = nullptr, YawGet = Yaw + (FMath::FRand() < .5 ? -1 : 1) * Ixtiyari(95, 140), Tele();
 		} else { // yana çıx, sonra qayıt
@@ -338,10 +335,62 @@ void AHava::OyuncuCix() {
 		ATaktikiOyun::MesajY(this, TEXT("Hələ düşmək olmaz"), TEXT("Pilot"));
 	}
 }
+void AHava::TopAt(const FVector &Hp, ACanli *S) {
+	const FVector Tp = Govde->GetSocketLocation(TEXT("n_top"));
+	const double Mh = FVector::Dist(Tp, Hp) / METR;
+	const FUcusM U = MermiUcusu("30x165", Mh);
+	const double Yy = S ? .30 : .55;
+	FVector Y = (Hp + FVector(0, 0, U.Dusme * METR) + FVector(Qauss(0, 1), Qauss(0, 1), Qauss(0, 1)) * Mh * Yy - V * U.T * METR - Tp).GetSafeNormal();
+	if (S) { // dönmə bucağı məhduddur: Su-25-in topu yalnız burnun baxdığı yerə atır
+		const FVector On = GetActorForwardVector();
+		const double Mx = Nov == EHava::SU25 ? 2.5 : 70, B = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Y, On), -1.0, 1.0)));
+		if (B > Mx) Y = FVector(FQuat::Slerp(On.ToOrientationQuat(), Y.ToOrientationQuat(), Mx / B).GetForwardVector());
+	}
+	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Tp / METR, Y * 960 + V, "30x165", S, Teref, this, true);
+	if (AEffekt *F = AEffekt::Al(this)) F->AgizAlovu(Tp / METR, Y, false);
+	Ses::Ates(this, Tp, false, TEXT("tx_otuz"));
+}
+void AHava::RaketAt(const FVector &Yon, ACanli *S) {
+	KobS++;
+	Atici = S;
+	Raket(Yon);
+	Atici = nullptr;
+}
+void AHava::IdareliAt(AOyuncu *O, const FVector &Hp) {
+	const FVector Rk = Govde->GetSocketLocation(TEXT("n_raket")) + (KobS++ % 2 ? FVector::ZeroVector : GetActorRightVector() * (-2.0 * Govde->GetSocketTransform(TEXT("n_raket"), RTS_Component).GetLocation().Y));
+	const FVector Y = (Hp - Rk).GetSafeNormal(), On = GetActorForwardVector();
+	ARaket::At(GetWorld(), ARaket::TEQR, Teref, Rk, FMath::VInterpNormalRotationTo(On, Y, 1, 30), nullptr, Hp, O, this, V);
+	if (AEffekt *F = AEffekt::Al(this)) F->Tustu(Rk / METR - On * 1.5, 1.1, 1.8, .5, -On * 12);
+	Ses::Ates(this, Rk, false, TEXT("tx_raket"));
+}
+bool AHava::BombaYeri(FVector &Q, double &San) const {
+	// bomba ilə eyni hava müqaviməti, kobud addımla
+	const ADunya *D = ADunya::Al(this);
+	FVector X = P, U = V - FVector(0, 0, 2);
+	constexpr double Ad_ = .08;
+	for (double T = 0; T < 45; T += Ad_) {
+		const Balistika::FAddim R = Balistika::Addim(X, U, 3.4 * Balistika::BC_SI, EEyri::G7, Ad_);
+		U = R.V, X += U * Ad_;
+		if (const double Yz = D ? D->Hund(X.X, X.Y) : 0; X.Z <= Yz) {
+			Q = FVector(X.X, X.Y, Yz) * METR, San = T;
+			return true;
+		}
+	}
+	return false;
+}
+void AHava::BombaAt(ACanli *S) {
+	const FVector Yr = Govde->GetSocketTransform(TEXT("n_bomba"), RTS_Component).GetLocation() * FVector(1, KobS++ % 2 ? -1 : 1, 1);
+	FVector Q;
+	double T;
+	if (BombaYeri(Q, T))
+		if (UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) Zs->Elan(TEXT("Su-25 bombası"), Teref, Q / METR, 130, T, 2);
+	ARaket::At(GetWorld(), ARaket::BOMBA, Teref, Govde->GetComponentTransform().TransformPosition(Yr), V.GetSafeNormal(), nullptr, Q, Cast<AOyuncu>(S), this, V);
+	Ses::Cal(this, TEXT("metal"), P * METR, 2, 10, .5);
+}
 void AHava::Raket(const FVector &Y) {
 	const FVector Q = Govde->GetSocketLocation(TEXT("n_raket")) + GetActorRightVector() * (KobS % 2 ? 0.0 : -2.0 * Govde->GetSocketTransform(TEXT("n_raket"), RTS_Component).GetLocation().Y);
 	const FVector Yx = (Y + FVector(0, 0, .006) + FVector(Qauss(0, .006), Qauss(0, .006), Qauss(0, .006))).GetSafeNormal();
-	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Q / METR, Yx * 45 + V, "S-8", nullptr, Teref, this, true);
+	GetWorld()->GetSubsystem<UGulleSistemi>()->AtMermi(Q / METR, Yx * 45 + V, "S-8", Atici.Get(), Teref, this, true);
 	if (AEffekt *F = AEffekt::Al(this)) F->Tustu(Q / METR - Yx * 1.5, .9, 1.6, .5, -Yx * 12);
 	Ses::Ates(this, Q, false, TEXT("tx_raket"), 1.25, -4);
 }
@@ -361,7 +410,7 @@ void AHava::TeyyareUc(double Dt) {
 			Zh = FMath::Max(Zh, AraHund(D2(V.GetSafeNormal()), 500) + 95);
 			if (FMath::Abs(Ferq(Yaw, YawH)) < 5) {
 				AtT -= Dt;
-				if (M < 1500 && M > 750 && AtT <= 0) { // raketlər
+				if (M < 1500 && M > 750 && AtT <= 0 && !(Teref == 0 && UZerbeSistemi::YaxinDost(GetWorld(), 0, FVector(Hd.X, Hd.Y, 0), 95))) { // raketlər
 					const FVector Hp(Hd.X + Qauss(0, 14), Hd.Y + Qauss(0, 14), Yz);
 					Raket((Hp - P).GetSafeNormal());
 					KobS++;
@@ -373,7 +422,10 @@ void AHava::TeyyareUc(double Dt) {
 					const double H = P.Z - Yz, Vz = V.Z;
 					Td = (Vz + FMath::Sqrt(FMath::Max(Vz * Vz + 2 * 9.81 * H, 0.0))) / 9.81;
 				}
-				if (Sira < 2 && M < D2(V).Size() * Td * .97 + Sira * 0 && M > 120 && AtT2 <= 0) {
+				if (Teref == 0 && M < 2200 && UZerbeSistemi::YaxinDost(GetWorld(), 0, FVector(Hd.X, Hd.Y, 0), 95)) { // özümüzünkülər zonadadır: bombasız keçir, sonra qayıdır
+					if (Faza == 0) ATaktikiOyun::Mesaj(this, TEXT("Hədəfin yanında bizimkilər var, atmıram"), Ad);
+					Faza = 1, IsT = 0, Sira = 0, HdA = nullptr;
+				} else if (Sira < 2 && M < D2(V).Size() * Td * .97 + Sira * 0 && M > 120 && AtT2 <= 0) {
 					const FVector Q = Govde->GetComponentTransform().TransformPosition(Govde->GetSocketTransform(TEXT("n_bomba"), RTS_Component).GetLocation() * FVector(1, Sira ? -1 : 1, 1));
 					ARaket::At(GetWorld(), ARaket::BOMBA, Teref, Q, V.GetSafeNormal(), nullptr, FVector(Hd.X, Hd.Y, Yz) * METR, nullptr, this, V);
 					Sira++;
@@ -404,6 +456,70 @@ void AHava::TeyyareUc(double Dt) {
 	Tg = FMath::FInterpTo(Tg, FMath::RadiansToDegrees(FMath::Atan2(V.Z, Vs)) + 2, Dt, 4);
 	P += V * Dt;
 	if (const double Yz = YerZ(P.X, P.Y) + 30; P.Z < Yz) P.Z = Yz, V.Z = FMath::Max(V.Z, 20.0);
+}
+/// Öz zərbəmizin yeri və vaxtı hamıya bildirilir ki, heç kim zonada qalmasın
+void AHava::ZerbeElan() {
+	UZerbeSistemi *Zs = UZerbeSistemi::Al(this);
+	if (!Zs || bPilot || Is != HUCUM || Faza != 0 || !Sagdir()) return;
+	const AActor *X = HdA.Get();
+	const FVector2D H = X ? D2(X->GetActorLocation() / METR) : Hd;
+	const double M = FVector2D::Distance(D2(P), H), Ms = Nov == EHava::SU25 ? 1500 : 1250, T = FMath::Max(M - Ms, 0.0) / FMath::Max(D2(V).Size(), 30.0) + (Nov == EHava::SU25 ? 2 : 2.5);
+	Zs->Tezele(this, Nov == EHava::SU25 ? TEXT("Su-25 zərbəsi") : TEXT("Mi-24 zərbəsi"), Teref, FVector(H.X, H.Y, YerZ(H.X, H.Y)), Nov == EHava::SU25 ? 130 : 70, T, Nov == EHava::SU25 ? 12 : 25);
+}
+
+// ---------- oyunçu pilot ----------
+void AHava::PilotOl() {
+	bPilot = true;
+	PilH = FMath::Clamp(YerdenHund(), 25.0, 900.0);
+	PilS = FMath::Max(D2(V).Size(), 130.0);
+	Pl = FPilot();
+	Pl.Nisan = FRotator(0, Yaw, 0).Vector();
+	if (Nov != EHava::PUA) Is = PILOT;
+	if (UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) Zs->Qurtar(this);
+}
+void AHava::PilotCix() {
+	bPilot = false;
+	bYuxari = bUzaq = false;
+	if (Nov != EHava::PUA && Sagdir()) Get(Bucaq(D2(P)));
+}
+void AHava::PilotUc(double Dt) {
+	IsT += Dt;
+	const double Kn = D2(P).Size();
+	bUzaq = Kn > (Heli() ? 4500 : 8500);
+	const FRotator Hr = (Kn > (Heli() ? 5200 : 10000) ? FVector(-P.X, -P.Y, 0).GetSafeNormal() : Pl.Nisan).Rotation(); // çox uzaqda avtomatik geri dönür
+	if (Heli()) {
+		const FVector On = FRotator(0, Yaw, 0).Vector(), Yn(-On.Y, On.X, 0);
+		FVector Vh = On * (Pl.Irel > 0 ? 80 : 22) * Pl.Irel + Yn * Pl.Yan * 24;
+		const double Sv = D2(V).Size();
+		const double Qb = Sv > 6 ? AraHund(D2(V) / Sv, FMath::Max(Sv * 4, 40.0)) : YerZ(P.X, P.Y); // qarşıdakı ən hündür yer
+		if (FMath::Abs(Pl.Qalx) > .05) {
+			Vh.Z = Pl.Qalx * (Pl.Qalx > 0 ? 12 : 9);
+			PilH = FMath::Clamp(P.Z - Qb, 5.0, 1200.0);
+		}
+		// düymə buraxılanda relyefin üstündə eyni hündürlüyü saxlayır
+		const double Lz = FMath::Clamp((Qb + PilH - P.Z) * .6, -9.0, 15.0);
+		if (FMath::Abs(Pl.Qalx) <= .05 || (Pl.Qalx < 0 && P.Z - Qb < 9)) Vh.Z = FMath::Max(Lz, Pl.Qalx < 0 ? -2.0 : -9.0);
+		bYuxari = P.Z - Qb < 4 && Sv > 15;
+		Get_(Vh, Hr.Yaw, Dt);
+		return;
+	}
+	// təyyarə: burun siçanın göstərdiyi yerə gedir, dönmə krenlə
+	PilS += ((Pl.Irel > .1 ? 245 : Pl.Irel < -.1 ? 125 : 185) - PilS) * Dt * .4;
+	const double Yz3 = AraHund(D2(V.GetSafeNormal()), PilS * 3.2);
+	const double Hz = P.Z + FMath::Min(V.Z, 0.0) * 2.6 - Yz3;
+	bYuxari = Hz < 70;
+	double Fy = Ferq(Yaw, Hr.Yaw) + Pl.Yan * 40, Fp = FMath::Clamp(Hr.Pitch, -50.0, 40.0) - Tg;
+	if (P.Z - YerZ(P.X, P.Y) > 3500) Fp = FMath::Min(Fp, -Tg);
+	if (bYuxari) Fp = FMath::Max(Fp, 26 - Tg);
+	const double Ty = FMath::Clamp(Fy * 1.3, -27.0, 27.0), Tp = FMath::Clamp(Fp * 1.6, -15.0, bYuxari ? 30.0 : 19.0);
+	DnV = FMath::FInterpTo(DnV, Ty, Dt, 3), DnP = FMath::FInterpTo(DnP, Tp, Dt, bYuxari ? 6 : 3.5);
+	Yaw = FMath::UnwindDegrees(Yaw + DnV * Dt / FMath::Max(FMath::Cos(FMath::DegreesToRadians(Tg)), .5));
+	Tg = FMath::Clamp(Tg + DnP * Dt, -55.0, 45.0);
+	Kren = FMath::FInterpTo(Kren, FMath::Clamp(DnV * 2.9, -74.0, 74.0), Dt, 3);
+	PilS = FMath::Clamp(PilS - FMath::Sin(FMath::DegreesToRadians(Tg)) * 9.8 * Dt * .8, 110.0, 275.0);
+	V = FRotator(Tg, Yaw, 0).Vector() * PilS;
+	P += V * Dt;
+	if (const double Yz = YerZ(P.X, P.Y); P.Z < Yz + 2) Vur(9, P, nullptr); // yerə dəydi
 }
 void AHava::PuaUc(double Dt) {
 	IsT += Dt;
@@ -440,13 +556,14 @@ void AHava::PuaUc(double Dt) {
 void AHava::Vur_(const FVector &Q) {
 	if (Bomba <= 0) return;
 	Bomba--;
+	if (UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) Zs->Elan(TEXT("PUA bombası"), Teref, Q / METR, 35, FMath::Clamp((P.Z - Q.Z / METR) / 95 + 1.5, 4.0, 16.0), 1);
 	AActor *En = nullptr;
 	double M = 60 * METR;
 	for (ATexnika *T : ATexnika::Hami(GetWorld()))
 		if (T->Teref != Teref && T->Sagdir())
 			if (const double D = FVector::Dist2D(T->GetActorLocation(), Q); D < M) M = D, En = T;
 	const FVector A0 = Govde->GetSocketLocation(TEXT("n_bomba")) - FVector(0, 0, 30);
-	ARaket::At(GetWorld(), ARaket::MAM, Teref, A0, V.GetSafeNormal(), En, Q, nullptr, this, V);
+	ARaket::At(GetWorld(), ARaket::MAM, Teref, A0, V.GetSafeNormal(), bPilot ? nullptr : En, Q, bPilot && ATaktikiOyun::Al(this) ? ATaktikiOyun::Al(this)->Oyuncu() : nullptr, this, V);
 }
 
 // ---------- zədə ----------
@@ -462,16 +579,19 @@ bool AHava::Tele() {
 }
 void AHava::GulleDeydi(const FGulle &B, double Dr) {
 	if (B.bQelpe || Dr * 1000 < N().Zireh) return;
-	Vur(B.bMermi ? .35 : .016, B.P, B.Sahib.Get());
+	if (B.bMermi) MermiV = GetWorld()->GetTimeSeconds();
+	Vur(B.bMermi ? (bPilot ? .13 : .35) : .016, B.P, B.Sahib.Get()); // oyunçunun gəmisi on iki avtomat top mərmisinə dözür
 }
 void AHava::Partladi(double Kpa, const FVector &Q, ACanli *Kim) {
+	if (bPilot && GetWorld()->GetTimeSeconds() - MermiV < .03) return; // dəyən 30 mm mərminin partlayışı artıq hesablanıb
 	if (Kpa > 60) Vur(FMath::Min(Kpa / 260, 1.5), Q, Kim);
 }
 void AHava::Vur(double Ag, const FVector &Q, ACanli *) {
 	if (bDagildi) return;
 	const double Ev = Can;
-	Can -= Ag;
-	if (Ev > .5 && Can <= .5 && Teref == 0) ATaktikiOyun::Mesaj(this, TEXT("Vurulmuşam, tüstüləyirəm!"), TEXT("Pilot"));
+	Can -= bPilot ? FMath::Min(Ag * .4, .4) : Ag; // oyunçunun gəmisi iki raketdən sonra da uça bilir
+	if (bPilot && Ag > .05) UE_LOG(LogTaktiki, Display, TEXT("PİLOT zərbə aldı: qalır %.2f"), Can);
+	if (Ev > .5 && Can <= .5 && Teref == 0 && !bPilot) ATaktikiOyun::Mesaj(this, TEXT("Vurulmuşam, tüstüləyirəm!"), TEXT("Pilot"));
 	if (Can > 0) return;
 	bDagildi = true;
 	DusT = 0;
@@ -566,8 +686,10 @@ void AHava::Tick(float Dtf) {
 	const FUzunIs Uz_(TEXT("hava"));
 	Super::Tick(Dtf);
 	const double Dt = FMath::Min(double(Dtf), .05);
-	TeleT -= Dt;
+	TeleT -= Dt, KilidT -= Dt, RaketT -= Dt;
+	if (Is == HUCUM) ZerbeElan();
 	if (bDagildi) Dus(Dt);
+	else if (Is == PILOT) PilotUc(Dt);
 	else if (Heli()) HeliUc(Dt);
 	else if (Nov == EHava::SU25) TeyyareUc(Dt);
 	else PuaUc(Dt);
@@ -606,9 +728,9 @@ ARaket *ARaket::At(UWorld *W, ENov Nv, int32 T, const FVector &Q, const FVector 
 	R->Oy = O;
 	R->Atan = At_;
 	const bool bB = Nv == MAM || Nv == BOMBA;
-	R->V = bB ? V0 - FVector(0, 0, 2) : Yn * (Nv == ZENIT ? 60 : 80) + V0;
+	R->V = bB ? V0 - FVector(0, 0, 2) : Yn * (Nv == ZENIT ? 60 : Nv == GRAD ? 50 : 80) + V0;
 	R->Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, bB ? TEXT("/Game/Texnika/bomba_govde.bomba_govde") : TEXT("/Game/Texnika/raket_govde.raket_govde"), nullptr, LOAD_NoWarn | LOAD_Quiet));
-	R->SetActorScale3D(FVector(Nv == ZENIT ? 1.0 : Nv == TEQR ? .42 : Nv == MAM ? .5 : 1.0));
+	R->SetActorScale3D(FVector(Nv == ZENIT ? 1.0 : Nv == GRAD ? .85 : Nv == TEQR ? .42 : Nv == MAM ? .5 : 1.0));
 	R->Isiq->SetVisibility(!bB);
 	return R;
 }
@@ -637,6 +759,24 @@ void ARaket::Tick(float Dtf) {
 	const int32 Sy = FMath::Clamp(FMath::CeilToInt(Dtf * 90), 1, 8);
 	const double Dt = double(Dtf) / Sy;
 	const bool bB = Nov == MAM || Nov == BOMBA;
+	if (Nov == GRAD) { // mühərrik bir saniyə yarım işləyir, sonra raket gözdən itir
+		if (Yas <= 0) EnYaxin = 1; // növbəti tüstü topasının yeri (m)
+		Yas += Dtf;
+		if (Yas > 7) {
+			Destroy();
+			return;
+		}
+		if (Yas < 1.7) V += V.GetSafeNormal() * 300 * double(Dtf);
+		V.Z -= 9.8 * Dtf;
+		const double S = V.Size() * Dtf;
+		auto Ara = [](double M) { return M < 50 ? 2.5 : M < 220 ? 8.0 : 26.0; }; // uzaqlaşdıqca izin topaları seyrək və iri olur
+		for (; F && Yas < 1.9 && EnYaxin < IzM + S; EnYaxin += Ara(EnYaxin)) F->Tustu(P + V.GetSafeNormal() * (EnYaxin - IzM), EnYaxin < 50 ? 2.2 : EnYaxin < 220 ? 5.5 : 11, EnYaxin < 50 ? 2.6 : 3.4, .5);
+		IzM += S;
+		P += V * double(Dtf);
+		Isiq->SetVisibility(Yas < 1.7);
+		SetActorLocationAndRotation(P * METR, V.Rotation());
+		return;
+	}
 	for (int32 I = 0; I < Sy; I++) {
 		Yas += Dt;
 		AHava *H = Cast<AHava>(Hd.Get());
@@ -647,11 +787,15 @@ void ARaket::Tick(float Dtf) {
 		else if (const AActor *X = Hd.Get()) Ht = X->GetActorLocation() / METR;
 		if (const AOyuncu *O = Oy.Get()) { // tuşlanan raket: nişangahın baxdığı yerə gedir
 			if (const ATexnika *M = Cast<ATexnika>(O->Minik); M && M->bNisangah) Yer = M->NisanP / METR;
+			else if (const ABolme *B = Cast<ABolme>(O->Minik); B && B->bNisanVar && Nov != BOMBA) Yer = B->NisanP / METR;
 			Ht = Yer;
 		}
 		const double M = FVector::Dist(Ht, P);
 		if (Nov == ZENIT) {
-			if (H && !bYoxlandi && M < 900) { // tələlər
+			if (H && !bAldandi) H->RaketT = .25, H->RaketM = M;
+			if (H && H->bPilot) { // tələni oyunçu özü buraxır
+				if (!bYoxlandi && M < 1100 && M > 60 && H->TeleVar()) bYoxlandi = true, bAldandi = FMath::FRand() < .85;
+			} else if (H && !bYoxlandi && M < 900) { // tələlər
 				bYoxlandi = true;
 				if (H->Tele()) bAldandi = true;
 			}
