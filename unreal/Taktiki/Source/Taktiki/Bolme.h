@@ -1,4 +1,5 @@
 #pragma once
+#include "Artilleriya.h"
 #include "Async/Future.h"
 #include "Emeliyyat.h"
 #include "GameFramework/Actor.h"
@@ -45,14 +46,21 @@ public:
 	struct FMermi { const TCHAR *Ad; int32 Say; };
 	TArray<FMermi> Sursat;                   ///< artilleriyada mərmi növləri, aviasiyada silahlar
 	int32 Sc = 0;
-	int32 Paket = 20;                        ///< reaktiv yaylımdakı raket sayı
-	double DolT = 0, DolM = 1;               ///< doldurma: qalan və tam vaxt
+	int32 Bi = 0;                            ///< idarə olunan batareya (ETop sırası)
+	AArtilleriya::FBat *Bat() const;
+	AArtilleriya *Art() const;
+	void BatSec(int32 Yeni);                 ///< başqa batareyaya keç
+	AArtilleriya::ERejim Rejim = AArtilleriya::YAYLIM;
+	static const TCHAR *RejimAd(AArtilleriya::ERejim R);
+	bool bMerKam = false;                    ///< mərminin ardınca gedən kamera
+	FHell Hell;                              ///< indiki nişanın həlli: doldurma, bucaq, uçuş vaxtı
 	double Yay = 24;                         ///< indiki səpələnmə (m)
+	double DolT = 0, DolM = 1;               ///< doldurma: qalan və tam vaxt
 	bool Tuslanib() const;                   ///< lülələr hədəfə dönüb
 	struct FUcan { FVector2D P; double T, M; }; ///< havadakı yaylım
 	TArray<FUcan> Ucan;
 	double Yaxin() const;                    ///< öz adamlarımız bundan yaxındırsa atəş açılmır (m)
-	double SurT = 0;                         ///< mərmi qurtaranda sursat maşınının gəlməsinə qalan vaxt
+	double SurT = 0;                         ///< PUA-nın dolu əvəzinə qalan vaxt
 	double TestiqT = 0;                      ///< təhlükəli yaxın: ikinci basış gözlənilir
 
 	// aviasiya
@@ -68,9 +76,12 @@ private:
 	UPROPERTY() TObjectPtr<AQosun> Qs;
 	TWeakObjectPtr<AHava> Hv;
 	int32 GemiSay[int32(ERol::SAY)] = {};    ///< qalan gəmilər
-	int32 Fuqas = 0, TustuM = 0, IsiqM = 0, RaketM = 0;
+	int32 SonBat[2] = { int32(ETop::S3), int32(ETop::GRAD) }; ///< hər bölmədə axırıncı batareya
+	double HelT = 0;
+	FVector MkP = FVector::ZeroVector;       ///< mərmi kamerasının yeri (m)
+	double MkT = 0;
+	bool MermiKamerasi(double Dt);
 	FVector Mp = FVector::ZeroVector;        ///< müşahidə dronunun yeri (m)
-	FVector2D SonA = FVector2D(1e9, 1e9);    ///< əvvəlki nişan: düzəliş bundan hesablanır
 	FVector KamP = FVector::ZeroVector;
 	double At1 = 0, At2 = 0, QayT = 0, GozT = 0, DesteT = 0, IlkT = 0, BipT = 0, BayraqT = 0;
 	double SecT[int32(ERol::SAY)] = {};      ///< gəmidən çıxandan sonra gözləmə

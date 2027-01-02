@@ -105,6 +105,8 @@ public:
 	UPROPERTY(Replicated) TArray<TObjectPtr<AAnbar>> Anbarlar;
 	UPROPERTY(Replicated) TObjectPtr<ABayraq> Direk;
 	UPROPERTY() TObjectPtr<class AQosun> Qosun;             ///< Qarabağ döyüşünün rəhbəri
+	UPROPERTY() TObjectPtr<class ASizma> Sizma;             ///< kəşfiyyat dəstəsinin sızması
+	AEsger *DusmenQoy(const FDusmenT &D, bool bHucum = false, const FVector &Hucum = FVector::ZeroVector);
 	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> PlanRt; ///< döyüş sahəsinin yuxarıdan görünüşü
 	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> GenisRt; ///< ətrafın görünüşü: pilotun və batareyanın dairəvi xəritəsi
 	static constexpr double GENIS_M = 9000;
@@ -170,7 +172,6 @@ private:
 	bool bCixNisan = false, bNetice = false;
 	void Qur();
 	void MenyuQur();
-	AEsger *DusmenQoy(const FDusmenT &D, bool bHucum = false, const FVector &Hucum = FVector::ZeroVector);
 	double SonDalgaV = 0;   ///< son dalğanın çağırıldığı vaxt
 	bool bCekildi = false; ///< "düşmən geri çəkildi" xəbəri verilib
 	void DalgaCagir();
@@ -212,6 +213,9 @@ private:
 	void Retikul(double Cx, double Cy);
 	void Kompas(const ATaktikiOyun *G);
 	void Hedefler(const ATaktikiOyun *G);
+	void SizmaEkrani(const ATaktikiOyun *G, const AOyuncu *O); ///< həyəcan göstəricisi, kimin gördüyü
+	double QurguSiyahisi(const ATaktikiOyun *G, double Y);     ///< vəzifənin altında qurğular
+	void DurbinEkrani(const AOyuncu *O);
 	void Dostlar(const ATaktikiOyun *G);
 	void Silah(const AOyuncu *O);
 	void Veziyyet(const AOyuncu *O);

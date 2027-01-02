@@ -1,6 +1,7 @@
 #include "Oyuncu.h"
 #include "Texnika.h"
 #include "Qosun.h"
+#include "Sizma.h"
 #include "Zerbe.h"
 #include "Dunya.h"
 
@@ -361,6 +362,11 @@ void AOyuncu::YukQoy() {
 	QoyT = 0;
 	Ses::Ui(this, TEXT("toxunma"), -12);
 }
+void AOyuncu::DurbinQoy(bool b) {
+	if (bDurbin == b || (b && (DolU >= 0 || AtT >= 0 || QoyT >= 0))) return;
+	bDurbin = b;
+	Ses::Ui(this, TEXT("toxunma"), -12, 1.2);
+}
 void AOyuncu::YukPartlat() {
 	if (!Qoyulan()) return;
 	Ses::Ui(this, TEXT("klik"), -4);
@@ -434,6 +440,11 @@ void AOyuncu::EmrVer(int32 Emr, const FVector &P, const FVector &Yon) {
 	for (ACanli *K : Hami(GetWorld()))
 		if (AEsger *E = Cast<AEsger>(K); E && E->bDeste && (E->Doyuscu() || E->bAzad)) D.Add(E);
 	if (!D.Num()) return;
+	if (ASizma *Sz = Emr == 4 ? ASizma::Al(this) : nullptr) {
+		Sz->bSerbest = !Sz->bSerbest;
+		ATaktikiOyun::Mesaj(this, Sz->bSerbest ? TEXT("Atəş sərbəstdir!") : TEXT("Atəş kəs! Mənimlə birlikdə."), Ad);
+		return;
+	}
 	if (Emr == 4) {
 		AEsger::bAtesIcaze = !AEsger::bAtesIcaze;
 		ATaktikiOyun::Mesaj(this, AEsger::bAtesIcaze ? TEXT("Atəş sərbəstdir!") : TEXT("Atəş kəs! Yalnız əmrlə."), Ad);
@@ -689,7 +700,7 @@ bool AOyuncu::HedefYeri(FVector &P) const {
 bool AOyuncu::DestekIsi() {
 	AQosun *Q = TopcuT > 0 ? AQosun::Al(this) : nullptr;
 	if (!Q) return false;
-	static const FKey L[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+	static const FKey L[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven };
 	for (int32 I = 0; I < AQosun::D_SAY; I++)
 		if (Bas(L[I], true)) {
 			if (Q->Say(I)) Q->Secilen = I, TopcuT = 8, bYaxinT = false, Ses::Ui(this, TEXT("klik"), -8, 1.2);
@@ -1089,6 +1100,13 @@ void AOyuncu::Tick(float Dtf) {
 		if (Indi(EKeys::Two)) Deyis(1);
 		if (Indi(EKeys::Three)) QumbaraAt(true);
 		if (Indi(EKeys::Four)) YukQoy();
+		if (Bas(EKeys::Five, true)) DurbinQoy(!bDurbin);
+	}
+	if (bDurbin && (Dronda() || Ds.Hal || !Sagdir() || Indi(EKeys::RightMouseButton) || Indi(EKeys::One) || Indi(EKeys::Two))) DurbinQoy(false);
+	DurbinK = FMath::FInterpTo(DurbinK, bDurbin ? 1.0 : 0.0, Dt, 12);
+	if (bDurbin) {
+		FVector P;
+		DurbinM = HedefYeri(P) ? FVector::Dist(P, Kam->GetComponentLocation()) / METR : -1;
 	}
 	if (Indi(EKeys::G)) QumbaraAt(false);
 	if (Indi(EKeys::B)) YukPartlat();
@@ -1146,7 +1164,8 @@ void AOyuncu::Tick(float Dtf) {
 	}
 	if (!Sn.bVar) bNisan = Basili(EKeys::RightMouseButton);
 	else bNisan = Sn.bNisan;
-	const bool bAt = Sn.bVar ? Sn.bAtes : Basili(EKeys::LeftMouseButton);
+	const bool bAt = !bDurbin && (Sn.bVar ? Sn.bAtes : Basili(EKeys::LeftMouseButton));
+	if (bDurbin) bNisan = false;
 	if (bAt || SalvoQ > 0) AtisCehdi(bAt && !bTetik);
 	bTetik = bAt;
 
@@ -1256,7 +1275,8 @@ void AOyuncu::SilahYenile(double dt, bool bTut, double hiz, bool bQac) {
 	Kam->SetRelativeTransform(K);
 	const bool bOp = Silah.Optikali();
 	float F = float(FMath::RadiansToDegrees(2 * std::atan(std::tan(FMath::DegreesToRadians(BazaFov * .5)) / lerpf(1.0, bOp ? Silah.boyut : 1.22, smoothstep(bOp ? .84 : 0.0, 1.0, nisan_k)))));
-	const bool bDr = Dronda(), bGor = !Optikada() && !bDr;
+	const bool bDr = Dronda(), bGor = !Optikada() && !bDr && DurbinK < .3;
+	if (DurbinK > .02) F = FMath::Lerp(F, 11.5f, float(smoothstep(0, 1, DurbinK)));
 	if (Qollar->IsVisible() != bGor) {
 		Qollar->SetVisibility(bGor);
 		for (auto &H : SilahHisse) H.Value->SetVisibility(bGor);
@@ -1368,7 +1388,7 @@ void AOyuncu::ModelYenile(double dt, double hiz, bool bQac) {
 	Transform3D Dq = d.var ? d.daraq * Govde.hisse.daraq0 : Govde.hisse.daraq0;
 	if (Silah.Dq == EDaraq::Baraban) Dq = Dq * Transform3D(Basis(V_ARXA, BarabanA), Vector3());
 	Govde.hisse.daraq->set_transform(Dq);
-	Govde.hisse.daraq->set_visible((d.var ? d.gor : !Silah.Tek() && !(Silah.Dq == EDaraq::Raket && !W().bLule)) && !Optikada() && !Dronda());
+	Govde.hisse.daraq->set_visible((d.var ? d.gor : !Silah.Tek() && !(Silah.Dq == EDaraq::Raket && !W().bLule)) && !Optikada() && !Dronda() && DurbinK < .3);
 	const Transform3D w = QolT.affine_inverse() * M;
 	const Basis qi = QolT.basis.inverse();
 	qs.tut(SAG, w * Rr.p, w.basis * Rr.f, w.basis * Rr.o, qi * V(.65, -1, .15));

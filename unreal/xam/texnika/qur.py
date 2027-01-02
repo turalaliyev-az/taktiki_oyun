@@ -2,12 +2,12 @@
 import sys, os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from alet import *
-import yer, hava, sursat
-A=sys.argv[sys.argv.index('--')+1:]; CX=A[0]; SEC=A[1].split(',') if len(A)>1 and A[1]!='hamisi' else ['tank','pdm','osa','top','rszo','mi17','mi24','su25','pua']; FOTO='foto' in A
+import yer, hava, sursat, art
+A=sys.argv[sys.argv.index('--')+1:]; CX=A[0]; SEC=A[1].split(',') if len(A)>1 and A[1]!='hamisi' else ['tank','pdm','osa','top','rszo','mi17','mi24','su25','pua','raket','bomba','s1','s3','mina','yuk','tos','smerc','mermi','minam']; FOTO='foto' in A
 os.makedirs(CX,exist_ok=True)
 for ad in SEC:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    P,N=getattr(next(m for m in (yer,hava,sursat) if hasattr(m,ad)),ad)()
+    P,N=getattr(next(m for m in (yer,hava,sursat,art) if hasattr(m,ad)),ad)()
     for h in P: h.bitir(None)
     for k,v in N.items(): nokte(k,v)
     u=sum(len(p.vertices)-2 for o in bpy.data.objects if o.type=='MESH' for p in o.data.polygons)

@@ -5,7 +5,7 @@
 class AEsger;
 class UCameraComponent;
 
-enum class ETex : uint8 { TANK, PDM, OSA, TOP, RSZO, SAY };
+enum class ETex : uint8 { TANK, PDM, OSA, TOP, RSZO, S1, S3, MINA, TOS, SMERC, YUK, SAY };
 /// Yerüstü texnikanın göstəriciləri. Zireh: mm polad ekvivalenti
 struct FTexNov {
 	const TCHAR *Ad, *Model;
@@ -22,7 +22,7 @@ TAKTIKI_API const FTexNov &TexNov(ETex T);
 struct FUcusM { double T, Dusme; };
 TAKTIKI_API FUcusM MermiUcusu(FName Patron, double M);
 
-/// Tank, PDM, zenit kompleksi və haubitsa. Relyef üzərində öz asqısı ilə gedir, qülləsi sabitləşdirilib, zirehi tərəflərə görə hesablanır.
+/// Tank, PDM, zenit kompleksi, artilleriya və yük maşını. Relyef üzərində öz asqısı ilə gedir, qülləsi sabitləşdirilib, zirehi tərəflərə görə hesablanır.
 /// İdarə: süni intellekt (verilən yol və gördüyü hədəflər) və ya içinə minən oyunçu
 UCLASS()
 class TAKTIKI_API ATexnika : public AActor, public IHedef, public IElCat {
@@ -39,6 +39,11 @@ public:
 	double Can = 1;
 	bool bDagildi = false, bDayanib = false /* hərəkət hissəsi sıradan çıxıb */, bSilahsiz = false;
 	bool Sagdir() const { return !bDagildi; }
+	bool bGozetci = true; ///< heyət ətrafı izləyir; kəşfiyyat əməliyyatında həyəcana qədər piyadanı axtarmır
+	bool Susub() const { return bDagildi || (bSilahsiz && (Artilleriya() || Nov == ETex::OSA)); } ///< daha təhlükəli deyil: dağılıb, ya da atəş aça bilmir
+	FString Hal() const;  ///< zədənin qısa adı, sağlamdırsa boş
+	/// Yaxında partlayan iri mərminin qəlpələri. N: mərmidəki qəlpələrin sayı, R: məsafə (m), Iri: 15 kq-lıq mərmiyə nisbətən iriliyi
+	void QelpeDeydi(double N, double R, double Iri, const FVector &P, ACanli *Kim);
 	double V = 0;         ///< m/s, müsbət: irəli
 	FVector Merkez() const { return GetActorLocation() + GetActorUpVector() * N().Hund * 55; }
 	FVector SuretV() const { return GetActorForwardVector() * V; } ///< m/s
@@ -50,13 +55,20 @@ public:
 	bool bAtes = true;     ///< atəşə icazə
 	// qapalı mövqedəki batareya: hədəfi döyüş rəhbəri və ya oyunçu verir
 	bool bBatareya = false;
-	void Tusla(const FVector &Yon) { NisYon = Yon; }
-	void BatareyaAtesi();  ///< atəşin görüntüsü və səsi; mərminin düşməsini batareya hesablayır
+	void Tusla(const FVector &Yon) { NisYon = Yon, TusT = 4; }
+	double TusT = 0; ///< artilleriya sistemi tuşlayır: öz nişanını almır
+	void BatareyaAtesi(FVector *Agiz = nullptr); ///< atəşin görüntüsü və səsi; mərmini artilleriya sistemi uçurur. Agiz: lülənin ucu (m)
 	void Get(const TArray<FVector2D> &Y);
 	AActor *Hedef() const { return Hd.Get(); }
 	int32 TustuSay = 2;    ///< tüstü qumbaraatanının qalan yaylımı
 	bool TustuAt();        ///< qabağa tüstü pərdəsi
-	bool Artilleriya() const { return Nov == ETex::TOP || Nov == ETex::RSZO; }
+	bool Reaktiv() const { return Nov == ETex::RSZO || Nov == ETex::TOS || Nov == ETex::SMERC; }
+	bool Luleli() const { return Nov == ETex::TOP || Nov == ETex::S1 || Nov == ETex::S3 || Nov == ETex::MINA; }
+	bool Artilleriya() const { return Luleli() || Reaktiv(); }
+	bool Yerisiz() const { return Nov == ETex::TOP || Nov == ETex::MINA; } ///< özü gedə bilmir: yük maşını aparır
+	static int32 BoruSay(ETex T) { return T == ETex::RSZO ? 40 : T == ETex::TOS ? 24 : T == ETex::SMERC ? 12 : 1; }
+	void Kocur(const FVector2D &P, double Yw); ///< yerisiz silah yeni mövqeyə qoyulur (yerli m)
+	void Gizlet(bool b);   ///< yük maşınının kuzovundadır
 	FString XeberAd() const; ///< xəbərdə kiçik hərflə: "tank 2", amma "T-72 tankı"
 	void Xeber(const FVector &P); ///< hədəfin yeri bildirildi: o tərəfə baxır
 
@@ -130,6 +142,12 @@ private:
 	void Qur(ETex T, int32 Tr);
 	void Idare(double Dt);
 	void Suni(double Dt);
+	void Surucu_(double Dt, bool bHedef, double M); ///< verilən yolla gedir
+	bool Agir() const { return Nov == ETex::TANK || Nov == ETex::TOS; } ///< tank zirehi
+	void ZedeDe();
+	void Tab(const TCHAR *S); ///< zərbə heç nə etmədi: səbəbi
+	int32 ZedeH = 0;          ///< artıq deyilən zədələr
+	double TabT = 0;
 	void HedefSec();
 	void Hereket(double Dt);
 	void Silah(double Dt);
@@ -139,6 +157,7 @@ private:
 	void GorunusYenile(double Dt);
 	bool Mane(const FVector2D &P, double Yw);
 	double YerZ(double X, double Y) const; ///< m
+	friend class AYuk; // gövdəyə qoyulan yük
 	void Dagit(bool bSursat, ACanli *Kim);
 	void Sarsil(const FVector &P); ///< m
 	FVector Nisanla(const FVector &P, FName Patron, const FVector &Sr) const; ///< P-yə (sm) dəymək üçün lülə istiqaməti

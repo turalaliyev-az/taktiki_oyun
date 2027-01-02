@@ -24,6 +24,12 @@ public:
 	void Kise(const FVector &Merkez, const FVector &Olcu, double Yaw, FName Mat);
 	/// Başqa qurucunun üçbucaqlarını yerdəyişmə ilə əlavə et
 	void Elave(const FMeshQur &B, const FTransform &T);
+	/// Dağıntı üçün: qurulan hissələrin siyahısı (qutular və ayrıca üçbucaqlar). bQeyd açıq olanda yığılır
+	struct FKub { FVector C, O; FName Mat; double F; FQuat Don; };
+	struct FUc { FVector P[3], N[3]; FVector2D U[3]; FName Mat; FVector4f R[3]; };
+	TArray<FKub> Kublar;
+	TArray<FUc> Ucler;
+	static inline bool bQeyd = false;
 	bool Bos() const { return D.Triangles().Num() == 0; }
 	int32 Say() const { return D.Triangles().Num(); }
 
@@ -39,6 +45,7 @@ private:
 	FMeshDescription D;
 	FStaticMeshAttributes A;
 	bool bEk = false;
+	int32 Ic = 0; ///< qutunun öz üçbucaqları ayrıca yazılmasın
 	TMap<FName, FPolygonGroupID> Qrup;
 	TMap<FIntVector, FVertexID> Tepe;
 	FVertexID TepeAl(const FVector &P);

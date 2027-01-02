@@ -1,4 +1,5 @@
 // Oyunçu başqa bölmədə döyüşəndə ekran: artilleriya, helikopter, hücum təyyarəsi, PUA. Tab: bölmə seçimi
+#include "Artilleriya.h"
 #include "Bolme.h"
 #include "Camera/CameraComponent.h"
 #include "EkranReng.h"
@@ -95,27 +96,90 @@ void ATaktikiHud::BolmeEkrani(const AOyuncu *O, const ABolme *B) {
 	};
 
 	if (B->Artilleriya()) {
-		const bool bR = B->Rol == ERol::RSZO, bQz = B->TestiqT > 0;
-		const double Teh = bR ? 190 : 95;
-		const bool bFq = bR || B->Sc == 0;
-		if (!B->bMovqe) {
+		const AArtilleriya *A = B->Art();
+		const AArtilleriya::FBat *Bt = B->Bat();
+		if (!A || !Bt) return;
+		const FTopNov &N = Bt->N();
+		const bool bR = N.Reaktiv(), bQz = B->TestiqT > 0, bFq = bR || B->Sc == 0;
+		const double Teh = N.Teh;
+		FVector2D S;
+		for (const AArtilleriya::FTap &X : A->Tap) { // tapşırığın yeri
+			const FVector Q = FVector(X.P.X, X.P.Y, A->YerH(X.P));
+			YerCevre(CevreQur(X.P, X.R, 40), 2, Sol(Mavi, .8));
+			if (!Ek((Q + FVector(0, 0, 9)) * METR, S)) continue;
+			Dolu({ S + FVector2D(0, -9), S + FVector2D(9, 0), S + FVector2D(0, 9), S + FVector2D(-9, 0) }, Mavi);
+			Yaz(X.Ad, S.X, S.Y - 32, 15, Mavi, 1, true);
+		}
+		if (B->bMerKam && A->Ucan.ContainsByPredicate([B](const AArtilleriya::FUcan &X) { return X.Bi == B->Bi; })) {
+			const AArtilleriya::FUcan *U = nullptr;
+			for (const auto &X : A->Ucan)
+				if (X.Bi == B->Bi) U = &X;
+			Yaz(FString::Printf(TEXT("sürət %.0f m/s     yerdən %.0f m     hədəfə %.0f m     %.0f s"), U->V.Size(), FMath::Max(U->P.Z - A->YerH(D2(U->P)), 0.0), FVector2D::Distance(D2(U->P), U->Hd), FMath::Max(U->T, 0.0)), Cx, H - 212, 18, Ag, 1, true);
+		} else if (!B->bMovqe) {
 			Kunc(Sol(Ag, .7));
 			Carpaz(bFq && B->DostM < B->Yaxin() ? Qirmizi : Ag, 9, 34);
 			if (B->bNisanVar) {
 				const FVector2D P = D2(B->NisanP) / METR;
-				YerCevre(CevreQur(P, B->Yay * 1.8, 36), 2, Sol(Ag, .75)); // mərmilərin çoxu bura düşür
+				YerCevre(CevreQur(P, B->Yay * 1.6, 36), 2, Sol(Ag, .75)); // mərmilərin çoxu bura düşür
 				if (bFq) YerCevre(CevreQur(P, Teh, 56), 2, Sol(B->DostM < Teh ? Qirmizi : Kehreba, B->DostM < Teh && !bYan ? .35 : .8));
-				Yaz(FString::Printf(TEXT("%.0f m      səpələnmə ±%.0f m"), B->NisanM, B->Yay * 1.8), Cx + 46, Cy + 14, 16, Ag);
-				if (const AQosun *Q = AQosun::Al(this)) Yaz(FString::Printf(TEXT("mərminin uçuşu %.0f s"), Q->UcusT(P, bR)), Cx + 46, Cy + 38, 16, Ag);
+				if (B->Hell.bVar) {
+					Yaz(FString::Printf(TEXT("mövqedən %.0f m      uçuş %.0f s"), FVector2D::Distance(P, Bt->Yer()), B->Hell.T), Cx + 46, Cy + 14, 16, Ag);
+					Yaz(FString::Printf(TEXT("doldurma %d      bucaq %.0f°      səpələnmə ±%.0f m"), B->Hell.Dol + 1, FMath::RadiansToDegrees(B->Hell.Buc), B->Yay * 1.6), Cx + 46, Cy + 38, 16, Ag);
+				} else {
+					Yaz(TEXT("bu mövqedən çatmır: dağ kəsir"), Cx + 46, Cy + 14, 17, Qirmizi, 0, true);
+				}
 				if (bFq) Dost(Teh, B->Yaxin());
+				const bool bTus = FVector2D::Distance(P, Bt->Son) < 150 && Bt->Duz > 0;
+				Yaz(bTus ? FString::Printf(TEXT("hədəf tuşlanıb, düzəliş %d"), Bt->Duz) : FString(TEXT("yeni hədəf: əvvəl sınaq mərmisi, [sağ düymə]")), Cx + 46, Cy + 86, 16, bTus ? Yasil : Kehreba);
 			}
 			Yaz(FString::Printf(TEXT("MÜŞAHİDƏ DRONU   ×%.1f%s"), B->Boyutme, O->Istilik() ? TEXT("   istilik") : TEXT("")), Cx - W * .33 + 12, Cy - H * .30 + 10, 16, Ag, 0, true);
 		} else {
-			Yaz(bR ? TEXT("REAKTİV BÖLMƏNİN MÖVQEYİ") : TEXT("BATAREYANIN MÖVQEYİ"), Cx, H - 212, 17, Ag, 1, true);
+			Yaz(Bt->Hal == AArtilleriya::HAZIR ? TEXT("BATAREYANIN MÖVQEYİ") : TEXT("BATAREYA YERİNİ DƏYİŞİR"), Cx, H - 212, 17, Ag, 1, true);
 		}
-		const bool bTs = B->Tuslanib();
-		const bool bHz = B->DolT <= 0 && bTs;
-		BolmeSilahlari(B, B->SurT > 0 && !B->Sursat[B->Sc].Say ? FString::Printf(TEXT("sursat maşını yoldadır, %.0f s"), FMath::CeilToDouble(B->SurT)) : B->DolT > 0 ? FString::Printf(TEXT("doldurulur, %.0f s"), FMath::CeilToDouble(B->DolT)) : !bTs ? FString(TEXT("lülələr hədəfə dönür")) : FString(TEXT("HAZIR: sol düymə atəş")), bHz ? Yasil : Kehreba, 1 - B->DolT / FMath::Max(B->DolM, .01));
+		const bool bHz = A->Hazir(*Bt), bTs = bHz && B->Tuslanib();
+		const FString Rj = bR ? FString() : FString(TEXT("  ")) + B->RejimAd(B->Rejim);
+		BolmeSilahlari(B, Bt->SurT > 0 && Bt->Say[0] <= 0 ? FString::Printf(TEXT("sursat maşını yoldadır, %.0f s"), FMath::CeilToDouble(Bt->SurT)) : !bHz ? A->HalYaz(*Bt) : !bTs ? FString(TEXT("lülələr dönür")) : TEXT("HAZIR: sol düymə") + Rj, bTs ? Yasil : Kehreba, Bt->Hal != AArtilleriya::HAZIR ? 0 : bTs ? 1 : 1 - B->DolT / B->DolM);
+		// batareyalar: vəziyyət, sursat, mövqenin aşkarlanması
+		{
+			const int32 A0 = bR ? int32(ETop::GRAD) : 0, Sy = bR ? 3 : 4;
+			const double X0 = 48, En = 452, Y0 = H - 78 - Sy * 42;
+			Qutu(X0, Y0 - 34, En, Sy * 42 + 42, FLinearColor(0, 0, 0, .46f));
+			Yaz(TEXT("[Q] [E]  batareya          [R]  mövqeni dəyiş"), X0 + 14, Y0 - 27, 14, Boz);
+			for (int32 I = 0; I < Sy; I++) {
+				const auto &X = A->Bat[A0 + I];
+				const double Y = Y0 + I * 42;
+				const bool b = A0 + I == B->Bi, bC = A->Canli(X) > 0;
+				if (b) Qutu(X0 + 5, Y - 3, En - 10, 38, FLinearColor(1, .56f, .13f, .18f));
+				Yaz(FString::Printf(TEXT("%s ×%d"), X.N().Qisa, A->Canli(X)), X0 + 16, Y, 17, !bC ? Sol(Boz, .5) : b ? Kehreba : Ag, 0, b);
+				Yaz(FString::FromInt(X.Say[0]), X0 + 190, Y, 17, X.Say[0] > 0 ? Ag : Qirmizi, 2, b);
+				Yaz(A->HalYaz(X), X0 + 210, Y + 1, 15, !bC ? Sol(Qirmizi, .7) : A->Hazir(X) ? Yasil : Kehreba);
+				if (X.Iz > .05 && bC) {
+					Qutu(X0 + 16, Y + 26, En - 32, 4, FLinearColor(0, 0, 0, .6f));
+					Qutu(X0 + 16, Y + 26, (En - 32) * FMath::Min(X.Iz, 1.0), 4, X.Iz > .65 ? Qirmizi : Kehreba);
+				}
+			}
+			Yaz(N.Menbe, X0 + 14, H - 66, 13, Sol(Boz, .8));
+		}
+		// tapşırıqlar
+		{
+			const double En = 470, X0 = W - 48 - En;
+			double Y = H - 62 - FMath::Max(A->Tap.Num(), 1) * 58;
+			Qutu(X0, Y - 34, En, H - 54 - Y + 34, FLinearColor(0, 0, 0, .46f));
+			Yaz(TEXT("QƏRARGAHIN TAPŞIRIQLARI"), X0 + 14, Y - 27, 14, Boz);
+			Yaz(FString::Printf(TEXT("yerinə yetdi %d"), A->TapBitdi), X0 + En - 14, Y - 27, 14, A->TapBitdi ? Yasil : Boz, 2);
+			if (!A->Tap.Num()) Yaz(TEXT("tapşırıq gözlənilir, sərbəst hədəf seç"), X0 + 14, Y + 6, 15, Boz);
+			for (int32 I = 0; I < A->Tap.Num(); I++, Y += 58) {
+				const auto &X = A->Tap[I];
+				Yaz(X.Ad + (X.Lazim > 1 ? FString::Printf(TEXT("  %d/%d"), X.Olan, X.Lazim) : FString()), X0 + 14, Y, 17, Mavi, 0, true);
+				Yaz(FString::Printf(TEXT("%.0f s"), FMath::CeilToDouble(X.T)), X0 + En - 14, Y, 17, X.T < 20 ? Qirmizi : Ag, 2, true);
+				Yaz(X.Meslehet + (I ? TEXT("") : TEXT("     [T] yerinə bax")), X0 + 14, Y + 25, 14, Boz);
+			}
+		}
+		if (Bt->GelT >= 0 && Bt->Hal <= AArtilleriya::YIGILIR) { // əks-batareya atəşi
+			Qutu(Cx - 400, Cy - 250, 800, 74, FLinearColor(bYan ? .60f : .32f, .02f, .01f, .78f));
+			Yaz(FString::Printf(TEXT("MÖVQEYƏ ATƏŞ GƏLİR: %.0f s"), FMath::CeilToDouble(Bt->GelT)), Cx, Cy - 246, 28, FLinearColor::White, 1, true);
+			Yaz(Bt->Hal == AArtilleriya::YIGILIR ? TEXT("yığılırıq, tezliklə yola çıxırıq") : TEXT("[R]  mövqeni dəyiş"), Cx, Cy - 208, 17, Ag, 1);
+		}
 		if (bQz) {
 			Qutu(Cx - 360, Cy - 150, 720, 84, FLinearColor(bYan ? .60f : .32f, .02f, .01f, .78f));
 			Yaz(FString::Printf(TEXT("BİZİMKİLƏR HƏDƏFDƏN %.0f m-DƏDİR"), B->DostM), Cx, Cy - 142, 28, FLinearColor::White, 1, true);
@@ -126,7 +190,7 @@ void ATaktikiHud::BolmeEkrani(const AOyuncu *O, const ABolme *B) {
 			Yaz(U.T > 0 ? FString::Printf(TEXT("yaylım havada: %.0f s"), FMath::CeilToDouble(U.T)) : FString(TEXT("yaylım düşür")), Cx + W * .33 - 12, Y, 17, U.T < 4 ? Kehreba : Ag, 2, true);
 			Y += 25;
 		}
-		Yaz(FString(TEXT("siçan: nişan     WASD, Shift: dronu gəzdir     Boşluq / Ctrl: hündürlük     təkər: yaxınlaşdır     V: ")) + (B->bMovqe ? TEXT("dron") : TEXT("silahlara bax")) + TEXT("     J: istilik     Tab: bölmələr"), Cx, H - 46, 15, Boz, 1);
+		Yaz(FString(TEXT("WASD, Shift: dron     Boşluq / Ctrl: hündürlük     təkər: yaxınlaşdır     sağ düymə: sınaq mərmisi")) + (bR ? TEXT("") : TEXT("     G: rejim")) + TEXT("     C: mərmi kamerası     V: ") + (B->bMovqe ? TEXT("dron") : TEXT("mövqe")) + TEXT("     Tab: bölmələr"), Cx, H - 46, 14, Boz, 1);
 		return;
 	}
 	if (!Hv) return;

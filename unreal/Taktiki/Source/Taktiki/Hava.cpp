@@ -280,7 +280,7 @@ void AHava::HeliUc(double Dt) {
 		bYerde = true;
 		BosT = 0;
 		Ses::Cal(this, TEXT("metal"), P * METR, 2, 10, .4);
-		if (Teref == 0) ATaktikiOyun::Mesaj(this, TEXT("Yerdəyik. Düşün, düşün!"), TEXT("Pilot"));
+		if (Teref == 0) ATaktikiOyun::Mesaj(this, bGozle ? TEXT("Yerdəyəm, minin! Çox gözləyə bilmərəm") : TEXT("Yerdəyik. Düşün, düşün!"), TEXT("Pilot"));
 	}
 	if (Is == ATIL && bSon) {
 		const bool bY = M < 520 || Faza == 1;
@@ -303,7 +303,7 @@ void AHava::HeliUc(double Dt) {
 }
 void AHava::Bosalt(double Dt) {
 	BosT += Dt;
-	if (Oy) return; // oyunçu özü düşür
+	if (Oy || bGozle) return; // oyunçu özü düşür; çıxışda dəstəni gözləyir
 	if (Icinde.Num()) {
 		if (BosT > .7) {
 			BosT = 0;

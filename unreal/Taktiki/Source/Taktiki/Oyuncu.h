@@ -67,6 +67,10 @@ public:
 	int32 SifirM() const { return W().Sifir; }
 	int32 Qumbara = 3, Tustu = 2, YukSay = 2;
 	int32 Qoyulan() const;
+	bool bDurbin = false; ///< səkkizqat durbin əlindədir
+	double DurbinK = 0;   ///< 0..1
+	double DurbinM = -1;  ///< lazer məsafəölçəni (m), -1: ölçülmür
+	void DurbinQoy(bool b);
 	bool Optikada() const { return Silah.Optikali() && nisan_k > .85; }
 	double Mesafe() const { return OlcuM; } ///< lazer məsafəölçən (m), <0: söndürülüb
 	bool bNisan = false;

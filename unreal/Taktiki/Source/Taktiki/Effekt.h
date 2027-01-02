@@ -25,6 +25,8 @@ public:
 	void AgizAlovu(const FVector &P, const FVector &Yon, bool bOz);
 	void Gilz(const FTransform &Silah, const FVector &V, const TCHAR *Ad = TEXT("p556"));
 	void Partlayis(const FVector &P, double Tnt);
+	/// Uçan binanın toz buludu. En: radius (m), Hun: hündürlük (m)
+	void Ucqun(const FVector &P, double En, double Hun);
 	/// Bir tüstü topası: raketin izi, arxa qaz
 	void Tustu(const FVector &P, double Olcu, double Omur, double Six, const FVector &V = FVector::ZeroVector);
 	void IstiTele(const FVector &P, const FVector &V); ///< helikopterin istilik tələsi

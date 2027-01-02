@@ -464,6 +464,29 @@ void AEffekt::OdYandir(const FVector &P, double Guc, double Omur, double Radius,
 	X.Qalan = Qalan;
 }
 
+void AEffekt::Ucqun(const FVector &P, double En, double Hun) {
+	const double O = FMath::Clamp(En * 1.5 + Hun * .5, 4.0, 26.0);
+	const FLinearColor Tz(.52f, .47f, .40f, .72f);
+	Topa({ .Sekil = F_BULUD, .Say = 16, .Omur = 7.0 + .22 * O, .Olcu = O * .62, .R = Tz, .V0 = .20 * O, .V1 = .52 * O, .Yayilma = 100, .Sonme = .55 * O, .Cazibe = .1, .Kulek = .35, .B0 = .4, .B1 = 1.5, .Gedis = .8, .Yumsaq = .12 * O, .Radius = .30 * O, .Itme = .6 }, P + FVector(0, 0, Hun * .25));
+	Topa({ .Sekil = F_BULUD, .Say = 9, .Omur = 12.0 + .3 * O, .Olcu = O * .9, .R = FLinearColor(.50f, .46f, .40f, .45f), .V0 = .03 * O, .V1 = .14 * O, .Yayilma = 70, .Sonme = .2 * O, .Cazibe = -.05, .Kulek = .55, .B0 = .6, .B1 = 1.7, .Yumsaq = .16 * O, .Radius = .25 * O, .Itme = .5 }, P + FVector(0, 0, Hun * .4));
+	for (int32 K = 0; K < 60; K++) { // sıçrayan qırıntı
+		FZerre &X = Yeni(PARCA);
+		X.P = P + FVector(Ixtiyari(-En, En) * .7, Ixtiyari(-En, En) * .7, Ixtiyari(.2, 1) * Hun);
+		X.V = Ixt(FVector::UpVector, 80) * Ixtiyari(1, 7);
+		X.Agir = 9.8;
+		X.Cekil = .3;
+		X.Omur = Ixtiyari(1.5, 3.5);
+		X.O0 = X.O1 = Ixtiyari(.04, .22);
+		X.R = FLinearColor(.34f, .31f, .27f, 1) * float(Ixtiyari(.6, 1.1));
+		X.R.A = 1;
+		X.Don = Ixtiyari(0, 6.28);
+		X.DonV = Ixtiyari(-9, 9);
+		X.Kadr = float(FMath::RandHelper(4));
+		X.bYer = true;
+	}
+	// toz görünməni də kəsir
+	Buludlar.Add({ P + FVector(0, 0, Hun * .4), O * .35, O * .8, 0, 11, .55 });
+}
 void AEffekt::Partlayis(const FVector &P, double Tnt) {
 	FHitResult H;
 	const bool bYer = GetWorld()->LineTraceSingleByChannel(H, (P + FVector(0, 0, .3)) * METR, (P - FVector(0, 0, 30)) * METR, KANAL_BAXIS);

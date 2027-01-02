@@ -1,4 +1,5 @@
 // Yuxarıdakı dairəvi xəritə-kompas və zərbə xəbərdarlığı
+#include "Artilleriya.h"
 #include "Bolme.h"
 #include "Camera/CameraComponent.h"
 #include "CanvasItem.h"
@@ -14,6 +15,7 @@
 #include "Hava.h"
 #include "Oyuncu.h"
 #include "Qosun.h"
+#include "Sizma.h"
 #include "RenderUtils.h"
 #include "TaktikiOyun.h"
 #include "Texnika.h"
@@ -188,6 +190,16 @@ void ATaktikiHud::MiniXerite(const ATaktikiOyun *G, const AOyuncu *O) {
 		Daire(P, FMath::Max((Q ? AQosun::DestekR(Q->Secilen) : 95) * Mq, 5.0), 1.5, Kehreba);
 		if (Ic(P)) Romb(P, 4, Kehreba);
 	}
+	if (const AArtilleriya *A = AArtilleriya::Al(this)) {
+		if (A->Oyuncunun >= 0)
+			for (const AArtilleriya::FTap &Tp : A->Tap) { // artilleriyanın tapşırığı
+				const FVector2D P = N(FVector(Tp.P.X, Tp.P.Y, 0) * METR);
+				if (Ic(P)) Daire(P, FMath::Max(Tp.R * Mq, 5.0), 1.5, Mavi), Romb(P, 5, Mavi);
+			}
+		for (const AArtilleriya::FUcan &Mr : A->Ucan) // havadakı mərmilər
+			if (!Mr.Teref)
+				if (const FVector2D P = N(Mr.P * METR); Ic(P)) Qutu(C.X + P.X - 1, C.Y + P.Y - 1, 2.5, 2.5, Ag);
+	}
 	// texnika və gəmilər
 	for (const ATexnika *Q : ATexnika::Hami(GetWorld())) {
 		if (Q == Tx || (Q->Teref && !Q->bBelli)) continue;
@@ -284,10 +296,10 @@ void ATaktikiHud::ZerbeEkrani(const ATaktikiOyun *G, const AOyuncu *O) {
 	for (const FZerbe &Z : Zs->Hami()) { // yerdəki sərhəd
 		if (!Z.Bilinir() || FVector::Dist2D(Z.P, Kp) - Z.R > (Bl || O->Dronda() ? 3500 : 420)) continue;
 		const bool bY = Z.T < 10;
-		YerCevre(Z.Halqa, bY ? 3 : 2, bY ? Sol(Qirmizi, FMath::Fmod(T, .5) < .32 ? .95 : .4) : Sol(Kehreba, .7));
+		if (O->DurbinK < .3) YerCevre(Z.Halqa, bY ? 3 : 2, bY ? Sol(Qirmizi, FMath::Fmod(T, .5) < .32 ? .95 : .4) : Sol(Kehreba, .7));
 		if (FVector2D S; Ek(Z.P * METR + FVector(0, 0, 400), S) && S.X > 40 && S.X < W - 40 && S.Y > 190 && S.Y < H - 60 && !O->Optikada()) Yaz(Z.T > 0 ? FString::Printf(TEXT("%s  %.0f s"), *Z.Ad, Z.T) : Z.Ad, S.X, S.Y, 15, bY ? Qirmizi : Kehreba, 1, true);
 	}
-	double Y = 92;
+	double Y = !G->Sizma || Bl ? 92 : G->Sizma->Sev == ASizma::RADIO ? 148 : 120; // həyəcan yazısının altında
 	const ATexnika *Tx = Cast<ATexnika>(O->Minik);
 	const FVector P = (Tx ? Tx->GetActorLocation() : O->GetActorLocation()) / METR;
 	const bool bYerde = O->Sagdir() && !Bl && !Cast<AHava>(O->Minik) && !O->Ds.Hal;

@@ -1,6 +1,8 @@
 #include "Dunya.h"
 
 #include "Algo/AnyOf.h"
+#include "Canli.h"
+#include "Effekt.h"
 #include "Async/Async.h"
 #include "CompGeom/PolygonTriangulation.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -27,6 +29,7 @@ constexpr double KOK = 2 * YARIM;
 constexpr double HB = 90;                 ///< bitki xanası (m)
 constexpr double HE = 360;                ///< bina xanası (m)
 constexpr double HO = 15;                 ///< ot xanası (m)
+constexpr double YOXOL = 5e-5;              ///< gizlədilən nüsxənin ölçüsü: bu qədər kiçikdə mühərrik fiziki gövdəni də silir
 double Tr(int32 L) { return KOK / (1 << L); }
 uint64 Acar(int32 L, int32 I, int32 J) { return uint64(L) << 48 | uint64(I) << 24 | uint64(J); }
 double Kuy(double X, double Z, double Olcu, double Yan) { return FMath::PerlinNoise2D(FVector2D(X / Olcu + 31.7 + Yan, Z / Olcu - 11.3 + Yan * .7)); }
@@ -413,6 +416,7 @@ ADunya::FBitkiN EvXana(int32 I0, int32 J0, FQ Q) {
 	}
 	return R;
 }
+FIntPoint BinaAcar(const FTransform &T) { return FIntPoint(FMath::RoundToInt32(T.GetLocation().X / 50), FMath::RoundToInt32(T.GetLocation().Y / 50)); }
 template <class F> auto Isle(F &&G) { return Async(EAsyncExecution::ThreadPool, MoveTemp(G)); }
 } // namespace
 
@@ -475,7 +479,7 @@ bool ADunya::AgacYix(UPrimitiveComponent *Pc, int32 I, const FVector &V) {
 	FTransform T;
 	if (!C->GetInstanceTransform(I, T, true)) return true;
 	FTransform Y = T;
-	Y.SetScale3D(FVector(.001));
+	Y.SetScale3D(FVector(YOXOL));
 	C->UpdateInstanceTransform(I, Y, true, true, true);
 	Yixilmis.Add(FVector2D(T.GetLocation()));
 	// yarpaq örtüyünün həmin ağacı
@@ -484,7 +488,7 @@ bool ADunya::AgacYix(UPrimitiveComponent *Pc, int32 I, const FVector &V) {
 				if (G && G->GetStaticMesh() == Ortuk)
 					for (const int32 K : G->GetInstancesOverlappingSphere(T.GetLocation() + FVector(0, 0, 300), 60, true)) {
 						FTransform Tk;
-						if (G->GetInstanceTransform(K, Tk, true) && FVector2D::Distance(FVector2D(Tk.GetLocation()), FVector2D(T.GetLocation())) < 20) Tk.SetScale3D(FVector(.001)), G->UpdateInstanceTransform(K, Tk, true, true, true);
+						if (G->GetInstanceTransform(K, Tk, true) && FVector2D::Distance(FVector2D(Tk.GetLocation()), FVector2D(T.GetLocation())) < 20) Tk.SetScale3D(FVector(YOXOL)), G->UpdateInstanceTransform(K, Tk, true, true, true);
 					}
 	auto *M = NewObject<UStaticMeshComponent>(this);
 	M->SetStaticMesh(C->GetStaticMesh());
@@ -526,7 +530,10 @@ void ADunya::Qur(const FVector2D &M, bool bPl) {
 		YarpaqMt = Mt(TEXT("yarpaq_q"));
 		for (const TCHAR *A : Ad) BitkiM.Add(Ms(FString(TEXT("Model/")) + A));
 		for (int32 I = 0; I < 3; I++) OtM.Add(Ms(FString::Printf(TEXT("Model/cemen%d"), I)));
-		for (const FEvM &E : EVLER) EvM.Add(Ms(FString(TEXT("Xerite/Mesh/")) + E.Ad));
+		for (const FEvM &E : EVLER) {
+			EvM.Add(Ms(FString(TEXT("Xerite/Mesh/")) + E.Ad));
+			for (const TCHAR *Z : { TEXT("_a"), TEXT("_b"), TEXT("_c") }) EvZ.Add(E.Nov == 1 && Z[1] != 'c' ? nullptr : Ms(FString(TEXT("Xerite/Mesh/")) + E.Ad + Z)); // xarabanın yalnız uçmuş halı var
+		}
 		Ortuk = Ms(TEXT("Xerite/Mesh/ortuk_bag"));
 	}
 	if (auto *Nv = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()); Nv && !bPlan) Nv->AddNavigationBuildLock(uint8(ENavigationBuildLock::Custom));
@@ -679,6 +686,89 @@ void ADunya::YerYenile(const FVector2D &K, double Kh) {
 	}
 }
 
+int32 ADunya::BinaSay(int32 Hal) const {
+	int32 N = 0;
+	for (const auto &X : BinaYad) N += X.Value.Hal == Hal;
+	return N;
+}
+int32 ADunya::BinaZerbe(const FVector &P, double Tnt, ACanli *Sahib) {
+	if (!bHazir || bPlan || Tnt < .8) return 0;
+	const FVector2D Q = Qb(P * METR);
+	const double Uz = 1.1 * FMath::Pow(Tnt, 1.0 / 3.0), Tsr = Uz * 6;
+	int32 Nt = 0;
+	for (auto &X : Evler) {
+		const FVector2D A = FVector2D(X.Key.X, X.Key.Y) * HE - YARIM;
+		if (!X.Value->bHazir || FBox2D(A, A + FVector2D(HE, HE)).ExpandBy(Tsr + 45).IsInside(Q) == false) continue;
+		const TArray<UInstancedStaticMeshComponent *> L = X.Value->L; // nüsxə: siyahıya zədəli evlər əlavə olunur
+		for (UInstancedStaticMeshComponent *C : L) {
+			if (!C) continue;
+			int32 No = EvM.IndexOfByKey(C->GetStaticMesh()), Hal = 0;
+			if (No < 0) {
+				const int32 Z = EvZ.IndexOfByKey(C->GetStaticMesh());
+				if (Z < 0 || Z % 3 == 2) continue; // uçmuş bina bir də uçmur
+				No = Z / 3, Hal = 1;
+			}
+			const FBox Bx = EvM[No]->GetBoundingBox();
+			const double Hm = Bx.Max.Z / METR, Yu = EVLER[No].Uz, Yd = EVLER[No].En;
+			for (int32 I = 0; I < C->GetInstanceCount(); I++) {
+				FTransform T;
+				if (!C->GetInstanceTransform(I, T, true) || T.GetScale3D().X < .01) continue;
+				const FVector Lk = T.InverseTransformPosition(P * METR) / METR, Oc = T.GetScale3D();
+				const double R = (FVector(FMath::Max(FMath::Abs(Lk.X) - Yu * .5 - .2, 0.0), FMath::Max(FMath::Abs(Lk.Y) - Yd * .5 - .2, 0.0), FMath::Max(Lk.Z - Hm, 0.0)) * Oc).Size();
+				if (R > Tsr) continue;
+				const bool bIc = R < .05 && FMath::Abs(Lk.X) < Yu * .5 - .4 && FMath::Abs(Lk.Y) < Yd * .5 - .4 && Lk.Z < Hm - .4;
+				const double Gc = FMath::Pow(Tnt, .85) * (bIc ? 1.5 : 1) / (1 + FMath::Square(FMath::Max(R - .6, 0.0) / Uz));
+				// davamlılıq: həcm və material. Birmərtəbəli kənd evi 152 mm-lik üç mərmiyə dözür
+				const double Can = 11.0 * FMath::Pow(Yu * Yd * Hm * Oc.X * Oc.Y * Oc.Z / 396.0, .8) * (EVLER[No].Nov == 3 ? 1.25 : No == 10 ? .35 : EVLER[No].Nov == 1 ? .8 : 1.0);
+				if (Gc / Can < .012) continue;
+				FBinaHal &Y = BinaYad.FindOrAdd(BinaAcar(T));
+				Y.Zd += float(Gc / Can);
+				const int32 Yh = Y.Zd >= 1 ? 2 : Y.Zd >= .36 && EVLER[No].Nov != 1 ? 1 : Hal;
+				if (Yh <= Hal) continue;
+				if (Yh == 1) Y.Ter = Lk.X < 0;
+				Y.Hal = uint8(Yh);
+				UStaticMesh *Ys = EvZ[No * 3 + (Yh == 2 ? 2 : Y.Ter)];
+				if (!Ys) continue;
+				FTransform G = T;
+				G.SetScale3D(FVector(YOXOL));
+				C->UpdateInstanceTransform(I, G, true, true, true);
+				Elave(*X.Value, No, Ys, { T }, C->GetCollisionEnabled() != ECollisionEnabled::NoCollision, true, 0);
+				Nt = FMath::Max(Nt, Yh);
+				const double Yk = Hm * Oc.Z;
+				UE_LOG(LogTaktiki, Display, TEXT("Bina %s: %s (zərər %.2f, %.1f m-dən %.1f kq)"), EVLER[No].Ad, Yh == 2 ? TEXT("uçdu") : TEXT("zədələndi"), Y.Zd, R, Tnt);
+				if (Yh == 2) Cokdur(C->GetStaticMesh(), T, Sahib);
+				else if (AEffekt *F = AEffekt::Al(this)) F->Ucqun(T.TransformPosition(FVector((Y.Ter ? -.3 : .3) * Yu, 0, 0) * METR) / METR, Yu * Oc.X * .35, Yk * .6);
+				Ses::Cal(this, TEXT("tx_ucqun"), T.GetLocation() + FVector(0, 0, 200), Yh == 2 ? 26 : 19, 60, Yh == 2 ? .8 : 1.1);
+				// içəridəkilər
+				for (ACanli *K : TArray<ACanli *>(ACanli::Hami(GetWorld()))) {
+					const FVector Ck = T.InverseTransformPosition(K->Merkez()) / METR;
+					if (FMath::Abs(Ck.X) > Yu * .5 + .5 || FMath::Abs(Ck.Y) > Yd * .5 + .5 || Ck.Z < -.5 || Ck.Z > Hm + 1.5 || !K->Sagdir()) continue;
+					if (Yh == 1 && (Ck.X > 0) != (Y.Ter == 0)) continue;
+					K->Dalga(Yh == 2 ? 420 : Ixtiyari(60, 190), K->Merkez() / METR + FVector(0, 0, 2), Sahib);
+					if (!K->Sagdir()) K->Beden.Sebeb = TEXT("bina uçqunu");
+				}
+			}
+		}
+	}
+	return Nt;
+}
+void ADunya::Cokdur(UStaticMesh *M, const FTransform &T, ACanli *) {
+	auto *C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(M);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCanEverAffectNavigation(false);
+	C->RegisterComponent();
+	C->SetWorldTransform(T);
+	const double H = M->GetBoundingBox().Max.Z * T.GetScale3D().Z;
+	Coken.Add({ C, T, FVector(Ixtiyari(-1, 1), Ixtiyari(-1, 1), 0).GetSafeNormal(), 0, H });
+	if (AEffekt *F = AEffekt::Al(this)) {
+		const FBox B = M->GetBoundingBox();
+		const int32 N = FMath::Clamp(FMath::RoundToInt32(B.GetSize().X * T.GetScale3D().X / 1200), 1, 4);
+		for (int32 I = 0; I < N; I++) F->Ucqun(T.TransformPosition(FVector((double(I) + .5) / N * B.GetSize().X + B.Min.X, 0, 0)) / METR, FMath::Max(B.GetSize().X * T.GetScale3D().X / N, B.GetSize().Y) / METR * .7, H / METR);
+	}
+}
+
 void ADunya::Elave(FHucre &H, int32, UStaticMesh *M, const TArray<FTransform> &T, bool bTq, bool bKolge, double Uzaq) {
 	if (!M || !T.Num()) return;
 	auto *C = NewObject<UInstancedStaticMeshComponent>(this);
@@ -800,7 +890,19 @@ void ADunya::EvYenile(const FVector2D &K) {
 			[&](const FIntVector &A, FHucre &H, const FBitkiN &N) {
 				const FVector2D C = (FVector2D(A.X, A.Y) + .5) * HE - YARIM - M0;
 				const bool bTq = FMath::Max(FMath::Abs(C.X), FMath::Abs(C.Y)) < Doyus + HE * .6 || FVector2D::Distance(C + M0, K) < 500;
-				for (int32 I = 0; I < EV_SAY; I++) Elave(H, I, EvM[I], N.T[I], bTq, true, 0);
+				for (int32 I = 0; I < EV_SAY; I++) {
+					if (!BinaYad.Num()) {
+						Elave(H, I, EvM[I], N.T[I], bTq, true, 0);
+						continue;
+					}
+					TArray<FTransform> B, Z[3];
+					for (const FTransform &T : N.T[I]) {
+						const FBinaHal *Y = BinaYad.Find(BinaAcar(T));
+						(Y && Y->Hal ? Z[Y->Hal == 2 ? 2 : Y->Ter] : B).Add(T);
+					}
+					Elave(H, I, EvM[I], B, bTq, true, 0);
+					for (int32 K2 = 0; K2 < 3; K2++) Elave(H, I, EvZ[I * 3 + K2], Z[K2], bTq, true, 0);
+				}
 			},
 			[&](FHucre &H) { Sil(H); });
 }
@@ -859,6 +961,18 @@ void ADunya::Tick(float Dt) {
 			Y.C->DestroyComponent();
 			Yixilan.RemoveAt(I);
 		}
+	}
+	for (int32 I = Coken.Num() - 1; I >= 0; I--) { // uçan binalar: toz buludunun içində yerə oturur
+		FCoken &Y = Coken[I];
+		Y.T += Dt;
+		const double Sn = .9 + .035 * Y.H / METR, U = FMath::Min(Y.T / Sn, 1.0);
+		if (U >= 1) {
+			Y.C->DestroyComponent();
+			Coken.RemoveAt(I);
+			continue;
+		}
+		const FVector T = Y.T0.GetLocation() + FVector(FMath::Sin(Y.T * 31) * 3, FMath::Cos(Y.T * 27) * 3, -(Y.H + 30) * U * U);
+		Y.C->SetWorldLocationAndRotation(T, FQuat(Y.Ox, FMath::DegreesToRadians(5.0 * U)) * Y.T0.GetRotation());
 	}
 	const FVector Kp = Kam();
 	const FVector2D K = Qb(Kp);

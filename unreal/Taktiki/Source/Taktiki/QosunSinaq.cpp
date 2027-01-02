@@ -10,6 +10,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Menyu.h"
 #include "Oyuncu.h"
+#include "Partlayis.h"
 #include "Planlama.h"
 #include "Qosun.h"
 #include "Sinaq.h"
@@ -54,6 +55,52 @@ void ASinaq::Meydan(float Dt) {
 		auto Ad = [&](double T0, TFunction<void()> F) { A.Add({ T0, MoveTemp(F) }); };
 		auto Var = [&Bl](TCHAR C) { int32 X; return Bl.FindChar(C, X); };
 		Ad(1, [] {});
+		if (Var('B')) { // binaların dağılması: kənd evi, çoxmərtəbəli, anbar
+			for (const int32 Nv : { 0, 3, 2 }) {
+				static Qarabag::FBinaX Ev[4];
+				static bool bVar[4];
+				auto Vr = [=](double Yux, double Tnt) { return [=] { // binanın damına mərmi
+					if (!bVar[Nv]) return;
+					const FVector2D P = FVector2D(Ev[Nv].P) - D->M0 + FVector2D(FMath::Cos(Ev[Nv].Yaw), FMath::Sin(Ev[Nv].Yaw)) * Ev[Nv].Uz * .28;
+					FHitResult H;
+					const FVector A = Yr(P, 60), B = Yr(P, -3);
+					const FVector Q = W->LineTraceSingleByChannel(H, A, B, KANAL_GULLE) ? FVector(H.ImpactPoint) / METR : Yr(P, Yux) / METR;
+					Partlayis::Partlat(W, Q + FVector(0, 0, .15), Tnt, 30, 0, nullptr);
+					UE_LOG(LogTaktiki, Display, TEXT("BİNA SINAĞI %d: zədəli %d, uçan %d"), Nv, D->BinaSay(1), D->BinaSay(2));
+				}; };
+				Ad(.1, [=] {
+					double M = 1e9;
+					bVar[Nv] = false;
+					ADunya::Evler_(FBox2D(D->Qb(FVector::ZeroVector) - FVector2D(550, 550), D->Qb(FVector::ZeroVector) + FVector2D(550, 550)), [&](const Qarabag::FBinaX &X) {
+						const double S1 = FVector2D::Distance(FVector2D(X.P), D->Qb(FVector::ZeroVector));
+						if (X.Nov == Nv && S1 < M) M = S1, Ev[Nv] = X, bVar[Nv] = true;
+					});
+					UE_LOG(LogTaktiki, Display, TEXT("BİNA SINAĞI %d: var %d, məsafə %.0f m, %.0fx%.0f"), Nv, bVar[Nv], M, bVar[Nv] ? Ev[Nv].Uz : 0, bVar[Nv] ? Ev[Nv].En : 0);
+				});
+				Ad(.1, [=] { Serbest([=] {
+					if (!bVar[Nv]) return;
+					const FVector2D P = FVector2D(Ev[Nv].P) - D->M0;
+					const double R = Ev[Nv].Uz * (Nv == 3 ? .8 : 1.15) + 5, Bc = Ev[Nv].Yaw + .75;
+					Qoy(Yr(P + FVector2D(FMath::Cos(Bc), FMath::Sin(Bc)) * R, R * .34 + 1.5), Yr(P, Nv == 3 ? 5 : 1.6), 62);
+				}); });
+				const FString Az = FString::Printf(TEXT("b%d_"), Nv);
+				Ad(2.5, Sk(*(Az + TEXT("0"))));
+				const double Tn = Nv == 3 ? 60 : Nv == 2 ? 22 : 7;
+				Ad(.2, Vr(4, Tn));
+				Ad(.3, Vr(4, Tn));
+				Ad(.3, Vr(4, Nv == 0 ? 1 : 12));
+				Ad(.35, Sk(*(Az + TEXT("1"))));
+				Ad(13, Sk(*(Az + TEXT("2"))));
+				Ad(.2, Vr(4, Tn));
+				Ad(.3, Vr(4, Tn * (Nv ? 2 : 1)));
+				Ad(.1, Vr(2, Nv ? 250 : 8));
+				Ad(.25, Sk(*(Az + TEXT("3"))));
+				Ad(.45, Sk(*(Az + TEXT("4"))));
+				Ad(1.2, Sk(*(Az + TEXT("5"))));
+				Ad(19, Sk(*(Az + TEXT("6"))));
+				Ad(.1, [=] { UE_LOG(LogTaktiki, Display, TEXT("YOXLAMA bina %d uçdu: %s"), Nv, D->BinaSay(2) > 0 ? TEXT("yaxşı") : TEXT("SƏHV")); });
+			}
+		}
 		if (Var('1') || Var('2') || Var('3') || Var('9')) {
 			Ad(0, [=, this] {
 				static const ETex Nv[4] = { ETex::TANK, ETex::PDM, ETex::OSA, ETex::TOP };
@@ -270,6 +317,8 @@ void ASinaq::PlanOtagi() {
 		UE_LOG(LogTaktiki, Display, TEXT("PLAN SINAĞI %s: %s"), b ? TEXT("düz") : TEXT("SƏHV"), S);
 	};
 	if (T0 == 0) T0 = R;
+	static const bool bKs = FParse::Param(FCommandLine::Get(), TEXT("Kesf")); // kəşfiyyat əməliyyatının planı
+	const FString Az = bKs ? TEXT("pk_") : TEXT("pl_");
 	FString Yr = TEXT("7");
 	FParse::Value(FCommandLine::Get(), TEXT("Yer="), Yr);
 	auto Sican = [](const FVector2D &P, int32 Nv) { // 0 hərəkət, 1 bas, 2 burax: əsl siçan hadisələri
@@ -287,9 +336,9 @@ void ASinaq::PlanOtagi() {
 	static FVector2D Evv;
 	UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
 	switch (Ad) {
-		case 0: if (Son(2.5)) Sekil(TEXT("pl_0_xerite")), Ireli(); break;
-		case 1: if (Son(.5)) Planlama::Emr(TEXT("yer ") + Yr), Planlama::Emr(TEXT("yaxın 22")), Ireli(); break;
-		case 2: if (Son(1)) Sekil(TEXT("pl_1_yaxin")), Ireli(); break;
+		case 0: if (Son(2.5)) Sekil(Az + TEXT("0_xerite")), Ireli(); break;
+		case 1: if (Son(.5)) Planlama::Emr(TEXT("yer ") + Yr), Planlama::Emr(bKs ? TEXT("növ 1") : TEXT("növ 0")), Planlama::Emr(TEXT("yaxın 22")), Ireli(); break;
+		case 2: if (Son(1)) Sekil(Az + TEXT("1_yaxin")), Ireli(); break;
 		case 3: if (Son(.5)) Ev = FPlatformTime::Seconds(), Planlama::Emr(TEXT("planla")), Ireli(); break;
 		case 4:
 			if (Planlama::Emr(TEXT("hazır?")) == TEXT("1")) {
@@ -298,9 +347,9 @@ void ASinaq::PlanOtagi() {
 				Ireli();
 			} else if (Son(45)) Yox(false, TEXT("planlama otağı açılmadı")), Bitir();
 			break;
-		case 5: if (Son(1)) Sekil(TEXT("pl_2_plan")), Ireli(); break;
+		case 5: if (Son(1)) Sekil(Az + TEXT("2_plan")), Ireli(); break;
 		case 6: if (Son(.5)) Planlama::Emr(TEXT("sec 1")), Planlama::Emr(TEXT("məsafə 700")), Planlama::Emr(TEXT("meyl -38")), Ireli(); break;
-		case 7: if (Son(2.5)) Sekil(TEXT("pl_3_yaxin")), Ireli(); break;
+		case 7: if (Son(2.5)) Sekil(Az + TEXT("3_yaxin")), Ireli(); break;
 		case 8: if (Son(.4)) Planlama::Emr(TEXT("sığdır")), Ireli(); break;
 		case 9: // dəstənin başlanğıcını əsl siçanla sürüklə
 			if (Son(2)) {
@@ -323,14 +372,14 @@ void ASinaq::PlanOtagi() {
 				Ireli();
 			}
 			break;
-		case 12: if (Son(4)) Sekil(TEXT("pl_4_oynat0")), Ireli(); break;
-		case 13: if (Son(6)) Sekil(TEXT("pl_4_oynat1")), Ireli(); break;
-		case 14: if (Son(8)) Sekil(TEXT("pl_4_oynat2")), Ireli(); break;
+		case 12: if (Son(4)) Sekil(Az + TEXT("4_oynat0")), Ireli(); break;
+		case 13: if (Son(6)) Sekil(Az + TEXT("4_oynat1")), Ireli(); break;
+		case 14: if (Son(8)) Sekil(Az + TEXT("4_oynat2")), Ireli(); break;
 		case 15: if (Son(.5)) Planlama::Emr(TEXT("daxil 1")), Ireli(); break;
 		case 16:
 			if (Son(4)) {
 				Yox(Planlama::Emr(TEXT("səhv")).IsEmpty(), *(TEXT("helikopter desantı ") + Planlama::Emr(TEXT("səhv"))));
-				Sekil(TEXT("pl_5_heli"));
+				Sekil(Az + TEXT("5_heli"));
 				Ireli();
 			}
 			break;
@@ -340,7 +389,7 @@ void ASinaq::PlanOtagi() {
 				if (!bSekil && T == 0) T = R;
 				if (R - T > 5) {
 					Yox(G->Oyuncu()->Minik != nullptr, *FString::Printf(TEXT("döyüş başladı (%.1f s), oyunçu helikopterdədir"), R - Ev - 5));
-					Sekil(TEXT("pl_6_doyus"));
+					Sekil(Az + TEXT("6_doyus"));
 					Ireli();
 				}
 			} else if (Son(60)) Yox(false, TEXT("döyüş başlamadı")), Ad = 19;

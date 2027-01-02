@@ -141,7 +141,7 @@ void ASinaq::Bolmeler(float Dt) {
 			Ad(1.5, Nisan(Min));
 			Ad(5, Sk(*FString::Printf(TEXT("%s_nisan"), Oz)));
 			Ad(.1, [=] { UE_LOG(LogTaktiki, Display, TEXT("TUŞ %d, doldurma %.1f, dost %.0f m, nişan %.0f m"), B->Tuslanib(), B->DolT, B->DostM, B->NisanM); Yox(TEXT("lülələr hədəfə dönür"), B->Tuslanib()); });
-			Ad(.1, [=] { B->bMovqe = true; });
+			Ad(.1, [=] { B->bMovqe = true, B->Bat()->Dol = 0; });
 			Ad(.5, Sk(*FString::Printf(TEXT("%s_movqe"), Oz)));
 			Ad(.1, Ates(true));
 			Ad(.35, Sk(*FString::Printf(TEXT("%s_ates0"), Oz)));
@@ -153,8 +153,63 @@ void ASinaq::Bolmeler(float Dt) {
 			for (int32 J = 0; J < 4; J++) Ad(1.5, Sk(*FString::Printf(TEXT("%s_dusme%d"), Oz, J)));
 			Ad(3, Netice(Oz));
 		};
-		if (Var('2')) Topcu(ERol::TOPCU, TEXT("2"), 120, 20);
-		if (Var('3')) Topcu(ERol::RSZO, TEXT("3"), 200, 24);
+		auto Bt = [=](ETop T) { return [=] { B->BatSec(int32(T)); }; };
+		if (Var('2')) {
+			Topcu(ERol::TOPCU, TEXT("2"), 120, 12);
+			for (const ETop Tn : { ETop::MINA, ETop::D30, ETop::S1, ETop::S3 }) { // hər sistem: mövqe və atəş
+				const FString Az = FString::Printf(TEXT("2_%s"), TopNov(Tn).Qisa).Replace(TEXT("-"), TEXT(""));
+				Ad(.3, Bt(Tn));
+				Ad(.1, [=] { B->bMovqe = true; });
+				Ad(5.5, Sk(*(Az + TEXT("_movqe"))));
+				Ad(.1, [=] { UE_LOG(LogTaktiki, Display, TEXT("HƏLL %s: var %d, doldurma %d, bucaq %.0f, uçuş %.1f, tuş %d"), B->Bat()->N().Qisa, B->Hell.bVar, B->Hell.Dol + 1, FMath::RadiansToDegrees(B->Hell.Buc), B->Hell.T, B->Tuslanib()); });
+				Ad(.1, Ates(true));
+				Ad(.5, Sk(*(Az + TEXT("_ates"))));
+				Ad(.1, Ates(false));
+			}
+			Ad(.1, [=] { B->bMovqe = false; });
+		}
+		if (Var('3')) {
+			Topcu(ERol::RSZO, TEXT("3"), 200, 14);
+			for (const ETop Tn : { ETop::TOS, ETop::SMERC }) {
+				const FString Az = FString::Printf(TEXT("3_%s"), Tn == ETop::TOS ? TEXT("tos") : TEXT("smerc"));
+				Ad(.3, Bt(Tn));
+				Ad(.1, [=] { B->bMovqe = true; });
+				Ad(7, Sk(*(Az + TEXT("_movqe"))));
+				Ad(.1, [=] { B->Sc = 1; UE_LOG(LogTaktiki, Display, TEXT("HƏLL %s: var %d, doldurma %d, bucaq %.0f, uçuş %.1f, tuş %d"), B->Bat()->N().Qisa, B->Hell.bVar, B->Hell.Dol + 1, FMath::RadiansToDegrees(B->Hell.Buc), B->Hell.T, B->Tuslanib()); });
+				Ad(.1, Ates(true));
+				Ad(1.2, Sk(*(Az + TEXT("_ates"))));
+				Ad(.1, [=] { O->Sn.bAtes = false; B->bMovqe = false; });
+				for (int32 J = 0; J < 6; J++) Ad(2.5, Sk(*FString::Printf(TEXT("%s_dusme%d"), *Az, J)));
+			}
+		}
+		if (Var('9')) { // düzəliş, mərmi kamerası, eyni anda düşmə, yerdəyişmə
+			static int32 Tp0 = 0;
+			static double Sh0 = 0;
+			Ad(.2, Kec(ERol::TOPCU));
+			Ad(.3, Bt(ETop::S3));
+			Ad(.1, [=, this] { // hədəfin yaxınlığında kimsə olmayan yer
+				const FVector2D P = Q->Yerli(Q->Emr().H) - FVector2D(FMath::Cos(FMath::DegreesToRadians(Q->Emr().Yon)), FMath::Sin(FMath::DegreesToRadians(Q->Emr().Yon))) * 60;
+				Hk = [=] { Cevir(FVector(P.X, P.Y, D->Hund(P.X, P.Y)) * METR); };
+			});
+			Ad(5, [=] { B->Bat()->Iz = B->Bat()->Dol = 0; FString N; const double T = B->Art()->Atis(B->Bi, FVector2D(B->NisanP) / METR, 1, AArtilleriya::FUQAS, AArtilleriya::SINAQ, O, &N); UE_LOG(LogTaktiki, Display, TEXT("SINAQ MƏRMİSİ: %.1f s %s"), T, *N); Yox(TEXT("sınaq mərmisi"), T > 0); Sh0 = B->Bat()->Xt.Size(); B->bMerKam = true; });
+			for (int32 J = 0; J < 5; J++) Ad(J ? 2.2 : .8, Sk(*FString::Printf(TEXT("9_kamera%d"), J)));
+			Ad(13, [=] { UE_LOG(LogTaktiki, Display, TEXT("DÜZƏLİŞ: %d, səhv %.0f -> %.0f m"), B->Bat()->Duz, Sh0, B->Bat()->Xt.Size()); Yox(TEXT("düzəliş verildi"), B->Bat()->Duz > 0 && B->Bat()->Xt.Size() < FMath::Max(Sh0 * .6, 12.0)); B->bMerKam = false; });
+			Ad(.1, Sk(TEXT("9_duzelis")));
+			Ad(3, [=] { B->Bat()->Dol = 0; FString N; const double T = B->Art()->Atis(B->Bi, FVector2D(B->NisanP) / METR, 6, AArtilleriya::FUQAS, AArtilleriya::ANI, O, &N); UE_LOG(LogTaktiki, Display, TEXT("EYNİ ANDA: %.1f s %s"), T, *N); Yox(TEXT("eyni anda düşmə"), T > 0); });
+			for (int32 J = 0; J < 9; J++) Ad(3.5, Sk(*FString::Printf(TEXT("9_ani%d"), J)));
+			Ad(.1, [=] { B->bMovqe = true; Yox(TEXT("özüyeriyən köçür"), B->Art()->YerDeyis(B->Bi)); });
+			for (int32 J = 0; J < 4; J++) Ad(5, Sk(*FString::Printf(TEXT("9_s3_yol%d"), J)));
+			Ad(.1, Bt(ETop::D30));
+			Ad(.3, [=] { Yox(TEXT("qoşqulu köçür"), B->Art()->YerDeyis(B->Bi)); });
+			for (int32 J = 0; J < 8; J++) Ad(5, Sk(*FString::Printf(TEXT("9_d30_yol%d"), J)));
+			Ad(50, [=, this] {
+				const auto &Z = B->Art()->Bat[int32(ETop::S3)], &Y = B->Art()->Bat[int32(ETop::D30)];
+				UE_LOG(LogTaktiki, Display, TEXT("KÖÇMƏ: 2S3 %s mövqe %d, D-30 %s mövqe %d"), *B->Art()->HalYaz(Z), Z.Mi, *B->Art()->HalYaz(Y), Y.Mi);
+				Yox(TEXT("yeni mövqedə hazırdır"), Z.Hal == AArtilleriya::HAZIR && Y.Hal == AArtilleriya::HAZIR && Z.Mi == 1 && Y.Mi == 1);
+				Tp0 = B->Art()->TapBitdi;
+				Sekil(TEXT("bl_9_yeni_movqe"));
+			});
+		}
 		if (Var('4')) { // Mi-24
 			Ad(.2, Kec(ERol::MI24));
 			Ad(.5, Nisan(60));

@@ -182,7 +182,8 @@ private:
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[Yazi(TEXT("TAKTİKİ"), 104, Ag, true)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(6, 0, 0, 56)[Yazi(TEXT("Bütün Qarabağ. Əvvəl plan, sonra döyüş"), 24, Boz)]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Qarabağ: planla və döyüş"), [this] { Gi->Planla(); }, 28, true, 420)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Qarabağ: planla və döyüş"), [this] { Gi->bKesf = false; Gi->Planla(); }, 28, true, 420)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Kəşfiyyat: gizli sızma"), [this] { Gi->bKesf = true; Gi->Planla(); }, 28, false, 420)]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Hazır əməliyyatlar"), [this] { Gi->Rejim = 0; if (!Ssenariler::Hami().IsValidIndex(Gi->Secilen)) Gi->Secilen = 0; Gi->Ac(EMenyu::SECIM); }, 28, false, 420)]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Onlayn oyun"), [this] { Gi->Ac(EMenyu::ONLAYN); }, 28, false, 420)]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 0, 0, 8)[Duyme(TEXT("Ayarlar"), [this] { Gi->Ac(EMenyu::AYAR); }, 28, false, 420)]

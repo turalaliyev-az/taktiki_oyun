@@ -57,6 +57,7 @@ public:
 	bool Onlayn() const;
 	UPROPERTY() TArray<TObjectPtr<class UTexture2D>> Referans; ///< menyuda göstərilən şəkillər
 	FEmr Emr;                     ///< planlanan Qarabağ əməliyyatı: xəritədən xəritəyə keçəndə qalır
+	bool bKesf = false;           ///< planlama otağında əməliyyatın növü: kəşfiyyat dəstəsinin sızması
 	bool bPlanDavam = false;      ///< planlama otağı hazır planla açılır (döyüşdən qayıdanda)
 	void Planla(bool bDavam = false); ///< planlama otağını aç
 	void DoyuseBasla();           ///< hazır planla döyüşə

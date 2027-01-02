@@ -7,6 +7,8 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 | | |
 |---|---|
 | ![Planlama otağı: Füzuli istiqaməti, simulyasiyanın proqnozu](sekil/planlama.jpg) | ![Tank atəş açır](sekil/tank.jpg) |
+| ![Kəşfiyyat dəstəsi gecə, səsboğuculu silahla](sekil/sizma.jpg) | ![Mərmi evi dağıdır](sekil/dagilma.jpg) |
+| ![Smerç atəş açır](sekil/smerc.jpg) | ![Özüyeriyən haubitsalar mövqeyini dəyişir](sekil/haubitsa.jpg) |
 | ![Helikopter desantı](sekil/helikopter.jpg) | ![Paraşüt desantı](sekil/parasut.jpg) |
 | ![Reaktiv yaylım, batareyanın yanından](sekil/rszo.jpg) | ![Mi-24 oyunçunun idarəsində](sekil/mi24.jpg) |
 | ![Əsas menyu: Şuşa meydanı](sekil/menyu.jpg) | ![Şuşa, Cıdır düzü](sekil/susa.jpg) |
@@ -17,7 +19,10 @@ Birinci şəxsdən taktiki döyüş oyunu. Azərbaycan dilindədir, məntiqi tam
 ## İçində nə var
 
 - **Qarabağ: planla və döyüş.** Bütün Qarabağ real relyefi, yolları və kəndləri ilə (184 × 184 km). Xəritədə yer seçilir, tank, piyada döyüş maşını, helikopter və paraşüt desantı, Su-25, Mi-24, PUA və topçu yerləşdirilir, plan simulyasiyada yoxlanır, sonra döyüş həmin planla gedir
-- **Artilleriyada və aviasiyada döyüş.** Döyüşün içində Tab ilə haubitsa batareyasına, reaktiv yaylım qurğularına, Mi-24-ə, Su-25-ə və ya PUA-ya keçmək olur, dəstə planı özü davam etdirir. Öz atəşimiz barədə xəbərdarlıq və zərbə zonaları göstərilir
+- **Kəşfiyyat dəstəsinin sızması.** Planlama otağında əməliyyatın ikinci növü: dörd nəfərlik səssiz dəstə düşmən kəndinə sızır, durbinlə üç qurğunu (zenit kompleksi, top, reaktiv qurğu) tapıb nişanlayır, sənədləri götürür və helikopterlə çıxır. Görən qarovul radio ilə xəbər verməyə 7-9 saniyə sərf edir, susdurulsa, həyəcan qalxmır. Nişanlanmış hədəfə artilleriya sınaqsız atır
+- **Artilleriya.** 120 mm-lik minaatan, D-30, 2S1, 2S3, BM-21 Qrad, TOS-1A və Smerç. Hər mərmi və raket hesablanan yolla uçur, qalibrə görə səs, krater və qəlpə fərqlidir. Sınaq mərmisi və düzəliş, batareya yaylımı, eyni anda düşən atəş, mövqe dəyişmək, düşmən batareyasının cavab atəşi və qərargahın tapşırıqları var. Məsafələr və hazırlıq vaxtı oyun üçün qısaldılıb
+- **Aviasiyada və batareyada döyüş.** Döyüşün içində Tab ilə haubitsa batareyasına, reaktiv yaylım qurğularına, Mi-24-ə, Su-25-ə və ya PUA-ya keçmək olur, dəstə planı özü davam etdirir. Öz atəşimiz barədə xəbərdarlıq və zərbə zonaları göstərilir
+- **Dağılan binalar** (Qarabağ xəritələrində): mərmi divarda deşik açır, damı və mərtəbəni uçurur, ev toz içində xarabalığa çevrilir
 - Kompas-xəritə: fırlanan dairəvi xəritədə bizimkilər, görünən düşmən, vəzifə və zərbə zonaları
 - Yeddi əməliyyat, dörd xəritə: gecə təxribatı, girovun xilası, karvana pusqu, uzaq atış, müdafiə, bazaya hücum və Şuşanın azad edilməsi (Vətən müharibəsi, 2020)
 - Gecə görmə cihazı, istilik kamerası, görünən və infraqırmızı lazer, tüstü, qumbara, partlayıcı yük, dəstəyə əmrlər

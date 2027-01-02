@@ -1,5 +1,7 @@
 #include "Qosun.h"
+#include "Sizma.h"
 
+#include "Artilleriya.h"
 #include "Async/Async.h"
 #include "Dunya.h"
 #include "EngineUtils.h"
@@ -25,15 +27,15 @@ double Bucaq(const FVector2D &V) { return FMath::RadiansToDegrees(FMath::Atan2(V
 AQosun::AQosun() { PrimaryActorTick.bCanEverTick = true; }
 AQosun *AQosun::Al(const UObject *W) { return Cari.IsValid() && W && Cari->GetWorld() == W->GetWorld() ? Cari.Get() : nullptr; }
 const TCHAR *AQosun::DestekAd(int32 I) {
-	static const TCHAR *L[] = { TEXT("Topçu"), TEXT("Su-25"), TEXT("PUA"), TEXT("Mi-24"), TEXT("Reaktiv") };
+	static const TCHAR *L[] = { TEXT("Topçu"), TEXT("Su-25"), TEXT("PUA"), TEXT("Mi-24"), TEXT("Qrad"), TEXT("Minaatan"), TEXT("TOS-1A") };
 	return L[FMath::Clamp(I, 0, D_SAY - 1)];
 }
 double AQosun::DestekR(int32 I) {
-	static const double L[D_SAY] = { 95, 130, 35, 70, 190 };
+	static const double L[D_SAY] = { 110, 130, 35, 70, 190, 80, 220 };
 	return L[FMath::Clamp(I, 0, D_SAY - 1)];
 }
 double AQosun::DestekMin(int32 I) {
-	static const double L[D_SAY] = { 60, 100, 20, 50, 130 };
+	static const double L[D_SAY] = { 65, 100, 20, 50, 130, 45, 150 };
 	return L[FMath::Clamp(I, 0, D_SAY - 1)];
 }
 FVector2D AQosun::Uzaq(double Sap, double M) const { return Yerli(E.H) + Vek(E.Yon + Sap) * M; }
@@ -48,7 +50,12 @@ void AQosun::Qur(const FEmr &X) {
 	for (const FDusmenQ &D : E.Dus) {
 		if (D.Nov < EDusmen::TANK) continue;
 		static const ETex Nv[] = { ETex::TANK, ETex::PDM, ETex::TOP, ETex::OSA, ETex::RSZO };
-		ATexnika *M = ATexnika::Yarat(W, Nv[int32(D.Nov) - int32(EDusmen::TANK)], 1, Yerli(D.P), D.Yaw);
+		ETex Tn = Nv[int32(D.Nov) - int32(EDusmen::TANK)];
+		if (Tn == ETex::TOP) { // düşmənin də müxtəlif topları var: yerində qalan, özüyeriyən, minaatan
+			static const ETex Tp[] = { ETex::S1, ETex::TOP, ETex::MINA };
+			Tn = Tp[(FMath::Abs(FMath::RoundToInt32(D.P.X)) + FMath::Abs(FMath::RoundToInt32(D.P.Y))) % 3];
+		}
+		ATexnika *M = ATexnika::Yarat(W, Tn, 1, Yerli(D.P), D.Yaw);
 		if (!M) continue;
 		M->No = Texnika.Num();
 		M->bSabit = true;
@@ -106,7 +113,9 @@ void AQosun::Qur(const FEmr &X) {
 			default: break;
 		}
 	}
-	BatareyaQur();
+	Qalan[D_MINA] = 3, Qalan[D_TOS] = E.Guc > 1 ? 1 : 0;
+	Art = W->SpawnActor<AArtilleriya>();
+	Art->Qur(this);
 	Bolme = W->SpawnActor<ABolme>();
 	Bolme->Qur(this);
 	// əks-hücumun texnikasının yolu arxa planda hesablanır
@@ -120,61 +129,6 @@ void AQosun::Qur(const FEmr &X) {
 			return TArray<FVector2D>();
 		});
 	UE_LOG(LogTaktiki, Display, TEXT("QOŞUN: %d texnika, %d manqa, düşmən mövqeyi %d"), Texnika.Num(), Manqa.Num(), E.Dus.Num());
-}
-void AQosun::BatareyaQur() {
-	for (int32 B = 0; B < 2; B++) {
-		BatYer[B] = Yerli(Emeliyyat::BatareyaYeri(E, B == 1));
-		const int32 N = B ? 2 : 3;
-		for (int32 I = 0; I < N; I++) {
-			const FVector2D P = BatYer[B] + Vek(E.Yon + 90) * ((I - (N - 1) * .5) * (B ? 24 : 20)) + Vek(E.Yon) * (I % 2 ? 4 : 0);
-			ATexnika *M = ATexnika::Yarat(GetWorld(), B ? ETex::RSZO : ETex::TOP, 0, P, E.Yon + 180 + (B ? Ixtiyari(-6, 6) : 0));
-			if (!M) continue;
-			M->bBatareya = M->bSabit = true;
-			M->No = 40 + B * 10 + I;
-			M->Ad = FString::Printf(TEXT("%s %d"), B ? TEXT("Reaktiv qurğu") : TEXT("Haubitsa"), I + 1);
-			M->Tusla(AtisYonu(M, Yerli(E.H)));
-			(B ? Reaktiv : Haubitsa).Add(M);
-		}
-	}
-	UE_LOG(LogTaktiki, Display, TEXT("QOŞUN: batareya %.0f m, reaktiv %.0f m arxada"), FVector2D::Distance(BatYer[0], Yerli(E.H)), FVector2D::Distance(BatYer[1], Yerli(E.H)));
-}
-double AQosun::UcusT(const FVector2D &P, bool bR) const { // atış bucağı 24 və 32 dərəcə, sürət məsafəyə görə seçilir
-	const double M = FMath::Max(FVector2D::Distance(P, BatYer[bR]), 300.0), B = FMath::DegreesToRadians(bR ? 32.0 : 24.0), V0 = FMath::Sqrt(9.81 * M / FMath::Sin(2 * B));
-	return 2 * V0 * FMath::Sin(B) / 9.81;
-}
-FVector AQosun::AtisYonu(const ATexnika *M, const FVector2D &P) const {
-	const bool bR = M->Nov == ETex::RSZO;
-	const FVector2D Y = (P - FVector2D(M->GetActorLocation()) / METR).GetSafeNormal();
-	const double B = FMath::DegreesToRadians(bR ? 32.0 : 24.0);
-	return FVector(Y.X * FMath::Cos(B), Y.Y * FMath::Cos(B), FMath::Sin(B));
-}
-double AQosun::Yaylim(bool bR, const FVector2D &P, int32 Say, double Yay, EMermiN Nv, double Tnt, double Polad, AOyuncu *Kim) {
-	const ADunya *D = ADunya::Al(this);
-	TArray<ATexnika *> L;
-	for (ATexnika *M : Batareya(bR))
-		if (M && M->Sagdir()) M->Tusla(AtisYonu(M, P)), L.Add(M);
-	if (!L.Num() || Say <= 0) return -1;
-	const double Uc = UcusT(P, bR), Ara = bR ? .5 / L.Num() : .35;
-	double Son = 0;
-	for (int32 I = 0; I < Say; I++) {
-		const int32 Nb = I / L.Num(); // hər silahın öz növbəsi: haubitsa 6 saniyəyə doldurulur
-		const double T0 = bR ? I * Ara + Ixtiyari(0, .1) : Nb * 6.0 + (I % L.Num()) * Ara + Ixtiyari(0, .25);
-		Atislar.Add({ L[I % L.Num()], T0 });
-		const FVector2D Q = P + FVector2D(Qauss(0, Yay), Qauss(0, Yay));
-		FBomba B{ FVector(Q.X, Q.Y, D ? D->Hund(Q.X, Q.Y) : 0), T0 + Uc + Ixtiyari(-.2, .3), false, Tnt, Polad };
-		B.Nv = Nv, B.Kim = Kim;
-		Son = FMath::Max(Son, B.T);
-		Bombalar.Add(B);
-	}
-	if (Nv == FUQAS)
-		if (UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) Zs->Elan(bR ? TEXT("Reaktiv artilleriya") : TEXT("Artilleriya"), 0, FVector(P.X, P.Y, D ? D->Hund(P.X, P.Y) : 0), bR ? FMath::Clamp(70 + Yay * 1.9, 120.0, 220.0) : FMath::Clamp(65 + Yay * 1.6, 80.0, 130.0), Uc, FMath::Max(Son - Uc, 1.0));
-	return Uc;
-}
-void AQosun::BatareyaGoster(const FVector2D &P, int32 Say) {
-	TArray<ATexnika *> L;
-	for (ATexnika *M : Haubitsa)
-		if (M && M->Sagdir()) M->Tusla(AtisYonu(M, P)), L.Add(M);
-	for (int32 I = 0; I < Say && L.Num(); I++) Atislar.Add({ L[I % L.Num()], 2 + I / L.Num() * 5.0 + (I % L.Num()) * .4 });
 }
 bool AQosun::DesantGozlenir() const { return Desant && Desant->Oy; }
 
@@ -219,22 +173,15 @@ void AQosun::Cixar(int32 I) {
 			PuaP = H;
 			break;
 		case EQuvve::TOPCU:
-			Yaylim(false, H, 6, 9, FUQAS, 7, 36.6);
+			for (const ETop Tp : { ETop::S3, ETop::S1, ETop::D30 }) // məlumat əvvəlcədən hesablanıb: sınaqsız təsir atəşi
+				if (int32(Tp) != Art->Oyuncunun && !Art->Mesgul(int32(Tp)) && Art->Cagir(Tp, H, 6, nullptr, nullptr, 9)) break; // oyunçunun batareyasına toxunmur
 			ATaktikiOyun::Mesaj(this, TEXT("Plan üzrə atəş açıldı"), TEXT("Topçu"));
 			break;
 		case EQuvve::RSZO:
-			Yaylim(true, H, 20, 38, FUQAS, 6.4, 13);
+			Art->Cagir(ETop::GRAD, H, 20, nullptr, nullptr, 14);
 			ATaktikiOyun::Mesaj(this, TEXT("Plan üzrə yaylım başladı, iyirmi raket"), TEXT("Reaktiv"));
 			break;
 		default: break;
-	}
-}
-void AQosun::TopAt(const FString &Ad, int32 Tr, const FVector2D &P, int32 Say, double Yay, double R, double T0, double Ara, double Tnt, double Polad) {
-	const ADunya *D = ADunya::Al(this);
-	if (UZerbeSistemi *Zs = UZerbeSistemi::Al(this)) Zs->Elan(Ad, Tr, FVector(P.X, P.Y, D ? D->Hund(P.X, P.Y) : 0), R, T0, Say * Ara);
-	for (int32 I = 0; I < Say; I++) {
-		const FVector2D Q = P + FVector2D(Qauss(0, Yay * .6), Qauss(0, Yay * .6));
-		Bombalar.Add({ FVector(Q.X, Q.Y, D ? D->Hund(Q.X, Q.Y) : 0), T0 + I * Ara * Ixtiyari(.7, 1.3), false, Tnt, Polad });
 	}
 }
 void AQosun::Dalga(int32 No, int32) {
@@ -269,25 +216,30 @@ void AQosun::Novbeti() {
 bool AQosun::Cagir(AOyuncu *O, const FVector &P) {
 	ATaktikiOyun *G = ATaktikiOyun::Al(this);
 	const FVector2D H(P.X / METR, P.Y / METR);
-	if (Secilen == D_TOPCU) {
-		G->TopcuCagir(O, P);
-		return true;
-	}
-	if (Qalan[Secilen] <= 0) return false;
+	if (Say(Secilen) <= 0) return false;
 	double Ms = 0;
 	if (const ACanli *K = UZerbeSistemi::YaxinDost(GetWorld(), 0, P / METR, DestekMin(Secilen), &Ms)) {
 		ATaktikiOyun::Mesaj(this, FString::Printf(TEXT("Olmaz: %s hədəfdən %.0f m-dədir"), K == O ? TEXT("sən") : *K->Ad, FMath::FloorToDouble(Ms)), DestekAd(Secilen));
 		return false;
 	}
-	if (Secilen == D_RSZO) {
-		const double Uc = Yaylim(true, H, 20, 38, FUQAS, 6.4, 13, O);
-		if (Uc < 0) {
-			ATaktikiOyun::Mesaj(this, TEXT("Qurğular sıradan çıxıb"), DestekAd(Secilen));
-			return false;
+	if (Secilen == D_TOPCU || Secilen == D_RSZO || Secilen == D_MINA || Secilen == D_TOS) { // atəş əmri batareyaya gedir
+		double Uc = 0;
+		TArray<ETop> L;
+		if (Secilen == D_TOPCU) L = { ETop::S3, ETop::S1, ETop::D30 };
+		else L = { Secilen == D_RSZO ? ETop::GRAD : Secilen == D_MINA ? ETop::MINA : ETop::TOS };
+		const int32 N = Secilen == D_RSZO ? 20 : Secilen == D_TOS ? 12 : Secilen == D_MINA ? 9 : 6;
+		for (const ETop Tp : L) {
+			const ASizma *Sz = ASizma::Al(this);
+			const bool bDq = Sz && Sz->DeqiqYer(H, 45); // koordinatı kəşfiyyat lazerlə ölçüb
+			if (Art->Mesgul(int32(Tp)) || !Art->Cagir(Tp, H, N, O, &Uc, bDq ? 5 : -1)) continue;
+			const bool bR = TopNov(Tp).Reaktiv(), bTus = Art->Bat[int32(Tp)].Duz > 0 && FVector2D::Distance(Art->Bat[int32(Tp)].Son, H) < 150;
+			ATaktikiOyun::Mesaj(this, bR ? FString::Printf(TEXT("Yaylım gedir: %d raket, %.0f saniyə. Hədəfdən %.0f m aralı dur!"), N, Uc, TopNov(Tp).Teh) : bTus ? FString::Printf(TEXT("Hədəf tuşlanıb: %d mərmi, %.0f saniyə"), N, Uc) : FString::Printf(TEXT("Sınaq mərmisi getdi, %.0f saniyə. Düzəlişdən sonra %d mərmi"), Uc, N), TopNov(Tp).Qisa);
+			if (Secilen == D_TOPCU) G->TopcuSay--;
+			else Qalan[Secilen]--;
+			return true;
 		}
-		ATaktikiOyun::Mesaj(this, FString::Printf(TEXT("Yaylım getdi: iyirmi raket, %.0f saniyə. Hədəfdən 200 m aralı dur!"), Uc), DestekAd(Secilen));
-		Qalan[Secilen]--;
-		return true;
+		ATaktikiOyun::Mesaj(this, TEXT("Batareya bu hədəfə ata bilmir: məşğuldur və ya dağ yolu kəsir"), DestekAd(Secilen));
+		return false;
 	}
 	if (Secilen == D_PUA) {
 		if (!Pua || !Pua->Sagdir() || Pua->Bomba <= 0) {
@@ -307,39 +259,6 @@ bool AQosun::Cagir(AOyuncu *O, const FVector &P) {
 	return true;
 }
 
-/// Batareyanın atəşi və havadakı mərmilər
-void AQosun::Mermiler(double Dt) {
-	for (int32 I = Atislar.Num() - 1; I >= 0; I--) {
-		if ((Atislar[I].T -= Dt) > 0) continue;
-		ATexnika *M = Atislar[I].M.Get();
-		Atislar.RemoveAt(I);
-		if (M) M->BatareyaAtesi();
-	}
-	int32 Say = 0; // bir kadrda iki partlayışdan çox olmasın
-	for (int32 I = Bombalar.Num() - 1; I >= 0; I--) {
-		FBomba &B = Bombalar[I];
-		B.T -= Dt;
-		if (!B.bFit && B.T < 1.7) B.bFit = true, Ses::Cal(this, TEXT("vizilti_a"), B.P * METR + FVector(0, 0, 3000), 5, 40);
-		if (B.T > 0 || Say > 1) continue;
-		Say++;
-		const FBomba X = B;
-		Bombalar.RemoveAt(I);
-		AEffekt *F = AEffekt::Al(this);
-		if (X.Nv == TUSTU) { // havada açılan tüstü mərmisi
-			if (F) F->Perde(X.P);
-			Ses::Cal(this, TEXT("qumbaraatan"), X.P * METR, 4, 40);
-			continue;
-		}
-		if (X.Nv == ISIQ) {
-			AIsiqRaketi::At(GetWorld(), X.P * METR);
-			continue;
-		}
-		FHitResult H;
-		const FVector Yn = FVector(.45, .3, -.84).GetSafeNormal();
-		const FVector Q = GetWorld()->LineTraceSingleByChannel(H, X.P * METR - Yn * 9000, X.P * METR + Yn * 800, KANAL_GULLE) ? FVector(H.ImpactPoint + H.ImpactNormal * 15) / METR : X.P + FVector(0, 0, .12);
-		Partlayis::Partlat(GetWorld(), Q, X.Tnt, X.Polad, 0, X.Kim.Get());
-	}
-}
 void AQosun::Tick(float Dtf) {
 	Super::Tick(Dtf);
 	ATaktikiOyun *G = ATaktikiOyun::Al(this);
@@ -370,7 +289,6 @@ void AQosun::Tick(float Dtf) {
 		}
 		Saxlanan.RemoveAt(I);
 	}
-	Mermiler(Dt);
 	// PUA plandakı hədəfi vurur
 	if (Pua && Pua->Sagdir() && PuaT > 0 && (PuaT -= Dt) <= 0) {
 		const ADunya *D = ADunya::Al(this);
@@ -395,6 +313,7 @@ void AQosun::Tick(float Dtf) {
 	// dəstə düşmənin texnikasını görəndə deyir, maşın xəritədə görünür
 	for (ATexnika *X : Texnika) {
 		if (!X || !X->Teref || !X->Sagdir() || X->bElan) continue;
+		if (G->Sizma && G->Sizma->Hedefdir(X)) continue; // qurğunu oyunçu özü nişanlayır
 		const FVector P = X->GetActorLocation() + FVector(0, 0, 170);
 		const ACanli *Goren = nullptr;
 		double Mx = 900 * METR;
@@ -447,7 +366,7 @@ void AQosun::Tick(float Dtf) {
 		if (const AEsger *A = Cast<AEsger>(K); A && A->Teref == 1 && A->Doyuscu() && A->Gorur()) bGorur = true;
 	int32 Top = 0;
 	for (const ATexnika *X : Texnika) Top += X && X->Artilleriya() && X->Teref == 1 && X->Sagdir();
-	if (Top && bGorur && T > 60 && (TopT -= 1) <= 0) {
+	if (Top && bGorur && T > 60 && !G->Sizma && (TopT -= 1) <= 0) {
 		TArray<FVector2D> L;
 		for (const ACanli *K : ACanli::Hami(GetWorld())) {
 			if (K->Teref || !K->Sagdir() || K->bIcerde) continue;
@@ -459,21 +378,7 @@ void AQosun::Tick(float Dtf) {
 		TopT = Ixtiyari(38, 60) / Top;
 		if (L.Num()) {
 			const FVector2D Hd = L[FMath::RandHelper(L.Num())] + Vek(Ixtiyari(0, 360)) * Ixtiyari(22, 50);
-			TArray<ATexnika *> Rs;
-			for (ATexnika *X : Texnika)
-				if (X && X->Nov == ETex::RSZO && X->Teref == 1 && X->Sagdir()) Rs.Add(X);
-			if (Rs.Num() && FMath::FRand() < .4) { // reaktiv yaylım: geniş səpələnir, qurğu atəş vaxtı görünür
-				ATexnika *X = Rs[0];
-				X->Xeber(FVector(Hd.X, Hd.Y, 0) * METR);
-				X->Tusla(AtisYonu(X, Hd));
-				for (int32 I = 0; I < 12; I++) Atislar.Add({ X, 3 + I * .45 });
-				TopAt(TEXT("Düşmənin reaktiv yaylımı"), 1, Hd, 12, 62, 150, 14, .45, 6.4, 7);
-				X->bBelli = true;
-				ATaktikiOyun::Mesaj(this, TEXT("Düşmənin reaktiv qurğusu işləyir! Səngərə, uzan! Qurğu xəritədədir"));
-			} else {
-				TopAt(TEXT("Düşmən artilleriyası"), 1, Hd, 2 + Top, 26, 80, Ixtiyari(7, 10), 1.25, 3.9, 15);
-				if (!bTopXeber) bTopXeber = true, ATaktikiOyun::Mesaj(this, TEXT("Düşmən haubitsası atəş açır! Yerini dəyiş, topu məhv et"));
-			}
+			Art->DusmenAtesi(Hd);
 		}
 	}
 }

@@ -30,6 +30,7 @@ private:
 	bool bHesab = false;
 	void Hesab();     ///< QosunSinaq.cpp: bütün əməliyyatların simulyasiyası, cədvəl
 	void PlanOtagi(); ///< QosunSinaq.cpp: xəritə, planlama, simulyasiya, əsl siçanla sürükləmə, döyüşə keçid
+	void SizmaYoxla(float Dt); ///< SizmaSinaq.cpp: kəşfiyyat dəstəsinin sızması, əvvəldən axıra
 	void Bolmeler(float Dt); ///< BolmeSinaq.cpp: dairəvi xəritə, zərbə xəbərdarlığı, artilleriya və pilot
 	void Meydan(float Dt); ///< QosunSinaq.cpp: texnika, aviasiya, desant: şəkil
 	void Menyu();         ///< menyu səhifələrinin şəkli

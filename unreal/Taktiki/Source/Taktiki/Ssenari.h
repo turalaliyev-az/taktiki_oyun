@@ -12,6 +12,8 @@ enum class EHedef : uint8 {
 	CIX,      ///< çıxış nöqtəsinə çat
 	BAYRAQ,   ///< bayrağı dirəyə qaldır
 	TUT,      ///< yeri ələ keçir və saxla (Qarabağ)
+	NISANLA,  ///< kəşfiyyat: qurğuları tapıb nişanla
+	TEXNIKA,  ///< kəşfiyyat: nişanlanan qurğuları sıradan çıxar
 };
 /// Vəzifənin bir bəndi. Yerlər Godot koordinatındadır (x sağ, z cənub; metr)
 struct FHedefT {
@@ -50,6 +52,7 @@ struct FSsenari {
 	int32 Dron = 1, Topcu = 0; ///< kəşfiyyat dronu, 155 mm-lik batareyanın atəşi
 	bool bReb = false;         ///< maneə stansiyası dronun rabitəsini pozur
 	bool bSusdurucu = false;
+	bool bSizma = false;       ///< kəşfiyyat dəstəsinin sızması: həyəcanı ASizma idarə edir
 	// girov
 	bool bGirov = false;
 	FVector Girov = FVector::ZeroVector; ///< x, y, z (Godot)

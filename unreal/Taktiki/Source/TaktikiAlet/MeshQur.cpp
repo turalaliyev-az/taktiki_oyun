@@ -26,6 +26,11 @@ void FMeshQur::UcbucaqR(const FVector (&P)[3], const FVector (&N)[3], const FVec
 	const FVector Uz = FVector::CrossProduct(P[2] - P[0], P[1] - P[0]);
 	if (Uz.SizeSquared() < 1e-10) return;
 	const bool bTers = FVector::DotProduct(Uz, N[0] + N[1] + N[2]) < 0;
+	if (bQeyd && !Ic) {
+		FUc &X = Ucler.AddDefaulted_GetRef();
+		for (int32 K = 0; K < 3; K++) X.P[K] = P[K], X.N[K] = N[K], X.U[K] = UV[K], X.R[K] = Reng[K];
+		X.Mat = Mat;
+	}
 	FPolygonGroupID *G = Qrup.Find(Mat);
 	if (!G) {
 		G = &Qrup.Add(Mat, D.CreatePolygonGroup());
@@ -54,6 +59,14 @@ void FMeshQur::Elave(const FMeshQur &B, const FTransform &T) {
 	const auto Uv = Ba.GetVertexInstanceUVs();
 	const auto Rg = Ba.GetVertexInstanceColors();
 	const auto Ad = Ba.GetPolygonGroupMaterialSlotNames();
+	if (bQeyd) {
+		for (FKub X : B.Kublar) X.C = T.TransformPosition(X.C), X.Don = T.GetRotation() * X.Don, Kublar.Add(X);
+		for (FUc X : B.Ucler) {
+			for (int32 K = 0; K < 3; K++) X.P[K] = T.TransformPosition(X.P[K]), X.N[K] = T.TransformVectorNoScale(X.N[K]);
+			Ucler.Add(X);
+		}
+	}
+	TGuardValue<int32> Qr(Ic, 1);
 	for (const FTriangleID U : B.D.Triangles().GetElementIDs()) {
 		const auto V = B.D.GetTriangleVertexInstances(U);
 		FVector P[3], N[3];
@@ -82,6 +95,8 @@ void FMeshQur::Dord(const FVector (&P)[4], const FVector &N, FName Mat) {
 
 void FMeshQur::Qutu(const FVector &C, const FVector &O, FName Mat, double F, const FQuat &Don) {
 	const FVector H = O * .5;
+	if (bQeyd && !Ic) Kublar.Add({ C, O, Mat, F, Don });
+	TGuardValue<int32> Qr(Ic, 1);
 	const double En = FMath::Min3(O.X, O.Y, O.Z);
 	if (F < 0) F = FMath::Min(1.2, En * .22);
 	if (En < .8) F = 0; // nazik lövhə

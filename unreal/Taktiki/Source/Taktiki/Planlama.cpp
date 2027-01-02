@@ -85,6 +85,8 @@ public:
 			Gi->Referans.AddUnique(T);
 			Peyk = MakeShared<FSlateImageBrush>(static_cast<UObject *>(T), FVector2f(8192, 8192));
 		}
+		bSizma = Gi->bKesf;
+		if (bSizma) Gun = EGun::Gece;
 		if (Gi->bPlanDavam && Gi->Emr.bHazir) Gi->bPlanDavam = false, PlanaKec();
 		else Paneller();
 	}
@@ -105,6 +107,7 @@ private:
 	FVector2D SerP = FVector2D::ZeroVector;
 	EGun Gun = EGun::Gunduz;
 	int32 Guc = 1;
+	bool bSizma = false; ///< hücum yox, kəşfiyyat dəstəsinin sızması
 	FString Xeta;
 	// plan
 	TWeakObjectPtr<ACameraActor> K;
@@ -195,7 +198,7 @@ private:
 		if (Sec >= 0) {
 			Str(Yazi(L[Sec].Ad, 30, Ag, true, true));
 			Str(Yazi(L[Sec].Tesvir, 17, Boz, false, true), 8);
-			if (const int32 *U = Gi->Sx->Ulduz.Find(FString::Printf(TEXT("qarabag_%d"), Sec))) {
+			if (const int32 *U = Gi->Sx->Ulduz.Find((bSizma ? FString::Printf(TEXT("qarabag_kesf_%d"), Sec) : FString::Printf(TEXT("qarabag_%d"), Sec)))) {
 				FString S;
 				for (int32 I = 0; I < 3; I++) S += I < *U ? TEXT("★") : TEXT("☆");
 				Str(Yazi(S, 24, Vurgu), 8);
@@ -205,7 +208,10 @@ private:
 			Str(Yazi(TEXT("Öz əməliyyatın"), 30, Ag, true));
 			Str(Yazi(FString::Printf(TEXT("%s%.0f m yüksəklikdə."), A ? *FString::Printf(TEXT("Ən yaxın yer: %s, %.1f km. "), *A->Ad, FVector2D::Distance(A->P, SerP) / 1000) : TEXT(""), FTorpaq::Al().Xam(SerP.X, SerP.Y)), 17, Boz, false, true), 8);
 		}
-		Str(Yazi(TEXT("Günün vaxtı"), 15, Boz), 18);
+		Str(Yazi(TEXT("Əməliyyatın növü"), 15, Boz), 18);
+		Str(Secenek({ TEXT("hücum"), TEXT("kəşfiyyat: gizli sızma") }, int32(bSizma), [this](int32 I) { if (bSizma != (I > 0)) Gi->bKesf = bSizma = I > 0, Gun = bSizma ? EGun::Gece : Sec >= 0 ? Emeliyyat::Kataloq()[Sec].Gun : EGun::Gunduz; }), 5);
+		if (bSizma) Str(Yazi(TEXT("Dörd nəfər, səssiz silahlar. Görünmədən müşahidə nöqtəsinə çıx, qurğuları tap və nişanla, yük və ya artilleriya ilə sıradan çıxar, sənədləri götür, helikopterə çatdır."), 15, Boz, false, true), 6);
+		Str(Yazi(TEXT("Günün vaxtı"), 15, Boz), 14);
 		Str(Secenek({ TEXT("gündüz"), TEXT("səhər"), TEXT("axşam"), TEXT("yağış"), TEXT("gecə") }, int32(Gun), [this](int32 I) { Gun = EGun(I); }), 5);
 		Str(Yazi(TEXT("Düşmənin gücü"), 15, Boz), 14);
 		Str(Secenek({ TEXT("zəif"), TEXT("orta"), TEXT("güclü") }, Guc, [this](int32 I) { Guc = I; }), 5);
@@ -232,6 +238,22 @@ private:
 		Str(Yazi(TEXT("Kəşfiyyat"), 18, Ag, true), 12);
 		Str(Yazi(FString::Printf(TEXT("Görünən: %s. Hələ tapılmayan mövqelər də ola bilər."), S.IsEmpty() ? TEXT("yoxdur") : *S), 15, Boz, false, true), 4);
 		Str(Cizgi(), 12);
+		if (X.bSizma) { // sızma: döyüşün yox, yolun hesabı
+			double Ac = 0;
+			const double Rk = Emeliyyat::SizmaRisk(X, &Ac);
+			const FQuvve *Q = X.Deste();
+			Str(Yazi(TEXT("Aşkarlanma ehtimalı"), 18, Ag, true), 12);
+			Str(Yazi(FString::Printf(TEXT("%d%%"), int32(FMath::RoundToInt(Rk * 100))), 54, Rk < .25 ? Yasil : Rk < .5 ? Vurgu : DusmenA, true), 2);
+			auto Ct = [&](const TCHAR *A, const FString &B) { Str(SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[Yazi(A, 15, Boz)] + SHorizontalBox::Slot().AutoWidth()[Yazi(B, 15, Ag)], 3); };
+			Ct(TEXT("yolun uzunluğu"), FString::Printf(TEXT("%.0f m"), Q ? Q->Uzunluq() : 0));
+			Ct(TEXT("düşmənin gördüyü hissə"), FString::Printf(TEXT("%.0f m"), Ac));
+			Ct(TEXT("çömbəlib getsən"), FString::Printf(TEXT("%.0f dəqiqə"), Q ? FMath::Max(Q->Uzunluq() / 1.7 / 60, 1.0) : 0));
+			Str(Yazi(TEXT("Hesab yalnız tapılmış düşmənə görədir: gəzən qarovulu və gizli mövqeləri yerindəcə dəqiqləşdir."), 14, Boz, false, true), 6);
+			Str(Yazi(TEXT("Tapşırıq"), 18, Ag, true), 14);
+			static const TCHAR *Ad[] = { TEXT("1. Müşahidə nöqtəsinə çıx. Yolu yaşıl xətdən çəkib dəyiş."), TEXT("2. Durbinlə [5] və ya dronla [V] üç qurğunu tap, üstündə saxla: nişanlanır."), TEXT("3. Qurğuya yük qoy [4], uzaqlaşıb partlat [B]. Nişanlanan hədəfə artilleriya da çağıra bilərsən [N]: sınaqsız, dəqiq düşür."), TEXT("4. Görən əsgər radio ilə 7 saniyəyə xəbər verir. Onu tez sustur, cəsədi gözdən uzaqda burax."), TEXT("5. Sənədləri götür, çıxış nöqtəsinə çəkil.") };
+			for (const TCHAR *A : Ad) Str(Yazi(A, 15, Boz, false, true), 5);
+			return V;
+		}
 		// simulyasiya
 		Str(Yazi(TEXT("Simulyasiyanın proqnozu"), 18, Ag, true), 12);
 		if (!Nt) {
@@ -331,7 +353,7 @@ private:
 		V->AddSlot().AutoHeight()[SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Xəritəyə qayıt"), [this] { Gi->Planla(); }, 19)]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Duyme(TEXT("Qərargahın planı"), [this] { Emeliyyat::HazirPlan(E()); Qs = -1; Deyisdi(true); }, 19)]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[bGoster ? Duyme(TEXT("Plana qayıt"), [this] { bGoster = bOynat = false; Paneller(); }, 19, false, 230) : Duyme(TEXT("Simulyasiyaya bax"), [this] { Goster(); }, 19, false, 230, Nt.IsValid())]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[E().bSizma ? SNullWidget::NullWidget : bGoster ? Duyme(TEXT("Plana qayıt"), [this] { bGoster = bOynat = false; Paneller(); }, 19, false, 230) : Duyme(TEXT("Simulyasiyaya bax"), [this] { Goster(); }, 19, false, 230, Nt.IsValid())]
 			+ SHorizontalBox::Slot().AutoWidth()[Duyme(TEXT("Döyüşə başla"), [this] { Doyus(); }, 22, true, 250, bOl)]];
 		V->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[Yazi(!bOl ? Xt : bGoster ? FString(TEXT("nümunə gediş: yüzlərlə hesablamadan ən tipik olanı")) : FString(TEXT("nöqtəni sürüklə: yerini dəyiş     yolun üstünü çək: yeni nöqtə     sağ düymə: fırla, nöqtəni sil     W A S D, təkər: kamera")), 14, bOl ? Boz : DusmenA)];
 		return V;
@@ -426,11 +448,11 @@ private:
 	}
 	void Doyus() {
 		if (!Duzgundur()) return;
-		Gi->Proqnoz = Nt && !bKohne ? Nt->Ehtimal : -1;
+		Gi->Proqnoz = Nt && !bKohne && !E().bSizma ? Nt->Ehtimal : -1;
 		Gi->DoyuseBasla();
 	}
 	void Goster() {
-		if (!Nt) return;
+		if (!Nt || E().bSizma) return; // sızmada hücumun simulyasiyası mənasızdır
 		bGoster = true;
 		Ot = 0;
 		Oynat(true);
@@ -456,7 +478,7 @@ private:
 			return Paneller();
 		}
 		const double T0 = FPlatformTime::Seconds();
-		FEmr X = Emeliyyat::Yeni(P, Gun, Guc);
+		FEmr X = Emeliyyat::Yeni(P, Gun, Guc, bSizma);
 		if (Sec >= 0) {
 			const auto &Y = Emeliyyat::Kataloq()[Sec];
 			X.No = Sec, X.Ad = Y.Ad, X.Yer = Y.Yer, X.Tesvir = Y.Tesvir;
@@ -815,7 +837,12 @@ private:
 			Nisan(V, Ol, Q.P, FString(DusmenT2(Q.Nov).Qisa) + (Q.Say > 1 && Q.Nov < EDusmen::TANK ? FString::Printf(TEXT(" ×%d"), Q.Say) : FString()), Gc <= 0 ? FLinearColor(.25f, .25f, .25f) : Q.bBelli ? Dusmen : FLinearColor(.55f, .20f, .16f), false, K0 ? Gc : -1);
 		}
 		FVector2D Hs;
-		if (Ek(X.H, Ol, Hs)) V.Romb(Hs, 9, Vurgu, 3), V.Yaz(TEXT("hədəf"), Hs + FVector2D(0, 12), 14, Vurgu, 1, true);
+		if (Ek(X.H, Ol, Hs)) V.Romb(Hs, 9, Vurgu, 3), V.Yaz(X.bSizma ? TEXT("düşmən qarnizonu") : TEXT("hədəf"), Hs + FVector2D(0, 12), 14, Vurgu, 1, true);
+		if (X.bSizma) { // qurğular kəndin ətrafındadır, yerləri bilinmir
+			YerDaire(V, Ol, X.H, 300, Sol(Vurgu, .45), 2);
+			if (Ek(X.Mus, Ol, Hs)) V.Romb(Hs, 8, Yasil, 3), V.Yaz(TEXT("müşahidə nöqtəsi"), Hs + FVector2D(0, 12), 14, Yasil, 1, true);
+			if (Ek(X.Cix, Ol, Hs)) V.Romb(Hs, 8, Yasil, 3), V.Yaz(TEXT("çıxış, helikopter"), Hs + FVector2D(0, 12), 14, Yasil, 1, true);
+		}
 		V.L++;
 		// bizim nişanlar və tutacaqlar
 		for (int32 I = 0; I < X.Biz.Num(); I++) {
@@ -1012,7 +1039,7 @@ private:
 		Sec = I;
 		bSerbest = I < 0;
 		SerP = P;
-		if (I >= 0) Gun = Emeliyyat::Kataloq()[I].Gun, Guc = Emeliyyat::Kataloq()[I].Guc;
+		if (I >= 0) Gun = bSizma ? EGun::Gece : Emeliyyat::Kataloq()[I].Gun, Guc = Emeliyyat::Kataloq()[I].Guc;
 		Sesli();
 		Paneller();
 	}
@@ -1064,6 +1091,7 @@ public:
 			B.Split(TEXT(" "), &C, &Z);
 			YerSec(-1, FVector2D(FCString::Atod(*C), FCString::Atod(*Z)));
 		} else if (A == TEXT("yaxın")) Xo = X, Xm = Sec >= 0 ? YerP(Sec) : SerP;
+		else if (A == TEXT("növ")) Gi->bKesf = bSizma = X > 0, Gun = bSizma ? EGun::Gece : Gun, Paneller();
 		else if (A == TEXT("planla")) Yarat();
 		else if (A == TEXT("hazır?")) return Hal == PLAN && Nt && !bKohne && !bSim && D()->Sakit() && FMath::Abs(Ms - HMs) < 5 ? TEXT("1") : TEXT("0");
 		else if (A == TEXT("göstər")) Goster();

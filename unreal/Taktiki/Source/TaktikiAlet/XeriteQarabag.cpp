@@ -1,4 +1,5 @@
 // Açıq dünya: burada yalnız dünya aktoru və ev modelləri hazırlanır, torpağın özü oyunda qurulur (Taktiki/Dunya.cpp)
+#include "Dagilma.h"
 #include "Dunya.h"
 #include "XeriteQur.h"
 
@@ -7,6 +8,7 @@ namespace {
 struct FQrb : FQur {
 	/// Evi bir model kimi yığır: mərkəz sıfırda, altında yamac üçün özül
 	void Ev(const TCHAR *Ad, double En, double Der, TFunctionRef<void()> F, bool bOzul = true) {
+		FMeshQur::bQeyd = true;
 		FMeshQur Xam, Q;
 		Top = &Xam;
 		F();
@@ -15,6 +17,13 @@ struct FQrb : FQur {
 		CatiMt = TEXT("dam");
 		if (bOzul) Q3(Xam, En * .5, -1.2, Der * .5, En + .25, 2.44, Der + .25, TEXT("beton3"), 1);
 		Q.Elave(Xam, FTransform(GV(-En * .5, 0, -Der * .5)));
+		FMeshQur::bQeyd = false;
+		for (int32 I = bOzul ? 0 : 2; I < 3; I++) { // zədəli (sağ və sol tərəfi) və uçmuş halları
+			FMeshQur Z;
+			Dagit(Q, Z, I, GetTypeHash(FString(Ad)) % 9973 + I);
+			M(FString(Ad) + (I == 0 ? TEXT("_a") : I == 1 ? TEXT("_b") : TEXT("_c")), Z);
+			UE_LOG(LogTaktiki, Display, TEXT("%s dağıntı %d: %d üçbucaq"), Ad, I, Z.Say());
+		}
 		M(Ad, Q);
 		UE_LOG(LogTaktiki, Display, TEXT("%s: %d üçbucaq"), Ad, Q.Say());
 	}

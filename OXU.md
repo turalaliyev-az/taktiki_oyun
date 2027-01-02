@@ -189,7 +189,7 @@ Hazır əməliyyatlar: yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, 
 
 Əsas menyuda birinci düymə. Bütün Qarabağ və ətrafı (184 × 184 km) real relyefi, çayları, yolları, kəndləri və meşələri ilə oyunun içindədir. Hər yerdə döyüş qurmaq olur.
 
-**1. Xəritə.** Narıncı nişanlar 16 hazır əməliyyatdır (Füzuli, Cəbrayıl, Xudafərin, Zəngilan, Qubadlı, Laçın, Hadrut, Şuşa, Daşaltı, Xocavənd, Ağdam, Xocalı, Suqovuşan, Talış, Kəlbəcər, Mincivan). Xəritənin başqa yerinə basanda öz əməliyyatın qurulur. Günün vaxtı və düşmənin gücü seçilir. Qüvvələrin sayı və düşmənin yerləşməsi uydurmadır, tarixi döyüşlərin eyni deyil.
+**1. Xəritə.** Narıncı nişanlar 16 hazır əməliyyatdır (Füzuli, Cəbrayıl, Xudafərin, Zəngilan, Qubadlı, Laçın, Hadrut, Şuşa, Daşaltı, Xocavənd, Ağdam, Xocalı, Suqovuşan, Talış, Kəlbəcər, Mincivan). Xəritənin başqa yerinə basanda öz əməliyyatın qurulur. Əməliyyatın növü (**hücum** və ya **kəşfiyyat: gizli sızma**), günün vaxtı və düşmənin gücü seçilir. Qüvvələrin sayı və düşmənin yerləşməsi uydurmadır, tarixi döyüşlərin eyni deyil.
 
 **2. Planlama.** Ərazi üçölçülü görünür, kəşfiyyatın tapdığı düşmən qırmızı ilə göstərilir (hamısı tapılmır). Qərargah 10 variantı simulyasiyada yoxlayıb ən yaxşısını təklif edir, onu dəyişmək olar.
 
@@ -202,7 +202,7 @@ Hazır əməliyyatlar: yeddi əməliyyat, dörd xəritə (Baza, Kənd, Körpü, 
 | Mi-24 cütü | 4 | raket və top, bir neçə gediş |
 | Su-25 | 4 | iki bomba gedişi |
 | Zərbə PUA-sı | 4 | uzaqdakı haubitsanı, zeniti və tankı dəqiq vurur |
-| Topçu zərbəsi | 1 | altı mərmi, 23 saniyəyə çatır |
+| Topçu zərbəsi | 1 | 152 mm-lik batareyadan altı mərmi, uçuş 10-15 saniyə |
 | Reaktiv artilleriya | 3 | iyirmi raketlik yaylım, böyük sahəni tutur. Hədəfdən 200 m aralı dur |
 
 Büdcə 20 xaldır, güclü düşmənə qarşı 27.
@@ -228,7 +228,8 @@ Aşağıdakı lövhədə **öz silahını** seçirsən ("Silah seç"), onu döy�
 | Düymə | İş |
 |---|---|
 | F | tanka, maşına, helikopterə min və düş; təyyarədə yaşıl işıqda atıl; paraşütü aç |
-| N, sonra 1-4, sonra N | dəstək çağır: topçu, Su-25, PUA, Mi-24 (plandan qalanlar) |
+| N, sonra 1-7, sonra N | dəstək çağır: topçu, Su-25, PUA, Mi-24, Qrad, minaatan, TOS-1A (plandan qalanlar) |
+| 5 | səkkizqat durbin: məsafə, istiqamət, bucaq bölgüləri. Durbinlə baxıb N ilə artilleriya çağırmaq olur |
 | M | taktiki xəritə: planın yolları, bizim texnika, aviasiya, görünən düşmən, zərbə zonaları |
 | O | yuxarı sağdakı kompas-xəritənin miqyası |
 | I | silahxana: əsas silah və tapança (oyun dayanır, patronun payı saxlanır) |
@@ -242,11 +243,54 @@ Aşağıdakı lövhədə **öz silahını** seçirsən ("Silah seç"), onu döy�
 
 | Bölmə | İdarə |
 |---|---|
-| Artilleriya (üç haubitsa) | siçan və W A S D müşahidə dronu, 1 / 2 / 3 qəlpəli, tüstü, işıq mərmisi, sol düymə atəş, V silahların yanından bax. İkinci yaylım əvvəlkinin yaxınlığına düşəndə daha dəqiqdir |
-| Reaktiv artilleriya (iki qurğu) | eynidir, 1 / 2 / 3 yaylımda 10, 20 və ya 40 raket |
+| Artilleriya: 2S12 minaatan, D-30, 2S1, 2S3 | siçan və W A S D müşahidə dronu, **Q / E batareyanı seç**, 1 / 2 / 3 qəlpəli, tüstü, işıq mərmisi, sol düymə yaylım, **sağ düymə sınaq mərmisi, G atəş rejimi, R mövqeni dəyiş, C mərminin ardınca bax**, T tapşırığa bax, V silahların yanından bax |
+| Reaktiv artilleriya: BM-21 Qrad, TOS-1A, Smerç | eynidir, 1 / 2 / 3 yaylımdakı raketlərin sayı |
 | Mi-24 | siçan istiqamət, W S A D, Boşluq / Ctrl hündürlük, sağ düymə nişangah, 1 top, 2 S-8, 3 idarə olunan raket, G istilik tələsi |
 | Su-25 | siçan istiqamət, W S sürət, 1 top, 2 raket, 3 bomba (düşəcəyi yer ekranda görünür), G istilik tələsi |
 | PUA | siçan kamera, W A S D dövrənin yeri, təkər yaxınlaşdırma, J istilik kamerası, sol düymə idarə olunan bomba |
+
+**Artilleriya necə işləyir**
+
+- **Uçuş.** Hər mərmi və raket havanın müqaviməti ilə öz trayektoriyasını uçur, dağa dəyə bilər. Batareya doldurmanı və bucağı özü seçir ki, mərmi dağın üstündən aşsın. Raketin mühərriki yanır, arxasınca tüstü izi qalır.
+- **Düzəliş.** Yeni hədəfə ilk atış bir az yan düşür. Sınaq mərmisi at (sağ düymə), müşahidəçi "40 m yaxın, 15 m sola" kimi düzəliş deyir, sonra yaylım dəqiq düşür. Komandirin N ilə çağırdığı atəş də belə gedir.
+- **Atəş rejimləri (G).** Yaylım; dörd yaylım ardıcıl; **eyni anda düşmə** (bir silahın mərmiləri müxtəlif bucaqla atılıb birlikdə düşür); tək sınaq mərmisi.
+- **Aşkarlanma.** Atdıqca mövqe aşkarlanır (siyahıdakı zolaq). Dolanda düşmən əks-batareya zərbəsi göndərir, xəbərdarlıq və qalan vaxt yazılır. **R** basıb ikinci mövqeyə keç: özüyeriyənlər tez yığılır, D-30 və minaatanı yük maşını aparır. Düşmənin özüyeriyənləri də atəşdən sonra yerini dəyişir.
+- **Tapşırıqlar.** Döyüşün gedişindən tapşırıq gəlir: düşmən batareyasını sustur, zirehli texnikanı vur, atəş nöqtəsini bas, tüstü pərdəsi qoy, gecə işıqlandır, əks-hücumun qabağını kəs. Yerinə yetirəndə sursat verilir.
+- **Texnikaya təsiri.** Qəlpələr radarı, lüləni, raketləri və yüngül zirehi zədələyir, yaxına düşən mərmi qurğunu birbaşa dəymədən də sıradan çıxarır.
+
+Sistemlərin çəkisi, mərminin kütləsi və atəş sürəti açıq mənbələrdəki göstəricilərə yaxındır. Mövqelər döyüş sahəsinin yaxınlığında (1-3,5 km) yerləşir, doldurma, yığılma və açılma vaxtı oyun üçün qısaldılıb.
+
+| Sistem | Mərmi | Oyundakı batareya |
+|---|---|---|
+| 2S12 minaatan | 120 mm | 3 minaatan |
+| D-30 haubitsa | 122 mm | 3 haubitsa, qoşqulu |
+| 2S1 Qvozdika | 122 mm | 3 özüyeriyən |
+| 2S3 Akatsiya | 152 mm | 2 özüyeriyən |
+| BM-21 Qrad | 122 mm raket | 2 qurğu, 40 raket |
+| TOS-1A | 220 mm, termobarik | 1 qurğu, 24 raket |
+| Smerç | 300 mm raket | 1 qurğu, 12 raket |
+
+**Binalar dağılır (Qarabağ xəritəsi).** Qumbara, mərmi, bomba və partlayıcı yük evi əvvəl zədələyir (divar və dam uçur, dəlikdən görmək və atmaq olur), sonra uçurur: toz buludu qalxır, yerində xaraba qalır. İçindəkilər uçqunun altında qalır. Köhnə xəritələrdə (Baza, Kənd, Körpü, Şuşa) binalar hələ dağılmır.
+
+### Kəşfiyyat dəstəsinin sızması
+
+Əsas menyuda ikinci düymədir, planlama xəritəsindəki "Əməliyyatın növü" ilə də dəyişir. 16 yerin hamısında və öz seçdiyin nöqtədə işləyir. Dörd nəfərsiniz, silahlar səsboğuculudur, adətən gecədir. Məqsəd yeri tutmaq deyil: görünmədən girib üç qurğunu (zenit kompleksi, top, reaktiv qurğu) sıradan çıxarmaq və sənədləri götürməkdir.
+
+1. **Müşahidə nöqtəsinə çıx.** Planlamada yolu çəkib dəyişmək olur, solda aşkarlanma ehtimalı hesablanır.
+2. **Qurğuları tap.** Yerləri dəqiq bilinmir. Durbini (5) və ya dronu (V) üstündə saxla: nişanlanır, koordinat topçuya gedir.
+3. **Sıradan çıxar.** Qurğuya yük qoy (4), uzaqlaş, partlat (B). Nişanlanmış hədəfə artilleriya da çağırmaq olur (N): sınaq mərmisi lazım olmur.
+4. **Sənədləri götür**, qərargah maşınının yanındadır.
+5. **Çıxış nöqtəsinə çəkil**, helikopter enib götürür.
+
+| Yuxarıdakı yazı | Nə baş verir |
+|---|---|
+| Görünmürsən | qarovul öz işindədir |
+| Şübhələnirlər | səs eşidiblər və ya nəsə görüblər, yoxlayırlar |
+| Radio ilə xəbər verir | səni və ya cəsədi gördülər. 7-9 saniyə var: onları sustursan, xəbər getmir |
+| Həyəcan | axtarış dəstəsi çıxır, gecə işıq raketi atılır, gördükləri yerə artilleriya vurur |
+| Səni axtarırlar | izi itiriblər. Bir müddət görünməsən, axtarış dayanır |
+
+Ekranın ortasındakı qövs kimin səni seçdiyini göstərir: dolanda görünürsən. Çömbəlmək, uzanmaq, yavaş getmək və qaranlıq kömək edir. Dəstə atəşi saxlayır, hərə özünə ayrıca hədəf götürür və **sən atanda eyni anda atır**. F9 sərbəst atəş icazəsidir. Ulduz üçün qurğular vurulana qədər həyəcan qalxmamalıdır: yükün partlayışı sayılmır, görünmək sayılır.
 
 Topçunun və PUA-nın sursatı qurtaranda arxadan yenisi gəlir. Helikopter və təyyarə sursatı arxa zonaya uçub doldurur.
 
@@ -285,16 +329,18 @@ Onlayn oyun (əsas menyu → Onlayn oyun):
 | `unreal/zerbe.sh` | Oyunçuya əsl güllə dəyir (bud, baldır, onurğa, bazu, zireh, ağciyər, baş, qan itkisi, dronda ikən), sonra əsl düymələrlə yerimə, atəş, sarğı və qaçış yoxlanır. 10 hal, 1 dəqiqə, nəticə `unreal/log/zerbe.log` |
 | `unreal/olumlu.sh <saniyə> <ssenari> ...` | Bot ölümlü oyunçu ilə döyüşür. Nəticə `unreal/log/olumlu.log` |
 | `unreal/cihaz.sh <ssenari> ...` | Termal kamera, lazer, dron, xəritə, topçu və işıq raketini əsl düymələrlə yoxlayır, görüntünün özünü də ölçür. Sonda `NƏTİCƏ: YAXŞI` yazılmalıdır |
-| `unreal/bolme.sh <hissələr>` | Bölmələrin, kompas-xəritənin, zərbə xəbərdarlığının və silah dəyişmənin sınağı: 1 piyada, 2 artilleriya, 3 reaktiv, 4 Mi-24, 5 Su-25, 6 PUA, 7 qayıdış, 8 bütün döyüş bir bölmədən (`-Rol=1`-`5`). `SAKIT=1` şəkilsiz işləyir. Sonda `səhv 0` yazılmalıdır |
+| `unreal/bolme.sh <hissələr>` | Bölmələrin, kompas-xəritənin, zərbə xəbərdarlığının və silah dəyişmənin sınağı: 1 piyada, 2 artilleriya, 3 reaktiv, 4 Mi-24, 5 Su-25, 6 PUA, 7 qayıdış, 8 bütün döyüş bir bölmədən (`-Rol=1`-`5`), 9 artilleriyada düzəliş, mərmi kamerası, eyni anda düşmə və yerdəyişmə. `SAKIT=1` şəkilsiz işləyir. Sonda `səhv 0` yazılmalıdır |
 | `unreal/paralel.sh <saniyə> <ssenari> ...` | Əməliyyatları şəkilsiz, üç-üç eyni vaxtda başdan-axıra oynadır. `CELD=1` ilə oyun vaxtı kompüterin gücü çatdığı qədər sürətli gedir. Yekun: `unreal/log/paralel.log` |
-| `unreal/sina.sh planla 100 -Ssenari=qarabag_plan -Yer=0` | Planlama otağı başdan-axıra: xəritə, plan, əsl siçanla sürükləmə, simulyasiya, helikopter desantı, döyüşə keçid. `meydan 200 -Ssenari=qarabag_0 -Bolme=123456789` texnika, aviasiya və desantın şəkilləri, `hesab 60 -Ssenari=qarabag_plan` 16 yerin simulyasiya cədvəli |
+| `unreal/sina.sh planla 100 -Ssenari=qarabag_plan -Yer=0` | Planlama otağı başdan-axıra: xəritə, plan, əsl siçanla sürükləmə, simulyasiya, helikopter desantı, döyüşə keçid. `meydan 200 -Ssenari=qarabag_0 -Bolme=123456789` texnika, aviasiya və desantın şəkilləri, `-Bolme=B` binaların dağılması, `hesab 60 -Ssenari=qarabag_plan` 16 yerin simulyasiya cədvəli. `planla` ilə `-Kesf`: kəşfiyyat əməliyyatının planı |
+| `unreal/sina.sh sizma 400 -Ssenari=qarabag_kesf_0` | Kəşfiyyat əməliyyatı əvvəldən axıra: nişanlama, qarovulun görməsi və susdurulması, yük, artilleriya, sənədlər, helikopterlə çıxış. Sonda `səhv 0` yazılmalıdır. `SAKIT=1 LOGAD=ad` ekran kartı olmadan və ayrıca log faylı ilə işlədir, `-benchmark -fps=40` sürətləndirir |
+| `unreal/sina.sh sizma 60 -Ssenari=qarabag_kesf_0 -Yerler` | 16 kəndin hamısında qurğuların və müşahidə nöqtəsinin yerləşməsi: yalnız hesab, `görünən qurğu 111` üçünün də göründüyünü bildirir |
 | `unreal/internet.sh <saniyə> <ssenari> <1\|2> [-KanalRele]` | İnternet otağının sınağı: biri kod alır, o biri kodla qoşulur. `-KanalRele` birbaşa yolu bağlayır, `YERLI=29990` Cloudflare olmadan yoxlayır, `PAKET=1` hazır paketi yoxlayır. Cloudflare bir ünvandan qısa müddətdə çox otaq açmağa icazə vermir, ona görə arada 15 dəqiqə gözləyin |
 | `unreal/dosta.sh` | Dosta göndəriləcək arxivi hazırlayır: `unreal/buraxilis/Taktiki-Linux.tar.gz` |
 | `unreal/cut_arxa.sh <saniyə> <ssenari> <1\|2>` | Şəbəkə yoxlaması: iki proqram, biri otaq açır, o biri qoşulur. Nəticə: `unreal/cut_bax.sh`. `PAKET=1` ilə hazır paket yoxlanır |
 
 Xəritə dəyişəndən sonra `yol` sınağı ilə qapıların və cığırların açıq qaldığını yoxlayın (`-YolXerite` nöqtənin ətrafını çəkir). Yol şəbəkəsinin dəqiqliyi `DefaultEngine.ini`-də `NavMeshResolutionParams` ilə verilir, köhnə `CellSize` açarını mühərrik oxumur. Hava şəkilləri yenilənəndə: `EN=3640 HUND=2048 unreal/sina.sh plan 16 -Ssenari=susa` (Kənd üçün `qala`, Körpü üçün `karvan`, Baza üçün `simsek`), sonra `unreal/hazirla.sh plan`.
 
-`axin` sınağı oyunu əsl oyunçu kimi keçir: menyuda düymələri siçanla basır, hər əməliyyatı açır, yeriyir, fasilə edir, menyuya qayıdır, otaq açır. Paket dosta verilməmişdən və ya GitHub-a göndərilməmişdən əvvəl hazır oyunda da işə salınmalıdır: `./unreal/basla.sh -RenderOffscreen -windowed -Sinaq=axin -unattended -stdout -FullStdOutLogOutput`, sonda `AXIN NƏTİCƏ: YAXŞI` yazılmalıdır.
+`axin` sınağı oyunu əsl oyunçu kimi keçir: menyuda düymələri siçanla basır, hər əməliyyatı açır, yeriyir, fasilə edir, menyuya qayıdır, otaq açır. Paket dosta verilməmişdən və ya GitHub-a göndərilməmişdən əvvəl hazır oyunda da işə salınmalıdır: `./unreal/basla.sh -RenderOffscreen -windowed -Sinaq=axin -UserDir=/tmp/axin_u -unattended -stdout -FullStdOutLogOutput` (`-UserDir` oyunçunun öz ulduzlarına və silah seçiminə toxunmamaq üçündür), sonda `AXIN NƏTİCƏ: YAXŞI` yazılmalıdır.
 
 **GitHub:** https://github.com/turalaliyev-az/taktiki_oyun. Dəyişiklikləri göndərmək: `./github.sh "nə dəyişdi"`. Mühərrik, yığım nəticələri və xam materiallar göndərilmir, siyahı `.gitignore` fayllarındadır.
 
@@ -308,7 +354,7 @@ Hərəkətin qaydaları:
 - **Addım.** Səs, kameranın yellənməsi və görünən ayaqlar eyni andadır. Yerə basan ayaq yerindən tərpənmir.
 - **Əsgərlər.** Səkkiz istiqamətdə aktyor yazısı ilə yeriyir və qaçır, güllə dəyəndə səksənir, hündürdən enəndə dizlərini bükür. Ölən adamın əzələsi dərhal boşalmır: dizlər bükülür, qaçan adam irəli yıxılır, başından vurulan dərhal düşür.
 
-Qalan düymələr: sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
+Qalan düymələr: sol düymə atəş, sağ düymə nişan, R daraq, X atəş rejimi, 1/2 silah, G qumbara, 3 tüstü, 4 yük, B partlat, 5 durbin, L məsafəölçən, K gecə görmə, J istilik kamerası, U lazer, V dron, N topçu atəşi, M taktiki xəritə, H sarğı, F istifadə, F5-F9 dəstə əmrləri, F1 kömək, F3 FPS, Esc menyu. Onlayn: T (saxla) mikrofon, Enter hamıya yaz, Y komandaya yaz, Tab hesab.
 
 ### İnternet otağı necə işləyir (`Kanal.cpp`)
 

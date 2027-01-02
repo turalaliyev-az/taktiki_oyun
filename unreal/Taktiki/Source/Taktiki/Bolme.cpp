@@ -41,9 +41,6 @@ void ABolme::Qur(AQosun *Q) {
 	Qs = Q;
 	const FEmr &E = Q->Emr();
 	// hər bölmə həmişə var; plana alınan qüvvə ona əlavə sursat və gəmi verir
-	Fuqas = 24 + 6 * E.Say(EQuvve::TOPCU);
-	TustuM = 6, IsiqM = E.Gun == EGun::Gece ? 6 : 0;
-	RaketM = 40 + 20 * E.Say(EQuvve::RSZO);
 	GemiSay[int32(ERol::MI24)] = 1 + E.Say(EQuvve::MI24);
 	GemiSay[int32(ERol::SU25)] = 1 + E.Say(EQuvve::SU25);
 	GemiSay[int32(ERol::PUA)] = 1;
@@ -72,7 +69,7 @@ bool ABolme::Olar(ERol R, FString *Niye) const {
 	if (!Aktiv() && (O->Ds.Hal || Cast<AHava>(O->Minik))) return Yox(TEXT("əvvəl yerə en"));
 	if (R == ERol::TOPCU || R == ERol::RSZO) {
 		int32 N = 0;
-		for (const ATexnika *M : Qs->Batareya(R == ERol::RSZO)) N += M && M->Sagdir();
+		for (int32 I = R == ERol::RSZO ? int32(ETop::GRAD) : 0; I < (R == ERol::RSZO ? int32(ETop::SAY) : int32(ETop::GRAD)); I++) N += Qs->Art->Canli(Qs->Art->Bat[I]);
 		if (!N) return Yox(TEXT("məhv edilib"));
 		return true;
 	}
@@ -88,8 +85,13 @@ FString ABolme::Hal(ERol R) const {
 			for (const AEsger *E : ATaktikiOyun::Al(this)->Deste) N += E && E->Doyuscu();
 			return FString::Printf(TEXT("dəstədə %d döyüşçü"), N);
 		}
-		case ERol::TOPCU: return FString::Printf(TEXT("%d mərmi"), Fuqas + TustuM + IsiqM);
-		case ERol::RSZO: return FString::Printf(TEXT("%d raket"), RaketM);
+		case ERol::TOPCU:
+		case ERol::RSZO: {
+			int32 N = 0, Ms = 0;
+			for (int32 I = R == ERol::RSZO ? int32(ETop::GRAD) : 0; Qs && Qs->Art && I < (R == ERol::RSZO ? int32(ETop::SAY) : int32(ETop::GRAD)); I++)
+				if (const auto &B = Qs->Art->Bat[I]; Qs->Art->Canli(B)) N++, Ms += B.Say[0];
+			return FString::Printf(TEXT("%d batareya, %d %s"), N, Ms, R == ERol::RSZO ? TEXT("raket") : TEXT("mərmi"));
+		}
 		case ERol::PUA: return FString::Printf(TEXT("%d bomba"), Qs && Qs->Pua && Qs->Pua->Sagdir() ? Qs->Pua->Bomba : GemiSay[int32(R)] * 4);
 		default: return FString::Printf(TEXT("%d gəmi"), GemiSay[int32(R)] + (Rol == R));
 	}
@@ -136,11 +138,19 @@ bool ABolme::Sec(ERol R) {
 		Boyutme = 4;
 	}
 	if (AHava *H = Hv.Get()) AddTickPrerequisiteActor(H);
+	if (Artilleriya()) {
+		bMerKam = false;
+		Rejim = AArtilleriya::YAYLIM;
+		int32 Yn = SonBat[R == ERol::RSZO];
+		const int32 A = R == ERol::RSZO ? int32(ETop::GRAD) : 0, Z = R == ERol::RSZO ? int32(ETop::SAY) : int32(ETop::GRAD);
+		for (int32 I = A; I < Z && !Qs->Art->Canli(Qs->Art->Bat[Yn]); I++) Yn = I;
+		BatSec(Yn);
+	}
 	Silahla();
 	if (!O->Minik || O->Minik != this) O->Min(this);
 	KamP = FVector::ZeroVector;
 	// dəstənin yanındakı səslər yox, bu bölmənin öz səsləri eşidilir
-	Ses::Qulaq = Artilleriya() && Qs->Batareya(R == ERol::RSZO).Num() ? Cast<AActor>(Qs->Batareya(R == ERol::RSZO)[0]) : nullptr;
+	if (!Artilleriya()) Ses::Qulaq = nullptr;
 	ATaktikiOyun::MesajY(this, FString::Printf(TEXT("%s. Qayıtmaq üçün Tab"), RolT(R).Izah), BolmeAd(R));
 	UE_LOG(LogTaktiki, Display, TEXT("BÖLMƏ: %s"), BolmeAd(R));
 	return true;
@@ -157,8 +167,20 @@ void ABolme::GemiYarat() {
 }
 void ABolme::Silahla() {
 	switch (Rol) {
-		case ERol::TOPCU: Sursat = { { TEXT("qəlpəli-fuqas"), Fuqas }, { TEXT("tüstü"), TustuM }, { TEXT("işıq"), IsiqM } }; break;
-		case ERol::RSZO: Sursat = { { TEXT("10 raket"), RaketM }, { TEXT("20 raket"), RaketM }, { TEXT("40 raket"), RaketM } }, Sc = 1; break;
+		case ERol::TOPCU:
+		case ERol::RSZO:
+			if (const AArtilleriya::FBat *B = Bat()) {
+				static const TCHAR *Pk[] = { TEXT("2 raket"), TEXT("4 raket"), TEXT("6 raket"), TEXT("10 raket"), TEXT("12 raket"), TEXT("20 raket"), TEXT("24 raket"), TEXT("40 raket") };
+				static const int32 Ps[] = { 2, 4, 6, 10, 12, 20, 24, 40 };
+				if (Rol == ERol::TOPCU) Sursat = { { TEXT("qəlpəli-fuqas"), B->Say[0] }, { TEXT("tüstü"), B->Say[1] }, { TEXT("işıq"), B->Say[2] } };
+				else {
+					Sursat.Reset();
+					for (const int32 P : B->N().Paket)
+						for (int32 I = 0; I < 8; I++)
+							if (Ps[I] == P) Sursat.Add({ Pk[I], B->Say[0] });
+				}
+			}
+			break;
 		case ERol::MI24: Sursat = { { TEXT("30 mm top"), 420 }, { TEXT("S-8 raketləri"), 40 }, { TEXT("idarə olunan raket"), 8 } }, Tele = 6; break;
 		case ERol::SU25: Sursat = { { TEXT("30 mm top"), 250 }, { TEXT("S-8 raketləri"), 32 }, { TEXT("250 kq bomba"), 4 } }, Tele = 8; break;
 		case ERol::PUA: Sursat = { { TEXT("idarə olunan bomba"), Hv.IsValid() ? Hv->Bomba : 0 } }; break;
@@ -167,8 +189,7 @@ void ABolme::Silahla() {
 }
 /// Bölmədən çıxanda: gəmi bazaya qayıdır, sursat yadda qalır
 void ABolme::Cix() {
-	if (Rol == ERol::TOPCU && Sursat.Num() > 2) Fuqas = Sursat[0].Say, TustuM = Sursat[1].Say, IsiqM = Sursat[2].Say;
-	if (Rol == ERol::RSZO && Sursat.Num()) RaketM = Sursat[0].Say;
+	if (Artilleriya() && Qs->Art) SonBat[Rol == ERol::RSZO] = Bi, Qs->Art->Oyuncunun = -1;
 	if (AHava *H = Hv.Get()) {
 		RemoveTickPrerequisiteActor(H);
 		H->PilotCix();
@@ -242,11 +263,13 @@ void ABolme::Nisanla(const FVector &A, const FRotator &R) {
 	DostM = 1e9;
 	if (bNisanVar) UZerbeSistemi::YaxinDost(GetWorld(), 0, Nq / METR, 400, &DostM);
 }
-double ABolme::Yaxin() const { return Rol == ERol::RSZO ? 130 : Rol == ERol::TOPCU ? 60 : Rol == ERol::PUA ? 15 : 0; }
-bool ABolme::Tuslanib() const {
-	for (const ATexnika *M : Qs->Batareya(Rol == ERol::RSZO))
-		if (M && M->Sagdir() && M->LuleXeta() > .03) return false;
-	return true;
+double ABolme::Yaxin() const { return Artilleriya() && Bat() ? Bat()->N().Yax : Rol == ERol::PUA ? 15 : 0; }
+AArtilleriya *ABolme::Art() const { return Qs ? Qs->Art.Get() : nullptr; }
+AArtilleriya::FBat *ABolme::Bat() const { return Artilleriya() && Qs && Qs->Art && Qs->Art->Bat.IsValidIndex(Bi) ? &Qs->Art->Bat[Bi] : nullptr; }
+bool ABolme::Tuslanib() const { return Bat() && Art()->Tuslanib(*Bat()); }
+const TCHAR *ABolme::RejimAd(AArtilleriya::ERejim R) {
+	static const TCHAR *L[] = { TEXT("bir yaylım"), TEXT("təsir atəşi: dörd yaylım"), TEXT("eyni anda düşmə"), TEXT("sınaq mərmisi") };
+	return L[FMath::Clamp(int32(R), 0, 3)];
 }
 /// Kameranın gördüyü düşmən hamıya bildirilir: xəritədə və ekranda qalır
 void ABolme::Kesfet(double Dt) {
@@ -273,20 +296,108 @@ void ABolme::Kesfet(double Dt) {
 }
 
 // ---------- artilleriya ----------
+void ABolme::BatSec(int32 Yn) {
+	Bi = Yn;
+	Qs->Art->Oyuncunun = Bi;
+	Sc = Yn == int32(ETop::GRAD) ? 1 : 0;
+	HelT = 0;
+	TestiqT = 0;
+	const auto &B = Qs->Art->Bat[Bi];
+	if (B.N().Reaktiv()) Rejim = AArtilleriya::YAYLIM;
+	Ses::Qulaq = B.M.Num() && B.M[0].IsValid() ? Cast<AActor>(B.M[0].Get()) : nullptr;
+	UE_LOG(LogTaktiki, Display, TEXT("BATAREYA: %s, %s"), B.N().Ad, *Qs->Art->HalYaz(B));
+}
+/// Mərminin ardınca: uçuş arxadan, düşəndən sonra üç saniyə həmin yerə baxır
+bool ABolme::MermiKamerasi(double Dt) {
+	const AArtilleriya *A = Art();
+	const AArtilleriya::FUcan *U = nullptr;
+	for (const auto &X : A->Ucan)
+		if (X.Bi == Bi) U = &X; // axırıncı atılan
+	const double T = GetWorld()->GetTimeSeconds();
+	if (U) {
+		const FVector Yn = U->V.GetSafeNormal();
+		FVector H = U->P - Yn * (U->N->Tnt > 20 ? 20 : 11) + FVector(0, 0, 2.6);
+		H.Z = FMath::Max(H.Z, A->YerH(D2(H)) + 4);
+		MkP = MkT <= 0 ? H : MkP + U->V * Dt + (H - MkP - U->V * Dt) * FMath::Min(Dt * 5, 1.0);
+		MkT = 3;
+		Kam->SetWorldLocationAndRotation(MkP * METR, (U->P + Yn * 30 - MkP).Rotation());
+		Kam->SetFieldOfView(74);
+		return true;
+	}
+	if ((MkT -= Dt) <= 0) return false;
+	// düşdü: bir az geridən və yuxarıdan
+	const FVector Hd = A->SonDeydi.P, Ar = (MkP - Hd).GetSafeNormal2D();
+	FVector H = Hd + Ar * 75;
+	H.Z = A->YerH(D2(H)) + 34;
+	if (T - A->SonDeydi.T < 3.2) MkP += (H - MkP) * FMath::Min(Dt * 3, 1.0);
+	Kam->SetWorldLocationAndRotation(MkP * METR, (Hd - MkP).Rotation());
+	Kam->SetFieldOfView(70);
+	return true;
+}
 void ABolme::TopcuIsi(double Dt) {
 	AOyuncu *O = Oy();
+	AArtilleriya *A = Art();
 	const bool bR = Rol == ERol::RSZO;
 	const ADunya *D = ADunya::Al(this);
 	auto B = [O](const FKey &Dy) { return O->DuymeBasili(Dy); };
 	auto I = [O](const FKey &Dy) { return O->DuymeIndi(Dy); };
+	// batareyanın seçilməsi
+	if (const int32 C = I(EKeys::E) - I(EKeys::Q); C && !bPanel) {
+		const int32 B0 = bR ? int32(ETop::GRAD) : 0, N = bR ? 3 : 4;
+		for (int32 K = 1; K <= N; K++) {
+			const int32 Yn = B0 + ((Bi - B0 + C * K) % N + N) % N;
+			if (!A->Canli(A->Bat[Yn])) continue;
+			if (Yn != Bi) BatSec(Yn), Ses::Ui(this, TEXT("klik"), -6, 1.15);
+			break;
+		}
+	}
+	AArtilleriya::FBat &Bt = A->Bat[Bi];
+	const FTopNov &N = Bt.N();
+	if (!A->Canli(Bt) && A->Ucan.Num() == 0) { // batareya məhv olub: sağ qalana keç
+		const int32 B0 = bR ? int32(ETop::GRAD) : 0, Sy = bR ? 3 : 4;
+		int32 Yn = -1;
+		for (int32 K = 0; K < Sy; K++)
+			if (A->Canli(A->Bat[B0 + K])) Yn = B0 + K;
+		if (Yn < 0) {
+			ATaktikiOyun::MesajY(this, TEXT("Bütün qurğular sıradan çıxıb"), BolmeAd(Rol));
+			Qayit();
+			return;
+		}
+		BatSec(Yn);
+		return;
+	}
 	if (I(EKeys::V)) bMovqe = !bMovqe, Boyutme = 1;
+	if (I(EKeys::C)) bMerKam = !bMerKam, MkT = 0, ATaktikiOyun::MesajY(this, bMerKam ? TEXT("Kamera mərminin ardınca gedəcək") : TEXT("Kamera müşahidə dronunda qalır"), BolmeAd(Rol));
+	if (I(EKeys::R) && !bPanel) {
+		if (A->YerDeyis(Bi)) ATaktikiOyun::MesajY(this, FString::Printf(TEXT("Mövqe dəyişir: yığılma %.0f s, yol, sonra açılma %.0f s"), N.Yig, N.Acil), N.Qisa), Ses::Ui(this, TEXT("klik"), -4, .8);
+		else ATaktikiOyun::MesajY(this, TEXT("İndi köçmək olmur: ") + A->HalYaz(Bt), N.Qisa);
+	}
+	if (I(EKeys::G) && !bR) {
+		Rejim = AArtilleriya::ERejim((int32(Rejim) + 1) % (N.T == ETex::MINA || N.T == ETex::TOP ? 2 : 3)); // eyni anda düşmə yalnız özüyeriyənlərdə
+		Ses::Ui(this, TEXT("klik"), -8, 1.1);
+		ATaktikiOyun::MesajY(this, FString::Printf(TEXT("Atəş rejimi: %s"), RejimAd(Rejim)), N.Qisa);
+	}
+	if (Rejim == AArtilleriya::ANI && Bi != int32(ETop::S1) && Bi != int32(ETop::S3)) Rejim = AArtilleriya::YAYLIM;
 	if (const int32 C = I(EKeys::MouseScrollUp) - I(EKeys::MouseScrollDown); C && !O->bXerite) Boyutme = FMath::Clamp(Boyutme * (C > 0 ? 1.35 : 1 / 1.35), 1.0, 12.0);
+	if (I(EKeys::T) && A->Tap.Num()) { // tapşırığın yerinə bax
+		const FVector2D P = A->Tap[0].P;
+		const FVector2D Q = P + Vek(Qs->Emr().Yon) * 190;
+		bMovqe = false;
+		Mp = FVector(Q.X, Q.Y, A->YerH(Q) + 210);
+		const FRotator Rx = (FVector(P.X, P.Y, A->YerH(P)) - Mp).Rotation();
+		BaxYaw = Rx.Yaw, BaxPit = Rx.Pitch;
+	}
 	const FRotator R(BaxPit, BaxYaw, 0);
-	if (bMovqe) { // silahların arxası: atəş görünür, nişan yerində qalır
-		const FVector2D Mv = Qs->BatYer[bR], Hd = (D2(NisanP / METR) - Mv).GetSafeNormal(), Yn(-Hd.Y, Hd.X);
+	const bool bArd = bMerKam && MermiKamerasi(Dt);
+	if (!bArd) MkT = 0;
+	if (bArd) {
+		// kamera mərmidədir: nişan yerində qalır
+	} else if (bMovqe) { // silahların arxası: atəş görünür, nişan yerində qalır
+		const FVector2D Mv = A->Merkez(Bt), Hd = (D2(NisanP / METR) - Mv).GetSafeNormal(), Yn(-Hd.Y, Hd.X);
 		const FRotator Rm(-7 + FMath::Clamp(BaxPit + 32, -14.0, 20.0) * .5, FMath::RadiansToDegrees(FMath::Atan2(Hd.Y, Hd.X)) - 24 + 5 * FMath::Sin(GetWorld()->GetTimeSeconds() * .15), 0);
-		const FVector2D Q = Mv - Hd * (bR ? 30 : 24) + Yn * (bR ? 20 : 17);
-		Kam->SetWorldLocationAndRotation(FVector(Q.X, Q.Y, (D ? D->Hund(Q.X, Q.Y) : 0) + 4.5) * METR, Rm);
+		const double Uz = Bi == int32(ETop::MINA) ? .55 : Bi == int32(ETop::SMERC) || Bi == int32(ETop::TOS) ? .75 : 1;
+		const FVector2D Q = Mv - Hd * (bR ? 30 : 24) * Uz + Yn * (bR ? 20 : 17) * Uz;
+		Kam->SetWorldLocationAndRotation(FVector(Q.X, Q.Y, (D ? FMath::Max(D->Hund(Q.X, Q.Y), D->Hund(Mv.X, Mv.Y)) : 0) + 4.5) * METR, Rm);
 		Kam->SetFieldOfView(70);
 	} else {
 		FVector2D Gt(B(EKeys::W) - B(EKeys::S), B(EKeys::D) - B(EKeys::A));
@@ -295,7 +406,7 @@ void ABolme::TopcuIsi(double Dt) {
 		const FVector2D Gd = Gt.GetClampedToMaxSize(1).GetRotated(BaxYaw) * Sr * Dt;
 		const FVector2D H = Qs->Yerli(Qs->Emr().H);
 		FVector2D Q = D2(Mp) + Gd;
-		if (FVector2D::Distance(Q, H) > 1800) Q = H + (Q - H).GetSafeNormal() * 1800;
+		if (FVector2D::Distance(Q, H) > 2200) Q = H + (Q - H).GetSafeNormal() * 2200;
 		const double Yz = D ? D->Hund(Q.X, Q.Y) : 0;
 		Mp = FVector(Q.X, Q.Y, FMath::Clamp(Mp.Z + (B(EKeys::SpaceBar) - B(EKeys::LeftControl)) * 40 * Dt, Yz + 60, Yz + 600));
 		const double T = GetWorld()->GetTimeSeconds();
@@ -305,68 +416,60 @@ void ABolme::TopcuIsi(double Dt) {
 	}
 	// lülələr nişanın ardınca dönür
 	const FVector2D Hd = D2(NisanP / METR);
-	for (ATexnika *M : Qs->Batareya(bR))
-		if (M && M->Sagdir() && DolT < DolM - 3) M->Tusla(Qs->AtisYonu(M, Hd));
+	if ((HelT -= Dt) <= 0) {
+		HelT = .25;
+		Hell = bNisanVar ? A->BatHelli(Bt, Hd) : FHell();
+		if (Hell.bVar && Bt.Hal == AArtilleriya::HAZIR && !A->Atir(Bi)) A->Tusla(Bt, Hd);
+		Yay = A->Yayilma(Bt, Hd);
+	}
+	const int32 EvSc = Sc;
+	Silahla();
+	Sc = FMath::Clamp(EvSc, 0, FMath::Max(Sursat.Num() - 1, 0));
 	static const FKey L[] = { EKeys::One, EKeys::Two, EKeys::Three };
 	for (int32 J = 0; J < Sursat.Num(); J++)
 		if (I(L[J]) && !bPanel && (Sursat[J].Say > 0 || bR)) Sc = J, Ses::Ui(this, TEXT("klik"), -10);
-	Paket = Sc == 0 ? 10 : Sc == 1 ? 20 : 40;
-	DolT = FMath::Max(DolT - Dt, 0.0);
+	DolT = Bt.Dol, DolM = FMath::Max(Bt.DolM, .1);
 	TestiqT = FMath::Max(TestiqT - Dt, 0.0);
+	QayT = FMath::Max(QayT - Dt, 0.0);
 	for (int32 J = Ucan.Num() - 1; J >= 0; J--)
 		if ((Ucan[J].T -= Dt) < -3) Ucan.RemoveAt(J);
-	// az qalanda arxadan sursat maşını gəlir
-	if (Sursat[0].Say < (bR ? 10 : 3)) {
-		if (SurT <= 0) SurT = bR ? 70 : 45;
-		else if ((SurT -= Dt) <= 0) {
-			SurT = 0;
-			if (bR) for (FMermi &M : Sursat) M.Say += 20;
-			else Sursat[0].Say += 12;
-			Ses::Ui(this, TEXT("klik"), -4, .8);
-			ATaktikiOyun::MesajY(this, bR ? TEXT("Sursat maşını gəldi: 20 raket") : TEXT("Sursat maşını gəldi: 12 mərmi"), BolmeAd(Rol));
-		}
-	} else {
-		SurT = 0;
-	}
-	// əvvəlki atışın yaxınlığına düzəliş: səpələnmə azalır
-	const double Uz = FVector2D::Distance(SonA, Hd);
-	Yay = bR ? (Uz < 120 ? 34 : 46) : Uz < 70 ? 9 : 20;
+	const bool bSinaqA = !O->Sn.bVar && I(EKeys::RightMouseButton) && !O->bXerite; // bir mərmi: düzəliş üçün
 	const bool bAt = O->Sn.bVar ? O->Sn.bAtes : I(EKeys::LeftMouseButton) && !O->bXerite;
-	if (!bAt || DolT > 0 || !bNisanVar || bPanel) return;
-	const int32 Ls = Sursat[Sc].Say;
-	if (Ls <= 0) {
-		ATaktikiOyun::MesajY(this, TEXT("Bu sursat qurtarıb"), BolmeAd(Rol));
-		DolT = .5;
+	if ((!bAt && !bSinaqA) || QayT > 0 || bPanel) return;
+	if (!A->Hazir(Bt)) {
+		if (!O->Sn.bVar) Ses::Ui(this, TEXT("bos"), -8);
+		return;
+	}
+	if (!bNisanVar) return;
+	const bool bFq = bR || Sc == 0;
+	if (!Hell.bVar) {
+		ATaktikiOyun::MesajY(this, TEXT("Bu mövqedən çatmır: dağ kəsir, ya da məsafə uyğun deyil. Başqa batareya seç [Q E]"), N.Qisa);
+		QayT = .6;
 		return;
 	}
 	if (!Tuslanib()) return;
-	const bool bFq = bR || Sc == 0;
 	if (bFq && DostM < Yaxin()) {
-		ATaktikiOyun::MesajY(this, FString::Printf(TEXT("Atəş olmaz: bizimkilər hədəfdən %.0f m-dədir"), DostM), BolmeAd(Rol));
-		DolT = .8;
+		ATaktikiOyun::MesajY(this, FString::Printf(TEXT("Atəş olmaz: bizimkilər hədəfdən %.0f m-dədir, ən azı %.0f m lazımdır"), DostM, N.Yax), N.Qisa);
+		QayT = .8;
 		return;
 	}
-	if (bFq && DostM < (bR ? 190 : 95) && TestiqT <= 0 && !O->Sn.bVar) { // təhlükəli yaxın: ikinci basış
+	if (bFq && DostM < N.Teh && TestiqT <= 0 && !O->Sn.bVar) { // təhlükəli yaxın: ikinci basış
 		TestiqT = 4;
-		DolT = .35;
+		QayT = .35;
 		Ses::Ui(this, TEXT("tx_siren"), -8);
 		return;
 	}
 	TestiqT = 0;
-	int32 N = 0;
-	for (const ATexnika *M : Qs->Batareya(bR)) N += M && M->Sagdir();
-	const int32 Say = FMath::Min(Ls, bR ? Paket : N);
-	const double Uc = Qs->Yaylim(bR, Hd, Say, Yay, bR || Sc == 0 ? AQosun::FUQAS : Sc == 1 ? AQosun::TUSTU : AQosun::ISIQ, bR ? 6.4 : 3.9, bR ? 13 : 15, O);
+	FString Ny;
+	const AArtilleriya::ERejim Rj = bSinaqA ? AArtilleriya::SINAQ : bR ? AArtilleriya::YAYLIM : bFq ? Rejim : AArtilleriya::YAYLIM;
+	const double Uc = A->Atis(Bi, Hd, bR ? N.Paket[Sc] : A->Canli(Bt), bR || Sc == 0 ? AArtilleriya::FUQAS : Sc == 1 ? AArtilleriya::TUSTU : AArtilleriya::ISIQ, Rj, O, &Ny);
 	if (Uc < 0) {
-		ATaktikiOyun::MesajY(this, TEXT("Atəş açan silah qalmayıb"), BolmeAd(Rol));
+		ATaktikiOyun::MesajY(this, FString::Printf(TEXT("Atəş olmadı: %s"), *Ny), N.Qisa);
+		QayT = .5;
 		return;
 	}
-	SonA = Hd;
 	Ucan.Add({ Hd, Uc, Uc });
-	if (bR)
-		for (FMermi &M : Sursat) M.Say = Ls - Say;
-	else Sursat[Sc].Say -= Say;
-	DolT = DolM = bR ? 8 + Say * .3 : 6;
+	MkT = 0;
 }
 
 // ---------- pilot ----------

@@ -45,7 +45,13 @@ struct FEmr {
 	TArray<FQuvve> Biz;
 	TArray<FDusmenQ> Dus;
 	bool bHazir = false;
+	TArray<FVector2D> Mov; ///< artilleriyanın mövqeləri: hər sistem üçün əsas və ehtiyat (döyüş başlayanda hesablanır)
 	ERol Rol = ERol::KOMANDIR; ///< döyüşə hansı bölmədə başlayır
+	// kəşfiyyat dəstəsinin sızması
+	bool bSizma = false;
+	FVector2D Mus = FVector2D::ZeroVector; ///< müşahidə nöqtəsi
+	FVector2D Cix = FVector2D::ZeroVector; ///< helikopterin götürəcəyi yer
+	FVector2D Qrg = FVector2D::ZeroVector; ///< düşmənin qərargah maşını: sənədlər buradadır
 	int32 Xal() const { return Guc > 1 ? 27 : 20; } ///< qüvvələr üçün büdcə: güclü düşmənə qarşı artıq verilir
 	int32 Xerc() const;
 	int32 Say(EQuvve Q) const;
@@ -57,8 +63,10 @@ namespace Emeliyyat {
 inline constexpr double SAHE = 560; ///< piyadanın döyüş sahəsinin yarım tərəfi (m)
 struct FYer { const TCHAR *Ad, *Yer; double Dx, Dz; const TCHAR *Tesvir; EGun Gun; int32 Guc; };
 TAKTIKI_API const TArray<FYer> &Kataloq();
-TAKTIKI_API FEmr Yeni(int32 No);                                        ///< kataloqdan, düşmən və hazır plan ilə
-TAKTIKI_API FEmr Yeni(const FVector2D &H, EGun Gun, int32 Guc);         ///< xəritədə seçilən nöqtə
+TAKTIKI_API FEmr Yeni(int32 No, bool bSizma = false);                   ///< kataloqdan, düşmən və hazır plan ilə
+TAKTIKI_API FEmr Yeni(const FVector2D &H, EGun Gun, int32 Guc, bool bSizma = false); ///< xəritədə seçilən nöqtə
+TAKTIKI_API void SizmaQur(FEmr &E);                                     ///< kəşfiyyat əməliyyatı: qarnizon, qurğular, müşahidə və çıxış nöqtələri
+TAKTIKI_API double SizmaRisk(const FEmr &E, double *Aciq = nullptr);    ///< plandakı yolla gedəndə aşkarlanma ehtimalı; Aciq: görünən yol (m)
 TAKTIKI_API void Kesfiyyat(FEmr &E);                                    ///< düşmənin yerləşməsi və hücum tərəfi
 TAKTIKI_API void HazirPlan(FEmr &E);                                    ///< qərargahın təklif etdiyi plan
 /// Yerdən yol: relyef, meşə, çay, bina; piyada düşmənin gördüyü yerdən qaçır. Alınmasa boşdur
@@ -68,6 +76,9 @@ TAKTIKI_API void YolYenile(const FEmr &E, FQuvve &Q);
 TAKTIKI_API bool EnisOlar(const FVector2D &P, FString *Niye = nullptr);
 TAKTIKI_API FVector2D EnisYeri(const FVector2D &P, double R);           ///< yaxındakı ən yaxşı meydança
 TAKTIKI_API FVector2D BatareyaYeri(const FEmr &E, bool bRszo);          ///< arxada, düşmənin görmədiyi düz yer: haubitsalar və ya reaktiv qurğular
+/// Mövqe axtarışı: Mk-dan R0..R1 m aralı, Yn istiqamətindən Yay dərəcə kənara qədər, Silah qurğuluq düz yer
+TAKTIKI_API FVector2D MovqeTap(const FEmr &E, const FVector2D &Mk, double R0, double R1, double Yn, int32 Silah, int32 Toxum, double Yay = 180, const TArray<FVector2D> &Tut = {});
+TAKTIKI_API void Movqeler(FEmr &E);
 TAKTIKI_API FString Yoxla(const FEmr &E, const FQuvve &Q);              ///< plandakı səhv (boş: düzgündür)
 TAKTIKI_API bool Gorunur(const FVector2D &A, double Ha, const FVector2D &B, double Hb); ///< relyef və meşə
 TAKTIKI_API const FSsenari *Ssenari(const FEmr &E);                     ///< oyunun ssenarisi (ümumi nömrə 50)

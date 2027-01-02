@@ -73,6 +73,7 @@ public:
 	UPROPERTY() TObjectPtr<AOyuncu> Oy;
 	UPROPERTY() TArray<TObjectPtr<AEsger>> Icinde;
 	void Mindir(AOyuncu *O, const TArray<AEsger *> &L);
+	bool bGozle = false;   ///< yerdə dəstəni gözləyir, özü getmir
 	double CatmaT() const; ///< enişə/atılmaya qalan təxmini vaxt (s)
 	bool bYasil = false;   ///< atılmaq olar
 	void Dondur(double X, double Y);

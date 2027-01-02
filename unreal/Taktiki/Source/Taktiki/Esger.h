@@ -17,6 +17,7 @@ struct FEsgerQur {
 	FVector Hucum = FVector::ZeroVector;
 	double Bacariq = 1;            ///< nişan səhvinin bölməsi
 	int32 Qumbara = -1;            ///< -1: özü seçir
+	bool bSus = false;             ///< səsboğucu
 };
 
 /// Süni intellektli əsgər: növbə, şübhə, örtükdən döyüş, yaralanma; bizim dəstə (əmrlərlə) və girov.
@@ -58,6 +59,9 @@ public:
 	EHal Hal() const { return Hl; }
 	EFaza Faza() const { return Fz; }
 	bool Gorur() const { return bGorur; }
+	double GormeK(const ACanli *K) const { const double *A = Gorme.Find(const_cast<ACanli *>(K)); return A ? *A : 0; } ///< bu adamı nə qədər seçib: 1 - gördü
+	static inline bool bGizli = false;   ///< kəşfiyyat: düşmən səssiz atəşi yalnız şübhə kimi qəbul edir, dəstə hədəfləri bölüşür
+	static inline bool bBirlikde = false; ///< kəşfiyyat: dəstə komandirin atəşi ilə eyni anda nişandakı hədəfə atır
 	void Xeber(const FVector &P, double XetaM);
 	/// Səs eşidildi (atəş, addım). GucM: eşidilmə məsafəsi
 	void SesEsitdi(const FVector &P, double GucM);

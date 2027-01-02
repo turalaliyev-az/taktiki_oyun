@@ -185,6 +185,8 @@ void ATaktikiHud::Hedefler(const ATaktikiOyun *G) {
 			if (G->TutQ > ATaktikiOyun::TUT_XEBER)
 				for (const ATexnika *T : ATexnika::Hami(GetWorld()))
 					if (T->Teref == 1 && T->Sagdir() && FVector::Dist2D(T->GetActorLocation(), G->HedefYeri(I)) < (Hd.R + 40) * METR) Dunyada(T->GetActorLocation() + FVector(0, 0, 320), Qirmizi, T->Ad);
+		} else if (Hd.Nov == EHedef::NISANLA || Hd.Nov == EHedef::TEXNIKA) {
+			Y = QurguSiyahisi(G, Y);
 		} else if (Hd.Nov == EHedef::KARVAN && !G->Masinlar.Num()) {
 			Yaz(FString::Printf(TEXT("karvan gələnə qədər: %.0f s"), FMath::Max(G->KarvanT, 0.0)), 72, Y, 15, Kehreba);
 			Y += 24;
@@ -495,8 +497,8 @@ void ATaktikiHud::DestekEkrani(const ATaktikiOyun *G, const AOyuncu *O) {
 	const AQosun *Q = AQosun::Al(this);
 	if (!Q || O->TopcuT <= 0) return;
 	constexpr int32 N = AQosun::D_SAY;
-	const double En = 930, X0 = W * .5 - En * .5, Y0 = H * .68, Xn = (En - 24) / N;
-	static const TCHAR *Iz[N] = { TEXT("6 mərmi, 23 s"), TEXT("2 bomba, 30 s"), TEXT("dəqiq bomba, 10 s"), TEXT("cütlük, raket"), TEXT("20 raket, sahə") };
+	const double En = 1240, X0 = W * .5 - En * .5, Y0 = H * .68, Xn = (En - 24) / N;
+	static const TCHAR *Iz[N] = { TEXT("sınaq, 6 mərmi"), TEXT("2 bomba, 30 s"), TEXT("dəqiq bomba"), TEXT("cütlük, raket"), TEXT("20 raket, sahə"), TEXT("sınaq, 9 mina"), TEXT("12 alov raketi") };
 	// zərbənin sahəsi yerdə, öz adamlarımıza qədər məsafə
 	const double R = AQosun::DestekR(Q->Secilen), Mn = AQosun::DestekMin(Q->Secilen);
 	double M = 1e9;
@@ -769,9 +771,11 @@ void ATaktikiHud::DrawHUD() {
 		const ATexnika *Tx = Cast<ATexnika>(O->Minik);
 		const AHava *Hv = Cast<AHava>(O->Minik);
 		const ABolme *Bl = Cast<ABolme>(O->Minik), *Bs = ABolme::Al(this);
-		if (O->Sagdir() && !bDr && !O->Minik) Merkez(G, O);
+		if (O->DurbinK > .3 && !bDr && !O->Minik) DurbinEkrani(O);
+		if (O->Sagdir() && !bDr && !O->Minik && O->DurbinK < .3) Merkez(G, O);
 		Kompas(G);
 		Hedefler(G);
+		if (G->Sizma && !Bl) SizmaEkrani(G, O);
 		if (!bDr && !O->Minik) Dostlar(G);
 		if (Bl) {
 			BolmeEkrani(O, Bl);
@@ -818,7 +822,7 @@ void ATaktikiHud::DrawHUD() {
 	if (G->bKomek && !Cast<ABolme>(O->Minik)) { // bölmələrdə düymələr aşağıda yazılır
 		static const TCHAR *Km[][2] = {
 			{ TEXT("W A S D"), TEXT("hərəkət") }, { TEXT("Shift"), TEXT("qaçış, nişanda nəfəs tutma") }, { TEXT("Alt   Ctrl"), TEXT("saxla: səssiz addım, çömbəlmə") }, { TEXT("C   Z"), TEXT("çömbəlmə, uzanma") }, { TEXT("qaçarkən C   Z"), TEXT("sürüşmə, yerə atılma") }, { TEXT("Boşluq"), TEXT("tullanma, aşma, dırmanma") }, { TEXT("Q   E"), TEXT("əyilmə") },
-			{ TEXT("Sol / sağ düymə"), TEXT("atəş, nişan") }, { TEXT("R   X"), TEXT("daraq, atəş rejimi") }, { TEXT("1   2"), TEXT("silahlar") }, { TEXT("G   3"), TEXT("qumbara, tüstü") }, { TEXT("4   B"), TEXT("yük qoy, partlat") }, { TEXT("L   təkər"), TEXT("məsafəölçən, nişanda sıfırlama") },
+			{ TEXT("Sol / sağ düymə"), TEXT("atəş, nişan") }, { TEXT("R   X"), TEXT("daraq, atəş rejimi") }, { TEXT("1   2"), TEXT("silahlar") }, { TEXT("G   3"), TEXT("qumbara, tüstü") }, { TEXT("4   B"), TEXT("yük qoy, partlat") }, { TEXT("5"), TEXT("durbin: məsafə, hədəfi nişanla") }, { TEXT("L   təkər"), TEXT("məsafəölçən, nişanda sıfırlama") },
 			{ TEXT("J   K"), TEXT("istilik kamerası, gecə görmə") }, { TEXT("U"), TEXT("lazer: görünən, infraqırmızı") }, { TEXT("V"), TEXT("dron: burax, bax, qayıt") }, { TEXT("M   N"), TEXT("taktiki xəritə, topçu və hava dəstəyi") }, { TEXT("O   I"), TEXT("xəritənin miqyası, silah seçimi") }, { TEXT("H   F"), TEXT("yara sarı, istifadə et") }, { TEXT("F5   F6"), TEXT("dəstə: arxamca, mövqe tut") }, { TEXT("F7   F8"), TEXT("dəstə: ora get, ora basdır") }, { TEXT("F9"), TEXT("dəstə: atəş icazəsi") }, { TEXT("F1   F3   Esc"), TEXT("kömək, FPS, fasilə") },
 			{ TEXT("T"), TEXT("onlayn: mikrofonla danış") }, { TEXT("Enter   Y"), TEXT("onlayn: hamıya, komandaya yaz") }, { TEXT("Tab"), TEXT("onlayn: oyunçular və hesab") }
 		};

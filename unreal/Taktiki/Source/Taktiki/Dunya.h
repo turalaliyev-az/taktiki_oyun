@@ -36,6 +36,10 @@ public:
 	static void Evler_(const FBox2D &B, TFunctionRef<void(const Qarabag::FBinaX &)> F);
 	TArray<FVector> Aciq; ///< bitkisiz yerlər: eniş meydançası, top mövqeyi. x, y, radius (sm). Qur-dan əvvəl verilir
 	bool AgacYix(class UPrimitiveComponent *C, int32 Sira, const FVector &V);
+	/// Partlayış binaya zərər vurur. P: yerli m. Qaytarır: 0 heç nə, 1 zədələndi, 2 uçdu
+	int32 BinaZerbe(const FVector &P, double Tnt, class ACanli *Sahib);
+	struct FBinaHal { float Zd = 0; uint8 Hal = 0, Ter = 0; }; ///< Hal: 0 bütöv, 1 zədəli, 2 uçub. Ter: dağılan tərəf
+	int32 BinaSay(int32 Hal) const;
 	virtual void Tick(float Dt) override;
 	virtual void EndPlay(const EEndPlayReason::Type R) override;
 
@@ -54,6 +58,11 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> BitkiM;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> OtM;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EvM;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> EvZ; ///< hər ev üçün: +x tərəfi dağılmış, -x tərəfi dağılmış, uçmuş
+	TMap<FIntPoint, FBinaHal> BinaYad;               ///< yeri (yarım metr) -> zərər: xana silinib yenidən qurulanda da qalır
+	struct FCoken { class UStaticMeshComponent *C; FTransform T0; FVector Ox; double T = 0, H = 3; };
+	TArray<FCoken> Coken; ///< hazırda uçan binalar
+	void Cokdur(UStaticMesh *M, const FTransform &T, class ACanli *Sahib);
 	UPROPERTY() TObjectPtr<UStaticMesh> Ortuk;
 	UPROPERTY() TObjectPtr<class UMaterialInterface> YerMt;
 	UPROPERTY() TObjectPtr<class UMaterialInterface> YolMt;

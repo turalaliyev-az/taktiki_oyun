@@ -67,3 +67,8 @@ def ton(L2,fs,bir): # bir: bir tonun müddəti
     return sz(y,300,4200)
 yaz('tx_siren1',ton(.56,(960,720,960,720),.13),.7)
 yaz('tx_kilid1',ton(.13,(2350,),.11),.6)
+# binanın uçması: çatlama, divarların tökülməsi, uzanan uğultu
+L2=5.2; t=np.arange(int(L2*F))/F; x=sz(k(L2),b=170)*np.minimum(t/.25,1)*np.exp(-t*.75)*7+sz(k(L2),180,1500)*np.minimum(t/.12,1)*np.exp(-t*1.0)*1.1
+for i in range(70):
+    a=int((.05+2.9*G.random()**1.4)*F); m=int((.05+.16*G.random())*F); u=np.arange(m)/F; b=sz(G.standard_normal(m),b=300+1900*G.random())*np.exp(-u*(18+30*G.random()))*(1.2+3.2*G.random()); x[a:a+m]+=b[:len(x)-a]
+x*=np.minimum(t/.004,1)*np.minimum((L2-t)/.6,1); yaz('tx_ucqun1',x,.95)

@@ -39,6 +39,7 @@
 #include "Widgets/SWindow.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Qosun.h"
+#include "Sizma.h"
 #include "Texnika.h"
 #include "TaktikiOyun.h"
 #include "UnrealClient.h"
@@ -79,6 +80,7 @@ void ASinaq::Tick(float Dt) {
 	if (Nov == TEXT("dunya")) return Dunya(Dt);
 	if (Nov == TEXT("meydan")) return Meydan(Dt);
 	if (Nov == TEXT("bolme")) return Bolmeler(Dt);
+	if (Nov == TEXT("sizma")) return SizmaYoxla(Dt);
 	if (Nov == TEXT("planla")) return PlanOtagi();
 	if (Nov == TEXT("hesab")) {
 		if (!bHesab) bHesab = true, Hesab();
@@ -311,7 +313,10 @@ void ASinaq::Axin(float Dt) {
 			if (K > .8) Klik(TEXT("Silah seç")), Ad = 340, Son = Sm;
 			break;
 		case 340:
-			if (K > 1) Bax(TEXT("planlamadan silahxana"), Gi->Sehife() == EMenyu::SILAHXANA), Klik(TEXT("AK-74")), Kecdi();
+			if (K > 1) Bax(TEXT("planlamadan silahxana"), Gi->Sehife() == EMenyu::SILAHXANA), Klik(TEXT("Avtomat")), Ad = 345, Son = Sm; // əldəki silah başqa bölmədə ola bilər
+			break;
+		case 345:
+			if (K > .5) Klik(TEXT("AK-74")), Ad = 341, Son = Sm;
 			break;
 		case 341:
 			if (K > .8) Bax(TEXT("silah seçildi"), Gi->Silah == TEXT("AK-74")), Sekil(TEXT("axin_plan_silah")), Kecdi();
@@ -362,7 +367,33 @@ void ASinaq::Axin(float Dt) {
 			if (K > 2 && Gi->Sehife() == EMenyu::PLAN && Planlama::Emr(TEXT("hal")) == TEXT("0")) Klik(TEXT("Əsas menyu")), Kecdi();
 			break;
 		case 40:
-			if (K > 1 && !G->S && Gi->Sehife() == EMenyu::ANA) Bax(TEXT("planlamadan menyuya qayıtdı"), true), Ad = 100, Son = Sm;
+			if (K > 1 && !G->S && Gi->Sehife() == EMenyu::ANA) Bax(TEXT("planlamadan menyuya qayıtdı"), true), Kecdi();
+			break;
+		case 41: // kəşfiyyat: menyudan birbaşa sızmanın planına
+			if (K > 2) Sekil(TEXT("axin_menyu")), Ad = 410, Son = Sm;
+			break;
+		case 410:
+			if (K > .4) Klik(TEXT("Kəşfiyyat: gizli sızma")), Ad = 42, Son = Sm;
+			break;
+		case 42:
+			if (K > 2 && Gi->Sehife() == EMenyu::PLAN && Planlama::Emr(TEXT("hal")) == TEXT("0")) {
+				FString X, Y;
+				Planlama::Emr(TEXT("nişan 3")).Split(TEXT(" "), &X, &Y);
+				KlikP(TEXT("xəritədə Zəngilan"), FVector2f(FCString::Atof(*X), FCString::Atof(*Y)));
+				Kecdi();
+			}
+			break;
+		case 43:
+			if (K > .6) Sekil(TEXT("axin_kesf")), Klik(TEXT("Planlamaya keç")), Kecdi();
+			break;
+		case 44:
+			if (Planlama::Emr(TEXT("hazır?")) == TEXT("1")) Bax(TEXT("kəşfiyyat planı"), Gi->Emr.No == 3 && Gi->Emr.bSizma), Sekil(TEXT("axin_kesf_plan")), Kecdi();
+			break;
+		case 45:
+			if (K > .8) Klik(TEXT("Döyüşə başla")), Kecdi();
+			break;
+		case 46:
+			if (K > 14 && G->Hal == ATaktikiOyun::GEDIR && O) Bax(TEXT("kəşfiyyat başladı"), G->Sizma && G->Deste.Num() == 3), Sekil(TEXT("axin_kesf_doyus")), Ad = 100, Son = Sm;
 			break;
 		default:
 			if (Ad > 0 && K > 1) {
@@ -1234,12 +1265,19 @@ void ASinaq::Doyus(float Dt) {
 	}
 	AtesT -= Dt;
 	auto &S = O->Sn;
+	O->DurbinQoy(false);
 	if (YukT < 0 && O->Qoyulan() > 0) YukT = 0; // qoyulmuş yük unudulmasın
 	S.bAtes = S.bEl = S.bQac = false;
 	const int32 Hi = G->S ? G->CariHedef() : -1;
 	const FHedefT *Vz = Hi >= 0 ? &G->S->Hedefler[Hi] : nullptr;
-	const FVector Yer = Vz ? G->HedefYeri(Hi) : FVector::ZeroVector;
-	const double Uzaq = FVector::Dist2D(Yer, O->GetActorLocation()) / METR;
+	FVector Yer = Vz ? G->HedefYeri(Hi) : FVector::ZeroVector;
+	if (Vz && Vz->Nov == EHedef::NISANLA && G->Sizma) { // bot axtarmağı bacarmır: qurğunun öz yerinə gedir
+		double M = 1e18;
+		for (const ASizma::FNis &X : G->Sizma->Nis)
+			if (!X.bNis && !X.bVur && X.T.IsValid())
+				if (const double D2 = FVector::DistSquared2D(X.T->GetActorLocation(), O->GetActorLocation()); D2 < M) M = D2, Yer = X.T->GetActorLocation();
+	}
+	double Uzaq = FVector::Dist2D(Yer, O->GetActorLocation()) / METR;
 	// atəş hədəfi: düşmən, sonra maşın
 	FVector Nis = FVector::ZeroVector;
 	const AEsger *Nisanli = nullptr; // dəstənin nişanladığı ən yaxın düşmən
@@ -1279,6 +1317,14 @@ void ASinaq::Doyus(float Dt) {
 	SonD = Dy;
 	if ((KecT -= Dt) > 0) Nis = FVector::ZeroVector;
 	if (G->TutQ > ATaktikiOyun::TUT_XEBER + 1 && !bTutS) bTutS = true, Sekil(FString::Printf(TEXT("doyus_%s_qalan"), G->S->Kod)); // ekranda "ətrafda qalan düşmən"
+	if (static double QalT = 0; Vz && Vz->Nov == EHedef::MUDAFIE) { // yaxında gizlənən qalıbsa, oyunçu kimi özü axtarır
+		QalT = Nis.IsZero() ? QalT + Dt : FMath::Min(QalT, 20.0);
+		double Ym = 90 * METR;
+		if (QalT > 25)
+			for (const ACanli *C : ACanli::Hami(GetWorld()))
+				if (const AEsger *E = Cast<AEsger>(C); E && E->Teref != O->Teref && E->Doyuscu() && !E->bIcerde)
+					if (const double X = FVector::Dist2D(E->GetActorLocation(), O->GetActorLocation()); X < Ym) Ym = X, Yer = E->GetActorLocation(), Uzaq = FMath::Max(X / METR, 9.5);
+	}
 	if (bOlmez && !O->Patronda() && !O->Ehtiyat() && !O->Doldurur()) {
 		UE_LOG(LogTaktiki, Display, TEXT("BOT patronu bitdi: T %.0f, mərhələ %d"), T, G->Merhele);
 		O->KlientSursat();
@@ -1317,7 +1363,15 @@ void ASinaq::Doyus(float Dt) {
 				O->YukPartlat();
 				YukT = -1;
 			}
-		} else if (Vz && Vz->Nov == EHedef::DAGIT && Uzaq < 3.3 && O->YukSay > 0) {
+		} else if (Vz && Vz->Nov == EHedef::NISANLA && G->Sizma && G->Sizma->Nis.ContainsByPredicate([&](const ASizma::FNis &X) { // görünən qurğuya durbinlə bax
+			if (X.bNis || X.bVur || !X.T.IsValid() || FVector::Dist(X.T->Merkez(), O->Goz()) > 1100 * METR || !ATexnika::Gorunur(GetWorld(), O->Goz(), X.T->Merkez(), O, X.T.Get())) return false;
+			const FRotator R = (X.T->Merkez() - O->Goz()).Rotation();
+			O->DurbinQoy(true);
+			O->Bax(R.Yaw, FMath::DegreesToRadians(R.Pitch));
+			return true;
+		})) {
+			S.Get = FVector2D::ZeroVector;
+		} else if (Vz && ((Vz->Nov == EHedef::DAGIT && Uzaq < 3.3) || (Vz->Nov == EHedef::TEXNIKA && Uzaq < 4.4)) && O->YukSay > 0) {
 			const FRotator R = (Yer - O->Goz()).Rotation();
 			O->Bax(R.Yaw, FMath::DegreesToRadians(FMath::Min(R.Pitch, -12.0)));
 			O->YukQoy();

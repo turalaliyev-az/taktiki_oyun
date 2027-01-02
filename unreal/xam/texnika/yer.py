@@ -202,8 +202,8 @@ def top():
     for k in range(4): l.torna([(0,.151),(.02,.156),(.04,.151)],'tx_metal',(0,3.72+k*.07,1.18),'y',22)
     P.append(l); return P,{'n_agiz':(0,4.1,1.18)}
 
-def rszo():
-    """122 mm-lik reaktiv yaylım sistemi: üç oxlu yük maşını, 40 lülə"""
+def ural():
+    """üç oxlu yük maşınının şassisi və kabinası"""
     g=H('govde'); Z='zireh'; T='tx_metal'
     for s in (-1,1): g.kub((s*.42,-.25,.92),(.10,6.9,.22),T,.01)                      # çərçivə
     for y in (2.35,-1.55,-2.95): g.tir((-.80,y,.61),(.80,y,.61),.07,T); g.torna([(-.20,.05),(-.12,.17),(.12,.17),(.20,.05)],T,(0,y,.61),'x',18)
@@ -237,6 +237,10 @@ def rszo():
         t=H(ad)
         for y in (2.35,-1.55,-2.95): carx(t,s*.96,y,.61,.61,.40,'sin',s)
         P.append(t)
+    return P,g
+def rszo():
+    """122 mm-lik reaktiv yaylım sistemi: üç oxlu yük maşını, 40 lülə"""
+    P,g=ural(); Z='zireh'; T='tx_metal'
     # fırlanan dayaq
     q=H('qulle',(0,-2.05,1.18)); q.torna([(0,.78),(.10,.78),(.13,.70),(.20,.70)],Z,(0,-2.05,1.17),'z',40)
     for s in (-1,1): q.prof([(-2.72,1.34),(-1.40,1.34),(-1.62,1.62),(-2.30,1.86),(-2.66,1.84)],.09,Z,.015,s*.60); q.torna([(-.05,.13),(.05,.13)],T,(s*.66,-2.42,1.74),'x',20)

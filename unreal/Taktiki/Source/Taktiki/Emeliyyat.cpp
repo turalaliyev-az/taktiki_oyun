@@ -1,4 +1,5 @@
 #include "Emeliyyat.h"
+#include "Artilleriya.h"
 
 #include "Async/ParallelFor.h"
 #include "Dunya.h"
@@ -15,7 +16,7 @@ const FQuvveT &QuvveT(EQuvve Q) {
 		{ TEXT("Mi-24 cütü"), TEXT("Mi-24"), TEXT("Raket və topla üç gediş. Zenitdən qorxur"), 4, 2, true, 62 },
 		{ TEXT("Su-25"), TEXT("Su-25"), TEXT("İki 250 kq-lıq bomba və raketlər"), 4, 2, true, 180 },
 		{ TEXT("Zərbə PUA-sı"), TEXT("PUA"), TEXT("Yuxarıdan kəşfiyyat və dörd dəqiq bomba"), 4, 1, true, 42 },
-		{ TEXT("Topçu zərbəsi"), TEXT("TOPÇU"), TEXT("155 mm, altı mərmi, göstərilən yerə və vaxtda"), 1, 4, true, 300 },
+		{ TEXT("Topçu zərbəsi"), TEXT("TOPÇU"), TEXT("152 mm, altı mərmi, göstərilən yerə və vaxtda"), 1, 4, true, 300 },
 		{ TEXT("Reaktiv artilleriya"), TEXT("RSZO"), TEXT("122 mm-lik iyirmi raket geniş sahəni vurur. Öz adamların 200 m aralı olsun"), 3, 2, true, 300 },
 	};
 	return L[int32(Q)];
@@ -23,8 +24,8 @@ const FQuvveT &QuvveT(EQuvve Q) {
 const FRolT &RolT(ERol R) {
 	static const FRolT L[] = {
 		{ TEXT("Komandir"), TEXT("dəstənlə yerdə döyüşürsən") },
-		{ TEXT("Artilleriya"), TEXT("üç haubitsa: mərmini müşahidə dronu ilə tuşla") },
-		{ TEXT("Reaktiv"), TEXT("iki qurğu, geniş sahəyə raket yaylımı") },
+		{ TEXT("Artilleriya"), TEXT("minaatan, D-30, 2S1, 2S3: nişan al, düzəliş ver, mövqeni dəyiş") },
+		{ TEXT("Reaktiv"), TEXT("Qrad, TOS-1A, Smerç: geniş sahəyə raket yaylımı") },
 		{ TEXT("Mi-24"), TEXT("döyüş helikopteri: top, raket, idarə olunan raket") },
 		{ TEXT("Su-25"), TEXT("hücum təyyarəsi: bomba, raket, top") },
 		{ TEXT("PUA"), TEXT("yuxarıdan kəşfiyyat və dəqiq bomba") },
@@ -396,15 +397,16 @@ FVector2D EnisYeri(const FVector2D &P, double R) {
 		}
 	return En;
 }
-FVector2D BatareyaYeri(const FEmr &E, bool bR) {
-	FRandomStream Rs(int32(E.H.X * 7 + E.H.Y * 13) + (bR ? 977 : 0));
-	FVector2D En = E.H + Vek(E.Yon + (bR ? 12 : -8)) * (bR ? 2300 : 1900);
+FVector2D MovqeTap(const FEmr &E, const FVector2D &Mk, double R0, double R1, double Yn, int32 Silah, int32 Toxum, double Yay, const TArray<FVector2D> &Tut) {
+	FRandomStream Rs(int32(Mk.X * 7 + Mk.Y * 13) + Toxum * 977);
+	FVector2D En = Mk + Vek(Yn) * (R0 + R1) * .5;
 	double Ex = -1e9;
 	for (int32 I = 0; I < 420; I++) {
-		const FVector2D Q = E.H + Vek(E.Yon + (bR ? 16 : -10) + Rs.FRandRange(-26, 26)) * Rs.FRandRange(bR ? 1900 : 1500, bR ? 3000 : 2600);
+		const FVector2D Q = Mk + Vek(Yn + Rs.FRandRange(-Yay, Yay)) * Rs.FRandRange(R0, R1);
 		double S = Rs.FRand() * .5;
-		for (int32 K = 0; K < 5; K++) { // mövqenin eni boyunca düz olsun
-			const FVector2D P = Q + Vek(E.Yon + 90) * ((K - 2) * 14);
+		for (const FVector2D &O : Tut) S -= FVector2D::Distance(O, Q) < 110 ? 12 : 0; // başqa batareyanın yeridir
+		for (int32 L = 0; L < 5; L++) { // mövqenin eni boyunca düz olsun
+			const FVector2D P = Q + Vek(E.Yon + 90) * ((L - 2) * (Silah > 1 ? 14 : 6));
 			FNoqte N;
 			T().Yer(P.X, P.Y, 2, &N);
 			S -= FMath::Max(MeylDr(P) - 2, 0.0) * .35 + T().Mese(P.X, P.Y) * 1.5 + (N.Su < 10 || N.bEnli ? 20 : 0) + (N.Yol < 3 ? 1 : 0);
@@ -415,6 +417,18 @@ FVector2D BatareyaYeri(const FEmr &E, bool bR) {
 		if (S > Ex) Ex = S, En = Q;
 	}
 	return En;
+}
+FVector2D BatareyaYeri(const FEmr &E, bool bR) { return MovqeTap(E, E.H, bR ? 1900 : 1500, bR ? 3000 : 2600, E.Yon + (bR ? 16 : -10), 3, bR ? 2 : 1, 26); }
+void Movqeler(FEmr &E) {
+	constexpr int32 N = int32(ETop::SAY);
+	E.Mov.SetNumZeroed(N * 2);
+	// əsas mövqelər bir-birindən aralı olsun deyə ardıcıl, ehtiyatlar paralel axtarılır
+	TArray<FVector2D> Tut;
+	for (int32 I = 0; I < N; I++) {
+		const FTopNov &T = TopNov(ETop(I));
+		Tut.Add(E.Mov[I * 2] = MovqeTap(E, E.H, T.Uz0, T.Uz1, E.Yon + T.Sap, T.Silah, 3 + I, 13, Tut));
+	}
+	ParallelFor(N, [&](int32 I) { E.Mov[I * 2 + 1] = MovqeTap(E, E.Mov[I * 2], 190, 400, E.Yon, TopNov(ETop(I)).Silah, 30 + I, 110, Tut); });
 }
 FString Yoxla(const FEmr &E, const FQuvve &Q) {
 	const FString Ad = QuvveT(Q.Nov).Ad;
@@ -530,7 +544,217 @@ static void Plan(FEmr &E, const FVariant &Vr) {
 	if (bTex && Xl >= 6 && Cat(EQuvve::MI24)) Elave(EQuvve::MI24, { Tk.Num() > 1 ? Tk[1]->P : Pl.Num() ? Pl.Last()->P : E.H }, 95);
 	if (Xl >= 2 && Cat(EQuvve::MANQA)) Elave(EQuvve::MANQA, { BasYeri(E.Yon - Vr.Manqa, 25, 340, 640), E.H }, 10);
 }
+// ---------- sızma ----------
+/// Qarnizon hücum gözləmir: növbətçilər və gəzən qarovul var, qurğular kəndin kənarına səpələnib. Yerləri əvvəldən bilinmir
+void SizmaQur(FEmr &E) {
+	E.bSizma = true;
+	FRandomStream Rs(int32(E.H.X * 5 + E.H.Y * 11) ^ (E.Guc * 7919));
+	E.Dus.RemoveAll([](const FDusmenQ &D) { return DusmenT2(D.Nov).bArxa || D.Nov == EDusmen::RPG || D.Nov == EDusmen::TANK; });
+	const TArray<FBinaX> Bn = Evler(E.H, 620);
+	auto Bina = [&](const FVector2D &P) { double M = 1e9; for (const FBinaX &B : Bn) M = FMath::Min(M, BinaMes(B, P)); return M; };
+	auto Icinde = [&](const FVector2D &P, double Kn) { return FMath::Max(FMath::Abs(P.X - E.Mk.X), FMath::Abs(P.Y - E.Mk.Y)) < SAHE - Kn; };
+	// baxış xəttini evlər də kəsir
+	auto Acig = [&](const FVector2D &A, double Ha, const FVector2D &B, double Hb) {
+		if (!Gorunur(A, Ha, B, Hb)) return false;
+		const double Za = T().Xam(A.X, A.Y) + Ha, Zb = T().Xam(B.X, B.Y) + Hb, M = FVector2D::Distance(A, B);
+		const FVector2D Yn = (B - A) / FMath::Max(M, 1.0);
+		for (const FBinaX &X : Bn) {
+			const FVector2D Mr(X.P);
+			const double S = FMath::Clamp(FVector2D::DotProduct(Mr - A, Yn), 0.0, M), R = FMath::Max(X.Uz, X.En) * .75;
+			if (FVector2D::Distance(Mr, A + Yn * S) > R) continue;
+			const double Hn = T().Xam(Mr.X, Mr.Y) + (X.Nov == 3 ? X.Kat * 3 + 1 : X.Nov == 2 ? 6 : X.Nov == 4 ? 12 : X.Nov == 1 ? 3 : X.Kat * 2.8 + 1.8);
+			for (double K = FMath::Max(S - R, 0.0); K <= FMath::Min(S + R, M); K += 1.5)
+				if (BinaMes(X, A + Yn * K) < .4 && FMath::Lerp(Za, Zb, K / M) < Hn) return false;
+		}
+		return true;
+	};
+	auto Yaxin = [&](const FVector2D &P) { double M = 1e9; for (const FDusmenQ &D : E.Dus) M = FMath::Min(M, FVector2D::Distance(D.P, P)); return M; };
+	auto Qoy = [&](EDusmen N, const FVector2D &P, int32 Say, bool b) -> FDusmenQ & {
+		FDusmenQ &D = E.Dus.AddDefaulted_GetRef();
+		D.Nov = N, D.P = P, D.Say = Say, D.Yaw = Rs.FRand() * 360, D.bBelli = b;
+		return D;
+	};
+	// üç qurğu: düz, yola yaxın yer, bir-birindən aralı
+	TArray<FVector2D> Hd;
+	TArray<int32> Hi; // qurğuların siyahıdakı yeri (qarovulu ondan sonra gəlir)
+	auto QurguYeri = [&](const FVector2D &P) {
+		if (!Icinde(P, 60)) return false;
+		FNoqte N;
+		T().Yer(P.X, P.Y, 2, &N);
+		return N.Su >= 8 && !N.bEnli && MeylDr(P) <= 14 && T().Mese(P.X, P.Y) <= .4 && Bina(P) >= 7;
+	};
+	for (const EDusmen Nv : { EDusmen::OSA, EDusmen::TOP, EDusmen::RSZO }) {
+		FVector2D En = E.H + Vek(E.Yon + 120 * Hd.Num()) * 150;
+		double Ex = -1e9;
+		for (int32 I = 0; I < 420; I++) {
+			const FVector2D P = E.H + Vek(Rs.FRand() * 360) * Rs.FRandRange(80, 290);
+			if (!QurguYeri(P)) continue;
+			FNoqte N;
+			T().Yer(P.X, P.Y, 2, &N);
+			double S = -MeylDr(P) * .08 - FMath::Min(N.Yol, 200.0) * .004 + Rs.FRand();
+			for (const FVector2D &O : Hd) S -= FMath::Max(130 - FVector2D::Distance(O, P), 0.0) * .05;
+			S -= FMath::Max(25 - Yaxin(P), 0.0) * .1;
+			if (Bina(P) < 30) S += .5; // evin arxası: gizli yaxınlaşmaq olur
+			if (S > Ex) Ex = S, En = P;
+		}
+		Hd.Add(En);
+		Hi.Add(E.Dus.Num());
+		Qoy(Nv, En, 1, false);
+		// qurğunun qarovulu
+		FDusmenQ &K = Qoy(EDusmen::PIYADA, En + Vek(Rs.FRand() * 360) * 9, 2, false);
+		for (int32 J = 0; J < 3; J++) {
+			const FVector2D Q = En + Vek(J * 120 + Rs.FRand() * 60) * Rs.FRandRange(9, 17);
+			if (!Suda(Q, 4) && Bina(Q) > 1.5) K.Marsrut.Add(Q);
+		}
+	}
+	// kəndin ətrafını dolanan qarovul cütləri
+	for (int32 I = 0; I < 1 + (E.Guc + 1) / 2; I++) {
+		const double R = 130 + I * 75, B0 = Rs.FRand() * 360;
+		TArray<FVector2D> L;
+		for (int32 J = 0; J < 5; J++) {
+			const FVector2D Q = E.H + Vek(B0 + J * 38) * (R + Rs.FRandRange(-20, 20));
+			if (!Suda(Q, 5) && Bina(Q) > 2 && MeylDr(Q) < 26) L.Add(Q);
+		}
+		if (L.Num() < 2) continue;
+		for (int32 J = L.Num() - 2; J > 0; J--) L.Add(FVector2D(L[J])); // geri də həmin yolla
+		FDusmenQ &K = Qoy(EDusmen::PIYADA, L[0], 2, I == 0);
+		K.Marsrut = L;
+	}
+	// qərargah maşını: evin yanında
+	{
+		double Ex = -1e9;
+		E.Qrg = E.H;
+		for (int32 I = 0; I < 200; I++) {
+			const FVector2D P = E.H + Vek(Rs.FRand() * 360) * Rs.FRandRange(4, 75);
+			const double B = Bina(P);
+			if (B < 5 || Suda(P, 5) || MeylDr(P) > 15) continue;
+			double S = -B * .05 - MeylDr(P) * .1 + Rs.FRand() * .5;
+			for (const FVector2D &O : Hd) S -= FMath::Max(40 - FVector2D::Distance(O, P), 0.0) * .2;
+			if (S > Ex) Ex = S, E.Qrg = P;
+		}
+	}
+	// müşahidə nöqtəsi: qurğuları və kəndi görən, özü gizli yer
+	{
+		struct FS { FVector2D P; double S = -1e9; int32 Gr = 0; };
+		TArray<FVector2D> My; // qurğu qoyula bilən yerlər: nöqtə onların çoxunu görməlidir
+		for (int32 I = 0; I < 1500 && My.Num() < 60; I++)
+			if (const FVector2D P = E.H + Vek(Rs.FRand() * 360) * Rs.FRandRange(50, 320); QurguYeri(P)) My.Add(P);
+		TArray<FS> L;
+		L.SetNum(520);
+		for (FS &X : L) X.P = E.H + Vek(E.Yon + Rs.FRandRange(-130, 130)) * Rs.FRandRange(170, 500);
+		ParallelFor(L.Num(), [&](int32 I) {
+			FS &X = L[I];
+			if (!Icinde(X.P, 45) || Suda(X.P, 5) || MeylDr(X.P) > 32 || Bina(X.P) < 3) return;
+			double S = 0;
+			for (const FVector2D &O : Hd) S += Acig(X.P, 1.1, O, 1.9) ? 3 : 0;
+			S += Acig(X.P, 1.1, E.H, 3);
+			for (const FVector2D &O : My) X.Gr += FVector2D::Distance(O, X.P) > 130 && Acig(X.P, 1.1, O, 1.6);
+			S += FMath::Min(X.Gr, 14) * .45;
+			for (const FDusmenQ &D : E.Dus) {
+				const double M = FVector2D::Distance(D.P, X.P);
+				S -= FMath::Max(130 - M, 0.0) * .05;
+				for (const FVector2D &Q : D.Marsrut) S -= FMath::Max(80 - FVector2D::Distance(Q, X.P), 0.0) * .03;
+			}
+			S += FMath::Clamp((T().Xam(X.P.X, X.P.Y) - T().Xam(E.H.X, E.H.Y)) / 25, -1.0, 1.5) + T().Mese(X.P.X, X.P.Y) * .8 - MeylDr(X.P) * .02;
+			X.S = S;
+		});
+		const FS *En = &L[0];
+		for (const FS &X : L)
+			if (X.S > En->S) En = &X;
+		E.Mus = En->P;
+		UE_LOG(LogTaktiki, Display, TEXT("SIZMA: qurğu yeri %d, müşahidə nöqtəsindən görünən %d"), My.Num(), En->Gr);
+		// oradan görünməyən qurğu qarovulu ilə birlikdə görünən yerə keçir: müşahidə boşa getməsin
+		for (int32 J = 0; J < 3; J++) {
+			if (Acig(E.Mus, 1.1, Hd[J], 1.9)) continue;
+			FVector2D Ye = Hd[J];
+			double Ey = -1e9;
+			for (int32 I = 0; I < 900; I++) {
+				const FVector2D P = E.H + Vek(Rs.FRand() * 360) * Rs.FRandRange(50, 320);
+				const double Mm = FVector2D::Distance(P, E.Mus);
+				if (Mm < 130 || Mm > 620 || FVector2D::Distance(P, E.Qrg) < 22) continue;
+				double S = Rs.FRand() * .6 - FMath::Abs(Mm - 320) * .002;
+				for (int32 K = 0; K < 3; K++) S -= K == J ? 0 : FMath::Max(75 - FVector2D::Distance(Hd[K], P), 0.0) * .06;
+				if (S <= Ey || !QurguYeri(P) || !Acig(E.Mus, 1.1, P, 1.6)) continue;
+				Ey = S, Ye = P;
+			}
+			if (Ey < -1e8) continue;
+			const FVector2D F = Ye - Hd[J];
+			Hd[J] = Ye;
+			E.Dus[Hi[J]].P = Ye;
+			FDusmenQ &K = E.Dus[Hi[J] + 1];
+			K.P += F;
+			for (FVector2D &X : K.Marsrut) X += F;
+			K.Marsrut.RemoveAll([&](const FVector2D &X) { return Suda(X, 4) || Bina(X) <= 1.5; });
+		}
+	}
+	const double Bm = Bucaq(E.Mus - E.H);
+	// başlanğıc: müşahidə nöqtəsinin arxasında, kənddən görünməyən yer
+	FVector2D Bs = E.H + Vek(Bm) * 560;
+	double Ex = -1e9;
+	for (int32 I = 0; I < 400; I++) {
+		const FVector2D P = E.H + Vek(Bm + Rs.FRandRange(-45, 45)) * Rs.FRandRange(360, 720);
+		const double Mm = FVector2D::Distance(P, E.Mus);
+		if (!Icinde(P, 25) || Suda(P, 6) || MeylDr(P) > 24 || Bina(P) < 3 || Mm < 110 || Yaxin(P) < 190) continue;
+		double S = -FMath::Abs(Mm - 230) * .006 - MeylDr(P) * .02 + T().Mese(P.X, P.Y) * .5;
+		int32 G = 0;
+		for (const FDusmenQ &D : E.Dus) G += Gorunur(D.P, 1.6, P, 1.5);
+		S -= G * .5;
+		if (S > Ex) Ex = S, Bs = P;
+	}
+	// çıxış: başqa istiqamətdə, helikopter enə bilən yer
+	E.Cix = FVector2D::ZeroVector;
+	Ex = -1e9;
+	for (int32 I = 0; I < 700; I++) {
+		const FVector2D P = E.H + Vek(E.Yon + Rs.FRandRange(-120, 120)) * Rs.FRandRange(300, 720);
+		if (!Icinde(P, 35) || FVector2D::Distance(P, Bs) < 160 || Yaxin(P) < 170) continue;
+		double S = -FMath::Abs(FVector2D::Distance(P, E.H) - 420) * .004 + Rs.FRand() * .4;
+		if (S <= Ex - 2 || !EnisOlar(P)) continue;
+		int32 G = 0;
+		for (const FDusmenQ &D : E.Dus) G += Gorunur(D.P, 1.6, P, 2);
+		S -= G * .25;
+		if (S > Ex) Ex = S, E.Cix = P;
+	}
+	if (Ex < -1e8) E.Cix = EnisYeri(Bs, 220);
+	E.Biz.Reset();
+	FQuvve &Q = E.Biz.AddDefaulted_GetRef();
+	Q.Nov = EQuvve::DESTE, Q.Noqte = { Bs, E.Mus, E.Cix }, Q.Daxil = EDaxil::PIYADA;
+	YolYenile(E, Q);
+	UE_LOG(LogTaktiki, Display, TEXT("SIZMA: başlanğıc %.0f m, müşahidə %.0f m, çıxış %.0f m, düşmən mövqeyi %d, görünən qurğu %d%d%d, risk %.2f"), FVector2D::Distance(Bs, E.H), FVector2D::Distance(E.Mus, E.H), FVector2D::Distance(E.Cix, E.H), E.Dus.Num(), Acig(E.Mus, 1.1, Hd[0], 1.9), Acig(E.Mus, 1.1, Hd[1], 1.9), Acig(E.Mus, 1.1, Hd[2], 1.9), SizmaRisk(E));
+}
+double SizmaRisk(const FEmr &E, double *Aciq) {
+	const FQuvve *Q = E.Deste();
+	double Cm = 0, Ac = 0;
+	if (Q && Q->Yol.Num() > 1) {
+		const double Gr = E.Gun == EGun::Gece ? 75 : E.Gun == EGun::Yagis ? 170 : 260; // əyilib gedən adamın seçildiyi məsafə
+		for (int32 I = 1; I < Q->Yol.Num(); I++) {
+			const FVector2D A = Q->Yol[I - 1], B = Q->Yol[I];
+			const double M = FVector2D::Distance(A, B);
+			const int32 N = FMath::Max(int32(M / 12), 1);
+			for (int32 K = 0; K < N; K++) {
+				const FVector2D P = FMath::Lerp(A, B, (K + .5) / N);
+				double S = 0;
+				for (const FDusmenQ &D : E.Dus) {
+					const double R = FVector2D::Distance(D.P, P);
+					if (!D.bBelli || R > Gr || !Gorunur(D.P, 1.6, P, 1.1)) continue;
+					S += FMath::Square(1 - R / Gr) * (D.Nov == EDusmen::SNAYPER ? 1.8 : 1);
+				}
+				Cm += S * M / N, Ac += S > .02 ? M / N : 0;
+			}
+		}
+	}
+	if (Aciq) *Aciq = Ac;
+	return 1 - FMath::Exp(-Cm / 55);
+}
 void HazirPlan(FEmr &E) {
+	if (E.bSizma) { // sızmanın planı düşmənin yerləşməsi ilə birlikdə qurulur
+		const TArray<FQuvve> Kn = E.Biz;
+		if (FQuvve *Q = E.Deste(); Q && Q->Noqte.Num()) {
+			const FVector2D Bs = Q->Noqte[0];
+			Q->Noqte = { Bs, E.Mus, E.Cix };
+			YolYenile(E, *Q);
+		}
+		return;
+	}
 	FVariant En;
 	double Ex = -1;
 	FEmr Yx = E;
@@ -557,7 +781,7 @@ void HazirPlan(FEmr &E) {
 	}
 	E = MoveTemp(Yx);
 }
-FEmr Yeni(const FVector2D &H, EGun Gn, int32 Gc) {
+FEmr Yeni(const FVector2D &H, EGun Gn, int32 Gc, bool bSz) {
 	FEmr E;
 	E.H = H;
 	E.Gun = Gn;
@@ -569,15 +793,16 @@ FEmr Yeni(const FVector2D &H, EGun Gn, int32 Gc) {
 	E.Ad = A ? A->Ad + TEXT(" istiqaməti") : FString(TEXT("Sərbəst əməliyyat"));
 	E.Tesvir = TEXT("Xəritədə seçdiyin yer. Düşmən ərazini müdafiə edir: kəşfiyyat gördüklərini işarələyib, hamısı deyil.");
 	Kesfiyyat(E);
-	HazirPlan(E);
+	if (bSz) SizmaQur(E);
+	else HazirPlan(E);
 	E.bHazir = true;
 	return E;
 }
-FEmr Yeni(int32 No) {
+FEmr Yeni(int32 No, bool bSz) {
 	const FYer &Y = Kataloq()[FMath::Clamp(No, 0, Kataloq().Num() - 1)];
 	const FYerAdi *A = T().Tap(Y.Yer);
 	if (!A) UE_LOG(LogTaktiki, Error, TEXT("Əməliyyat: %s adlı yer yoxdur"), Y.Yer);
-	FEmr E = Yeni((A ? A->P : FVector2D::ZeroVector) + FVector2D(Y.Dx, Y.Dz), Y.Gun, Y.Guc);
+	FEmr E = Yeni((A ? A->P : FVector2D::ZeroVector) + FVector2D(Y.Dx, Y.Dz), bSz ? EGun::Gece : Y.Gun, Y.Guc, bSz);
 	E.No = No;
 	E.Ad = Y.Ad;
 	E.Yer = Y.Yer;
@@ -592,7 +817,7 @@ const FSsenari *Ssenari(const FEmr &E) {
 	Yz.Reset();
 	auto M = [&](const FString &X) { return **Yz.Add_GetRef(MakeUnique<FString>(X)); };
 	S = FSsenari();
-	S.Kod = M(E.No >= 0 ? FString::Printf(TEXT("qarabag_%d"), E.No) : FString(TEXT("qarabag_serbest")));
+	S.Kod = M(E.No >= 0 ? (E.bSizma ? FString::Printf(TEXT("qarabag_kesf_%d"), E.No) : FString::Printf(TEXT("qarabag_%d"), E.No)) : FString(E.bSizma ? TEXT("qarabag_kesf_serbest") : TEXT("qarabag_serbest")));
 	S.Ad = M(E.Ad);
 	S.AltAd = M(E.Yer);
 	S.Xerite = TEXT("Qarabag");
@@ -606,9 +831,19 @@ const FSsenari *Ssenari(const FEmr &E) {
 	S.Bas = Bs - E.Mk;
 	S.BasYaw = gd::GdYaw(Bucaq(E.H - Bs));
 	const FVector2D H = E.H - E.Mk;
-	S.Hedefler.Add({ EHedef::TUT, M(FString::Printf(TEXT("%s: düşməni çıxar, yeri tut"), *E.Yer)), H, E.R, 1, 0 });
-	S.Hedefler.Add({ EHedef::MUDAFIE, TEXT("Əks-hücumu dəf et"), H, E.R, E.Guc > 0 ? 2 : 1, 1 });
-	S.Hedefler.Add({ EHedef::BAYRAQ, TEXT("Bayrağı qaldır"), H, 4, 1, 2 });
+	if (E.bSizma) {
+		S.bSizma = true;
+		S.AltAd = M(E.Yer + TEXT(", kəşfiyyat dəstəsi"));
+		S.Hedefler.Add({ EHedef::CIX, TEXT("Müşahidə nöqtəsinə gizli çıx"), E.Mus - E.Mk, 20, 1, 0 });
+		S.Hedefler.Add({ EHedef::NISANLA, TEXT("Qurğuları tap və nişanla: durbin [5] və ya dron [V]"), H, 20, 3, 1 });
+		S.Hedefler.Add({ EHedef::TEXNIKA, TEXT("Qurğuları sıradan çıxar: partlayıcı yük və ya artilleriya"), H, 20, 3, 2 });
+		S.Hedefler.Add({ EHedef::SENED, TEXT("Qərargah maşınının yanından sənədləri götür"), E.Qrg - E.Mk, 4, 1, 2 });
+		S.Hedefler.Add({ EHedef::CIX, TEXT("Çıxış nöqtəsinə çəkil, helikopter götürəcək"), E.Cix - E.Mk, 17, 1, 3 });
+	} else {
+		S.Hedefler.Add({ EHedef::TUT, M(FString::Printf(TEXT("%s: düşməni çıxar, yeri tut"), *E.Yer)), H, E.R, 1, 0 });
+		S.Hedefler.Add({ EHedef::MUDAFIE, TEXT("Əks-hücumu dəf et"), H, E.R, E.Guc > 0 ? 2 : 1, 1 });
+		S.Hedefler.Add({ EHedef::BAYRAQ, TEXT("Bayrağı qaldır"), H, 4, 1, 2 });
+	}
 	static const TCHAR *Qr[6] = { TEXT("AK-74"), TEXT("AKM"), TEXT("AK-12"), TEXT("AK-74"), TEXT("AKS-74U"), TEXT("AKM") };
 	int32 N = 0;
 	const TArray<FBinaX> Bn = Evler(E.H, 500);
@@ -627,14 +862,15 @@ const FSsenari *Ssenari(const FEmr &E) {
 			X.Yaw = gd::GdYaw(Q.Yaw + I * 25);
 			X.Silah = Q.Nov == EDusmen::PULEMYOT && !I ? TEXT("PKM") : Q.Nov == EDusmen::RPG ? TEXT("RPG-7") : Q.Nov == EDusmen::SNAYPER ? TEXT("SVD") : Qr[N % 6];
 			X.bSabit = Q.Nov == EDusmen::PULEMYOT || Q.Nov == EDusmen::SNAYPER;
-			X.bCihaz = E.Gun == EGun::Gece && N % 3 == 0;
-			if (!I)
-				for (const FVector2D &V : Q.Marsrut) X.Marsrut.Add(V - E.Mk);
+			X.bCihaz = E.Gun == EGun::Gece && N % (E.bSizma ? 8 : 3) == 0;
+			X.bFener = E.bSizma && E.Gun == EGun::Gece && !I && Q.Marsrut.Num() > 3; // gəzən qarovul fənərlə
+			if (!I || (E.bSizma && Q.Marsrut.Num() > 3)) // cüt birlikdə gəzir
+				for (const FVector2D &V : Q.Marsrut) X.Marsrut.Add(V - E.Mk + Vek(N * 97) * (I ? 1.6 : 0));
 			S.Dusmenler.Add(X);
 			N++;
 		}
 	}
-	S.Obyektler.Add({ FObyektT::BAYRAQ, H.X, H.Y, 0, 2 });
+	if (!E.bSizma) S.Obyektler.Add({ FObyektT::BAYRAQ, H.X, H.Y, 0, 2 });
 	FVector2D Sr = E.H;
 	for (int32 K = 0; K < 24; K++) { // sursat qutusu: hədəfin yanında açıq yer
 		Sr = E.H + Vek(K * 47 + 20) * (7 + K * .6);
@@ -670,6 +906,12 @@ const FSsenari *Ssenari(const FEmr &E) {
 	S.Elave = FSsenari::ITKISIZ;
 	S.ElaveMetn = TEXT("Dəstədə itki olmasın");
 	S.Topcu = S.Topcu ? S.Topcu + 1 : 0;
+	if (E.bSizma) { // dörd nəfər, səssiz silahlar, çoxlu yük. Artilleriya yalnız dəstə çağıranda atır
+		S.Deste = 3, S.Yuk = 5, S.Qumbara = 2, S.Tustu = 4, S.Dron = 2, S.Topcu = 2;
+		S.bSusdurucu = true;
+		S.Elave = FSsenari::GIZLI;
+		S.ElaveMetn = TEXT("Qurğular vurulana qədər ümumi həyəcan qalxmasın");
+	}
 	Ssenariler::Umumi = &S;
 	return &S;
 }

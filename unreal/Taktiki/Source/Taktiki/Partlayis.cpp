@@ -23,6 +23,7 @@
 
 namespace Partlayis {
 double CariTnt = 0;
+const TCHAR *CariAd = nullptr;
 void Goster(UWorld *W, const FVector &P, double Tnt, double Polad, bool bTop) {
 	Ses::Partlayis(W, P * METR, 6.7 * FMath::LogX(10.0, Tnt / 7.0) + 7.0);
 	if (AEffekt *F = AEffekt::Al(W)) F->Partlayis(P, Tnt);
@@ -50,7 +51,9 @@ void Partlat(UWorld *W, const FVector &P, double Tnt, double Polad, int32 Sayi, 
 		const FVector Q = K->Merkez() / METR;
 		const double R = FVector::Dist(P, Q);
 		if (R > 160) continue;
+		const bool bSag = K->Sagdir();
 		K->Dalga(Tezyiq(Tnt, R) * (Aciq(P + FVector(0, 0, .6), Q) ? 1.0 : .45), P, Sahib);
+		if (bSag && CariAd && !K->Sagdir()) K->Beden.Sebeb = CariAd;
 	}
 	for (TActorIterator<AActor> I(W); I; ++I)
 		if (IHedef *H = Cast<IHedef>(*I)) {
@@ -66,9 +69,11 @@ void Partlat(UWorld *W, const FVector &P, double Tnt, double Polad, int32 Sayi, 
 				R = FMath::Sqrt(FBox(O - E, O + E).ComputeSquaredDistanceToPoint(P * METR)) / METR;
 			}
 			if (R < 60) CariTnt = Tnt, H->Partladi(Tezyiq(Tnt, FMath::Max(R, .5)), P, Sahib);
+			if (ATexnika *Tx = Cast<ATexnika>(*I); Tx && Sayi == 0 && Polad > 1.5) Tx->QelpeDeydi(Polad * 190, R, FMath::Clamp(FMath::Pow(Polad / 15, .33), .7, 1.7), P, Sahib);
 		}
 	for (ACanli *K : Cn)
 		if (AEsger *E = Cast<AEsger>(K); E && E->Sagdir()) E->SesEsitdi(P * METR, 400);
+	if (ADunya *D = ADunya::Al(W)) D->BinaZerbe(P, Tnt, Sahib);
 	// Qəlpələr. Gurney sürəti ≈ 1030 m/s. Hər canlıya düşən gözlənilən say N·A/(4πr²)·yan dəstə əmsalı; dəyənlər real qəlpə kimi atılır.
 	if (Polad <= 0) return;
 	const bool bTop = Sayi == 0;
@@ -386,6 +391,11 @@ void AYuk::Partla() {
 	const FVector P = GetActorLocation() / METR + GetActorUpVector() * .15;
 	UWorld *W = GetWorld();
 	ACanli *S = Sahib;
+	ATexnika *Tx = Cast<ATexnika>(GetAttachParentActor());
 	Destroy();
 	Partlayis::Partlat(W, P, TNT, .35, 700, S);
+	if (!Tx) // altına, dayaqlarının yanına qoyulub
+		for (ATexnika *X : ATexnika::Hami(W))
+			if (const FVector L = X->GetActorTransform().InverseTransformPositionNoScale(P * METR) / METR; X->Sagdir() && !X->Agir() && FMath::Abs(L.X) < X->N().Uz + .9 && FMath::Abs(L.Y) < X->N().En + 1.1) Tx = X;
+	if (Tx && Tx->Sagdir()) Tx->Dagit(!Tx->Agir(), S); // gövdəyə bərkidilmiş yük: texnika sıradan çıxır
 }

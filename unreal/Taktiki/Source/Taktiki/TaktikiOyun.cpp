@@ -2,6 +2,7 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Dunya.h"
@@ -23,6 +24,7 @@
 #include "Obyekt.h"
 #include "Oyuncu.h"
 #include "Qosun.h"
+#include "Sizma.h"
 #include "Texnika.h"
 #include "Partlayis.h"
 #include "Net/UnrealNetwork.h"
@@ -399,7 +401,6 @@ void ATaktikiOyun::TopcuCagir(ACanli *Kim, const FVector &P) {
 		T.Add(float(T0 + I * .9 + Ixtiyari(0, .8)));
 	}
 	TopcuM(L, T);
-	if (Qosun) Qosun->BatareyaGoster(FVector2D(P) / METR, 6);
 	Mesaj(this, FString::Printf(TEXT("Atəş açıldı, %.0f saniyəyə çatır. Başını aşağı tut!"), T0), TEXT("Topçu"));
 }
 void ATaktikiOyun::TopcuM_Implementation(const TArray<FVector_NetQuantize10> &P, const TArray<float> &T) {
@@ -511,8 +512,9 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 			if (bSinaq && ADunya::Al(this)) W->SpawnActor<ASinaq>()->Basla(Sn, this);
 			return;
 		}
-		const int32 No = Kod == TEXT("qarabag_serbest") ? -1 : FCString::Atoi(*Kod.RightChop(8));
-		if (!Gi->Emr.bHazir || Gi->Emr.No != No) Gi->Emr = Emeliyyat::Yeni(FMath::Max(No, 0));
+		const bool bKs = Kod.Contains(TEXT("_kesf")); // kəşfiyyat dəstəsinin sızması
+		const int32 No = Kod.EndsWith(TEXT("serbest")) ? -1 : FCString::Atoi(*Kod.RightChop(bKs ? 13 : 8));
+		if (!Gi->Emr.bHazir || Gi->Emr.No != No || Gi->Emr.bSizma != bKs) Gi->Emr = Emeliyyat::Yeni(FMath::Max(No, 0), bKs);
 		S = Emeliyyat::Ssenari(Gi->Emr);
 		Kod = S->Kod;
 		SNo = Ssenariler::QARABAG;
@@ -548,14 +550,15 @@ void ATaktikiOyun::Basla(const FString &OptionsString) {
 void ATaktikiOyun::QarabagBasla() {
 	UTaktikiGi *Gi = GetGameInstance<UTaktikiGi>();
 	ADunya *D = ADunya::Al(this);
+	Emeliyyat::Movqeler(Gi->Emr);
 	const FEmr &E = Gi->Emr;
 	auto Ac = [&](const FVector2D &P, double R) { D->Aciq.Add(FVector((P - E.Mk) * METR, R * METR)); };
 	for (const FQuvve &Q : E.Biz)
 		if (Q.Noqte.Num()) Ac(Q.Noqte[0], Q.Daxil == EDaxil::HELI ? 15 : 5);
 	for (const FDusmenQ &Q : E.Dus) Ac(Q.P, Q.Nov >= EDusmen::TANK ? 6 : 1.5);
 	Ac(E.H, 4);
-	for (int32 B = 0; B < 2; B++) { // arxadakı batareyaların mövqeyi
-		const FVector2D P = Emeliyyat::BatareyaYeri(E, B == 1);
+	if (E.bSizma) Ac(E.Cix, 16), Ac(E.Qrg, 7);
+	for (const FVector2D &P : E.Mov) { // artilleriyanın əsas və ehtiyat mövqeləri
 		const double Yn = FMath::DegreesToRadians(E.Yon + 90);
 		for (int32 I = -1; I <= 1; I++) Ac(P + FVector2D(FMath::Cos(Yn), FMath::Sin(Yn)) * I * 20, 13);
 	}
@@ -616,7 +619,15 @@ void ATaktikiOyun::MenyuQur() {
 	MenyuKam = GetWorld()->SpawnActor<ACameraActor>();
 	MenyuKam->GetCameraComponent()->SetFieldOfView(66);
 	MenyuKam->GetCameraComponent()->bConstrainAspectRatio = false;
-	if (APlayerController *C = GetWorld()->GetFirstPlayerController()) C->SetViewTarget(MenyuKam);
+	if (APlayerController *C = GetWorld()->GetFirstPlayerController()) {
+		C->SetViewTarget(MenyuKam);
+		if (APlayerCameraManager *Pk = C->PlayerCameraManager) { // modellər diskdən gələnə qədər (1 saniyə) fon qaranlıqdır, yarımçıq görünməsin
+			const FLinearColor Rn(.004f, .006f, .007f);
+			Pk->SetManualCameraFade(1, Rn, false);
+			FTimerHandle Z;
+			GetWorldTimerManager().SetTimer(Z, FTimerDelegate::CreateWeakLambda(Pk, [Pk, Rn] { Pk->StartCameraFade(1, 0, .8f, Rn); }), 1.3f, false);
+		}
+	}
 	if (UTaktikiGi *G = GetGameInstance<UTaktikiGi>()) G->Ac(G->Bildiris.IsEmpty() ? EMenyu::ANA : EMenyu::ONLAYN);
 }
 
@@ -663,6 +674,7 @@ void ATaktikiOyun::Qur() {
 		Q.bTibbci = Ds[I].bTibbci;
 		Q.Teref = 0;
 		Q.Sira = I;
+		Q.bSus = S->bSizma;
 		Q.bCihaz = S->Gun == EGun::Gece;
 		const FVector Y = FRotator(0, Yw, 0).RotateVector(FVector(-3 - 2.2 * (I / 2), I % 2 ? 2.4 : -2.4, 0));
 		Deste.Add(AEsger::Yarat(W, YerTap(S->Bas.X + Y.X, S->Bas.Y + Y.Y), Yw, Q));
@@ -718,6 +730,10 @@ FVector ATaktikiOyun::HedefYeri(int32 I) const {
 		case EHedef::KARVAN:
 			for (const AMasin *M : Masinlar)
 				if (M && !M->Zererli()) return M->GetActorLocation() + FVector(0, 0, 300);
+			break;
+		case EHedef::NISANLA:
+		case EHedef::TEXNIKA:
+			if (Sizma) return Sizma->HedefYeri(H.Nov == EHedef::TEXNIKA);
 			break;
 		case EHedef::BAYRAQ:
 			if (Direk) return Direk->GetActorLocation() + FVector(0, 0, 130);
@@ -811,11 +827,11 @@ void ATaktikiOyun::QalanlariDe(const FVector &P, double R, double Dt) {
 }
 void ATaktikiOyun::HedefYenile(double Dt) {
 	// həyəcan
-	if (!bHeyecan)
+	if (!bHeyecan && !S->bSizma)
 		for (const ACanli *K : ACanli::Hami(GetWorld()))
 			if (const AEsger *E = Cast<AEsger>(K); E && E->Teref == 1 && E->Sagdir() && E->Hal() == AEsger::DOYUS) {
 				bHeyecan = true;
-				if (S->Elave == FSsenari::GIZLI) {
+				if (S->Elave == FSsenari::GIZLI && !S->bSizma) {
 					if (!Hh[0].bBitdi) bElave = false;
 					TakviyeT = 25;
 					Mesaj(this, TEXT("Həyəcan! Səni axtarırlar, kömək gəlir."));
@@ -943,6 +959,8 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 					if (TutQ > TUT_XEBER) QalanlariDe(P, H.R, Dt);
 					break;
 				}
+				case EHedef::NISANLA: X.Say = Sizma ? Sizma->Nisanlanan() : 0, b = Sizma && X.Say >= FMath::Min(H.Say, Sizma->Nis.Num()); break;
+				case EHedef::TEXNIKA: X.Say = Sizma ? Sizma->Vurulan() : 0, b = Sizma && X.Say >= FMath::Min(H.Say, Sizma->Nis.Num()); break;
 				case EHedef::CIX: {
 					const FVector P = HedefYeri(I);
 					if (!bCixNisan && bSon) { // aralıq nöqtədə tüstü yerimizi verər
@@ -957,6 +975,7 @@ void ATaktikiOyun::HedefYenile(double Dt) {
 						bHami &= Ms < H.R + 20;
 					}
 					b = bBiri && bHami && (!Girov || FVector::Dist2D(Girov->GetActorLocation(), P) < (H.R + 15) * METR);
+					if (Sizma && bSon) b = b && Sizma->CixisHazir();
 					break;
 				}
 			}
@@ -1004,6 +1023,7 @@ void ATaktikiOyun::Tick(float Dt) {
 		Qur();
 		Qosun = GetWorld()->SpawnActor<AQosun>();
 		Qosun->Qur(Gi->Emr);
+		if (S->bSizma) Sizma = GetWorld()->SpawnActor<ASizma>(), Sizma->Qur(this, Gi->Emr);
 		PlanCek();
 		return;
 	}

@@ -146,6 +146,7 @@ void AEsger::Qur(const FEsgerQur &Q) {
 	bDeste = Teref == 0 && !Q.bBot;
 	Silah = Silahlar::S(Q.Silah);
 	SilahNo = Silahlar::No(Silah.Ad);
+	if (Q.bSus && Silah.SusOlar()) Silah.bSusqun = true, Silah.SesTz *= 1.4, Silah.SesDb = -17;
 	Qum = Q.Qumbara >= 0 ? Q.Qumbara : (Teref == 0 ? 2 : FMath::RandRange(0, 1));
 	Ad = Q.Ad.IsEmpty() ? FString::Printf(TEXT("Düşmən %d"), Sira + 1) : Q.Ad;
 	Ev = TutYer = Ayaq();
@@ -207,7 +208,7 @@ void AEsger::DesteQoy(bool b) {
 void AEsger::SesEsitdi(const FVector &P, double Guc) {
 	const double M = Mes(P);
 	if (bHucum && Hl == NOVBE && Mes(HucumYer) > 30) return; // hücuma qaçan səsə görə dayanmır
-	if (M < Guc && !bDeste) Xeber(P, FMath::Max(M * (Hl == NOVBE ? .30 : .10), 2.0));
+	if (M < Guc && !bDeste) Xeber(P, bGizli && Guc < 60 && Hl != DOYUS ? 27.0 : FMath::Max(M * (Hl == NOVBE ? .30 : .10), 2.0));
 }
 void AEsger::DronEsitdi(ADron *D) {
 	if (bKor || !Doyuscu()) return;
@@ -338,7 +339,11 @@ void AEsger::Bax(double Dt) {
 			const double Hz = D->GetVelocity().Size2D() / METR;
 			A = FMath::Min(A + 60 * FMath::Sqrt(D->Sahe()) / FMath::Max(M, 3.0) * (1 + Hz * .45) * (Hl == NOVBE ? .5 : 1.3) * FMath::Lerp(.35, 1.0, C) * Gk * (Silah.Optikali() ? 2.0 : 1.0) * (bDeste || M < 130 ? 1.0 : FMath::Pow(130 / M, 1.4)) * Dt, 2.0); // 130 m-dən sonra adamı seçmək çətindir
 			if (A >= 1) {
-				if (M < Ym) Ym = M, Yax = D;
+				double Mq = M;
+				if (bDeste && bGizli && !bAtesIcaze) // hərə öz hədəfini götürür
+					for (ACanli *Y : Hami(GetWorld()))
+						if (const AEsger *Ye = Cast<AEsger>(Y); Ye && Ye != this && Ye->bDeste && Ye->bGorur && Ye->Hedef == D) Mq += 400;
+				if (Mq < Ym) Ym = Mq, Yax = D;
 			} else if (A > .45 && Hl == NOVBE) {
 				Baxis = Yaw(Q);
 				Xeber(Q, 30);
@@ -971,7 +976,8 @@ void AEsger::Ates(double Dt) {
 		return;
 	}
 	if (!bDrn && (!bNis || Fz == PIK || !bSonYer || (bDeste && !bAtesIcaze))) {
-		if (!bNis) NisanT = FMath::Max(NisanT - Dt, 0.0);
+		if (bDeste && bGorur && !bAtesIcaze) NisanT = FMath::Min(NisanT + Dt, 3.0); // atəşi saxlayır, amma hədəfi nişandadır
+		else if (!bNis) NisanT = FMath::Max(NisanT - Dt, 0.0);
 		Salvo = 0;
 		return;
 	}
@@ -1162,6 +1168,12 @@ FVector AEsger::Dost(double Dt) {
 	} else {
 		if (bTibbci && Basqi < .6 && !(bGorur && bAtesIcaze))
 			if (ACanli *X = Yarali()) return Mualice(X, Dt);
+		if (bBirlikde && bGorur) { // komandirin atəşi ilə birlikdə: yerindən tərpənmədən
+			bNis = true;
+			Durus = FMath::Max(Durus, 1);
+			Baxis = Yaw(SonYer);
+			return FVector::ZeroVector;
+		}
 		const bool bT = bSonYer && ((bGorur && bAtesIcaze) || Basqi > .3 || (bAtesIcaze && Vaxt() - SonVaxt < 7));
 		if (Hl == GET && Yerinde(EmrYer, 4)) {
 			Hl = SonHal = DUR;
@@ -1185,6 +1197,12 @@ FVector AEsger::Dost(double Dt) {
 	if (Hl == GET) {
 		Durus = 0;
 		return Yeri(EmrYer, 3.4);
+	}
+	if (bGizli && !bAtesIcaze && bGorur && O->GetVelocity().Size2D() < 120 && Mes(O->Ayaq()) < 22) { // səssiz nişan alır, əmr gözləyir
+		bNis = true;
+		Durus = FMath::Max(Durus, 1);
+		Baxis = Yaw(SonYer);
+		return FVector::ZeroVector;
 	}
 	if (Hl == IZLE) {
 		static const double X[4] = { -4.0, 4.0, -7.5, 7.5 }, Z[4] = { 3.5, 4.5, 8.0, 9.0 };
